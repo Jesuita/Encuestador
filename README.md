@@ -28,6 +28,13 @@ y entrá a http://localhost:8765
 
 El repositorio está conectado a Vercel: cada `git push` a `main` publica una nueva versión del prototipo.
 
+## Configuración del municipio
+
+En **Configuración** se cargan el nombre del municipio, los barrios (o circuitos) con su población, el mapa, la población por sexo y edad y los encuestadores. Se guarda en el navegador y, al aplicarla, el prototipo regenera los datos de ejemplo con esos barrios.
+
+- **Barrios por CSV:** una línea por barrio, `barrio,poblacion` (también acepta `;` y separador de miles con punto).
+- **Mapa:** un archivo GeoJSON con polígonos de los barrios. Se elige el campo que tiene el nombre y se asignan las formas a los barrios con el mismo nombre, o se reemplazan los barrios por los del mapa. Sin mapa, el panel muestra un cuadro por barrio.
+
 ## Asistente IA («Crear con IA»)
 
 En **Encuestas → Crear con IA** se describe qué se quiere medir y el asistente arma un borrador (secciones, preguntas neutrales, perfil y casos recomendados) que se abre en el editor para revisar.

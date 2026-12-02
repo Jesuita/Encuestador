@@ -111,9 +111,10 @@ svg .t-strong { fill: var(--fg); font-weight: 600; }
 svg .grid-l { stroke: var(--line); stroke-width: 1; }
 svg [data-tip] { cursor: default; }
 svg .hit { fill: transparent; }
-.map polygon { stroke: var(--surface); stroke-width: 3; cursor: pointer; transition: opacity .15s; }
-.map polygon.sel { stroke: var(--fg); stroke-width: 2.5; }
-.map.has-sel polygon:not(.sel) { opacity: .55; }
+.map .shape { stroke: var(--surface); stroke-width: 2; cursor: pointer; transition: opacity .15s; }
+.map .shape.sel { stroke: var(--fg); stroke-width: 2.5; }
+.map.has-sel .shape:not(.sel) { opacity: .55; }
+.map text.sm { font-size: 10px; }
 .map text { pointer-events: none; font-size: 11.5px; }
 .map text.w { fill: var(--on-weak); } .map text.s { fill: var(--on-strong); }
 .map text.v { font-weight: 700; font-size: 13px; }
@@ -281,6 +282,19 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .ia-ej { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ia-notes { margin-top: 12px; border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .ia-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--fg); }
+
+/* Configuración del municipio */
+.cfg-table td { padding: 4px 6px; }
+.cfg-table input { width: 100%; min-width: 120px; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--bg); color: var(--fg); font: inherit; }
+.cfg-table input[type="number"] { width: 110px; min-width: 90px; text-align: right; font-variant-numeric: tabular-nums; }
+.cfg-table tfoot td { font-weight: 700; border-bottom: 0; }
+.filebtn { cursor: pointer; display: inline-flex; align-items: center; }
+.filebtn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.map-prev svg { max-height: 320px; }
+.geo-panel { display: grid; gap: 8px; border-top: 1px dashed var(--line); padding-top: 12px; margin-top: 12px; }
+.savebar { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .15); z-index: 4; }
+.savebar .err:empty { display: none; }
+.card .addrow { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -296,11 +310,15 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
       <a href="#resultados" data-view="resultados">Resultados</a>
       <a href="#campo" data-view="campo">Campo y cuotas</a>
       <a href="#encuesta" data-view="encuesta">Vista del vecino</a>
+      <a href="#config" data-view="config">Configuración</a>
     </nav>
   </div>
 </header>
 
 <main class="wrap">
+  <!-- CONFIGURACIÓN -->
+  <section id="v-config" data-v hidden><div id="cfg-root"></div></section>
+
   <!-- ADMIN -->
   <section id="v-encuestas" data-v hidden><div id="admin"></div></section>
 
@@ -430,8 +448,13 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 <script>
 (() => {
 "use strict";
-// ---------- Datos de referencia (ficticios) ----------
-const BARRIOS = [
+// ---------- Configuración del municipio (se carga antes de generar los datos) ----------
+const CFG_KEY = "pulso.config.v1";
+const hash01 = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const slug = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
+const polyPath = pts => "M" + pts.map(p => p.join(",")).join("L") + "Z";
+const normalizar = arr => { const t = arr.reduce((a, x) => a + x, 0) || 1; return arr.map(x => x / t); };
+const DEF_BARRIOS = [
   { id: "quintas",  name: "Las Quintas",   pop: .09, samp: .10, eff: .2,  poly: [[0,0],[130,0],[122,92],[0,112]], lab: [58,48] },
   { id: "norte",    name: "Barrio Norte",  pop: .10, samp: .14, eff: .4,  poly: [[130,0],[272,0],[262,92],[122,92]], lab: [196,46] },
   { id: "aromos",   name: "Los Aromos",    pop: .09, samp: .08, eff: .1,  poly: [[272,0],[420,0],[420,104],[262,92]], lab: [342,48] },
@@ -441,13 +464,64 @@ const BARRIOS = [
   { id: "smartin",  name: "San Martín",    pop: .14, samp: .10, eff: -.4, poly: [[0,206],[132,196],[204,200],[194,310],[0,310]], lab: [92,256] },
   { id: "progreso", name: "El Progreso",   pop: .13, samp: .09, eff: -.5, poly: [[204,200],[272,196],[420,208],[420,310],[194,310]], lab: [304,258] },
 ];
-const EDADES = [
+const DEF_EDADES = [
   { id: "16-29", pop: .28, samp: .40, eff: -.3 },
   { id: "30-44", pop: .27, samp: .30, eff: -.1 },
   { id: "45-64", pop: .28, samp: .20, eff: .1 },
   { id: "65+",   pop: .17, samp: .10, eff: .4 },
 ];
-const SEXOS = [ { id: "Mujer", pop: .52, samp: .56 }, { id: "Varón", pop: .48, samp: .44 } ];
+const DEF_SEXOS = [ { id: "Mujer", pop: .52, samp: .56 }, { id: "Varón", pop: .48, samp: .44 } ];
+const DEF_ENCS = [
+  ["E-01", "Norte"], ["E-02", "Norte"], ["E-03", "Centro"], ["E-04", "Centro"],
+  ["E-05", "Sur"], ["E-06", "Sur"], ["E-07", "Sur"], ["E-08", "Este"],
+];
+function municipioEjemplo() {
+  return { municipio: "Municipio de ejemplo", provincia: "", mapa: { w: 420, h: 312, rail: true },
+    barrios: DEF_BARRIOS.map(b => ({ name: b.name, pob: Math.round(b.pop * 84000), path: polyPath(b.poly), lab: b.lab, bw: 130 })),
+    sexos: DEF_SEXOS.map(s => ({ id: s.id, pct: Math.round(s.pop * 100) })),
+    edades: DEF_EDADES.map(e => ({ id: e.id, pct: Math.round(e.pop * 100) })),
+    encuestadores: DEF_ENCS.map(([id, zona]) => ({ id, zona })) };
+}
+let CFG = null;
+try { const c = JSON.parse(localStorage.getItem(CFG_KEY)); if (c && Array.isArray(c.barrios) && c.barrios.length >= 2 && Array.isArray(c.edades) && Array.isArray(c.sexos)) CFG = c; } catch (e) { CFG = null; }
+const MUNI = CFG || municipioEjemplo();
+let BARRIOS, EDADES, SEXOS, ENCS;
+if (!CFG) {
+  BARRIOS = DEF_BARRIOS.map(b => ({ ...b, path: polyPath(b.poly), bw: 130 }));
+  EDADES = DEF_EDADES; SEXOS = DEF_SEXOS; ENCS = DEF_ENCS;
+} else {
+  const pops = normalizar(CFG.barrios.map(b => +b.pob || 0));
+  const samps = normalizar(CFG.barrios.map((b, i) => pops[i] * (.6 + .8 * hash01(b.name + "#s"))));
+  const usados = new Set();
+  BARRIOS = CFG.barrios.map((b, i) => {
+    let id = slug(b.name); while (usados.has(id)) id += "-2"; usados.add(id);
+    const def = DEF_BARRIOS.find(d => d.name === b.name);
+    return { id, name: b.name, pop: pops[i], samp: samps[i], eff: def ? def.eff : Math.round((hash01(b.name) - .5) * 90) / 100, path: b.path || null, lab: b.lab || null, bw: b.bw || 0 };
+  });
+  const n = CFG.edades.length, ep = normalizar(CFG.edades.map(e => +e.pct || 0));
+  const es = normalizar(ep.map((p, i) => p * (1.6 - 1.2 * (n > 1 ? i / (n - 1) : 0))));
+  EDADES = CFG.edades.map((e, i) => ({ id: e.id, pop: ep[i], samp: es[i], eff: n > 1 ? -.3 + .7 * i / (n - 1) : 0 }));
+  const sp = normalizar(CFG.sexos.map(s => +s.pct || 0)), ss = normalizar(sp.map((p, i) => p * (i === 0 ? 1.08 : .92)));
+  SEXOS = CFG.sexos.map((s, i) => ({ id: s.id, pop: sp[i], samp: ss[i] }));
+  ENCS = (CFG.encuestadores || []).filter(e => e && e.id).map(e => [e.id, e.zona || ""]);
+  if (!ENCS.length) ENCS = DEF_ENCS;
+}
+// Si ningún barrio tiene forma, el mapa se arma como un esquema de mosaicos.
+let MAPA = { ...(MUNI.mapa || { w: 420, h: 312 }) };
+if (!BARRIOS.some(b => b.path)) {
+  const n = BARRIOS.length, cols = Math.ceil(Math.sqrt(n * 1.5)), rows = Math.ceil(n / cols), gap = 4;
+  const tw = (420 - gap * (cols - 1)) / cols, th = Math.min(78, Math.max(46, tw * .62));
+  BARRIOS.forEach((b, i) => {
+    const x = (i % cols) * (tw + gap), y = Math.floor(i / cols) * (th + gap);
+    b.path = `M${x.toFixed(1)},${y.toFixed(1)}h${tw.toFixed(1)}v${th.toFixed(1)}h${(-tw).toFixed(1)}Z`;
+    b.lab = [Math.round((x + tw / 2) * 10) / 10, Math.round((y + th / 2 - 4) * 10) / 10]; b.bw = tw;
+  });
+  MAPA = { w: 420, h: Math.round(rows * th + (rows - 1) * gap), tiles: true };
+}
+// Encuestador con patrón sospechoso en los datos de ejemplo (para mostrar las alertas de campo).
+const SUSP = ENCS.length >= 4 ? ENCS[Math.min(6, ENCS.length - 1)][0] : null;
+
+// ---------- Datos de referencia (ficticios) ----------
 const EVAL = ["Muy buena", "Buena", "Regular", "Mala", "Muy mala"];
 const PROB = ["Inseguridad", "Calles y bacheo", "Limpieza y residuos", "Falta de empleo", "Salud", "Transporte público", "Alumbrado"];
 const PROB_BASE = [30, 17, 12, 14, 10, 8, 9];
@@ -463,10 +537,6 @@ const WAVES = [
   { label: "Octubre",    short: "Oct", n: 800,  base: .02, fechas: "1–12 oct 2026" },
   { label: "Noviembre",  short: "Nov", n: 800,  base: -.07, fechas: "1–12 nov 2026" },
   { label: "Diciembre",  short: "Dic", n: 1060, base: -.09, fechas: "1–2 dic 2026 (en curso)" },
-];
-const ENCS = [
-  ["E-01", "Norte"], ["E-02", "Norte"], ["E-03", "Centro"], ["E-04", "Centro"],
-  ["E-05", "Sur"], ["E-06", "Sur"], ["E-07", "Sur"], ["E-08", "Este"],
 ];
 const TARGET = 1200;
 const CUR = WAVES.length - 1;
@@ -487,7 +557,7 @@ function answers(b, ed, base) {
   const u = s + gauss() * .6;
   const co = u > .3 ? 0 : u < -.2 ? 1 : 2;
   const w = PROB_BASE.slice();
-  for (const [k, v] of Object.entries(PROB_B[b.id] || {})) w[k] += v;
+  for (const [k, v] of Object.entries(PROB_B[b.id] || { [Math.floor(hash01(b.id) * PROB.length)]: 12 })) w[k] += v;
   for (const [k, v] of Object.entries(PROB_E[ed.id] || {})) w[k] += v;
   const pr = pickIdx(w);
   const sv = SERV_BASE.map(x => clamp(Math.round(3 + s * .6 + x + gauss() * .9), 1, 5));
@@ -504,9 +574,9 @@ WAVES.forEach((wv, wi) => {
     if (ch === "Presencial") {
       const e = ENCS[Math.floor(rand() * ENCS.length)][0];
       rec.enc = e;
-      const bad = e === "E-07" && rand() < .32;
+      const bad = e === SUSP && rand() < .32;
       rec.dur = bad ? 55 + rand() * 50 : 540 * Math.exp(gauss() * .3);
-      rec.gps = e === "E-07" ? rand() < .78 : rand() < .985;
+      rec.gps = e === SUSP ? rand() < .78 : rand() < .985;
       if (rec.dur < 120) rec.flag = "Encuesta presencial de menos de 2 minutos";
     } else if (ch === "Online") {
       rec.dur = 260 * Math.exp(gauss() * .4);
@@ -594,7 +664,7 @@ function renderResults() {
 
   // Ficha técnica
   const chs = ["Online", "Presencial", "Telefónica (IVR)"].map(c => `${c.split(" ")[0].toLowerCase()} ${pct(est(rows, rows.map(() => 1), r => r.ch === c).p)}%`).join(", ");
-  $("#ficha").innerHTML = `<span>Universo: <b>población de 16+ años</b></span><span>Muestra: <b>${fmt(rows.length)} casos válidos</b></span><span>Fechas: <b>${wv.fechas}</b></span><span>Canales: <b>${chs}</b></span><span>Margen de error: <b>±${pts(a.moe)} pts (95%)</b></span><span>Ponderación: <b>${state.weighted ? "barrio × sexo × edad (censo)" : "sin ponderar"}</b></span>`;
+  $("#ficha").innerHTML = `<span>Universo: <b>población de ${(String(EDADES[0].id).match(/\d+/) || ["16"])[0]}+ años</b></span><span>Muestra: <b>${fmt(rows.length)} casos válidos</b></span><span>Fechas: <b>${wv.fechas}</b></span><span>Canales: <b>${chs}</b></span><span>Margen de error: <b>±${pts(a.moe)} pts (95%)</b></span><span>Ponderación: <b>${state.weighted ? "barrio × sexo × edad (censo)" : "sin ponderar"}</b></span>`;
 
   if (rows.length < 30) {
     ["#k1", "#k2", "#k3", "#k4"].forEach(k => $(k).innerHTML = `<div class="label">Muestra insuficiente</div><div class="foot">Hay ${rows.length} casos con estos filtros. Se necesitan al menos 30.</div>`);
@@ -661,20 +731,28 @@ const BINS = [.30, .40, .50, .60];
 const binOf = p => 1 + BINS.filter(t => p >= t).length;
 function renderMap() {
   const { out } = byBarrio();
-  $("#map-legend").innerHTML = ["< 30%", "30–40%", "40–50%", "50–60%", "≥ 60%"].map((t, i) => `<span><i style="background:var(--q${i + 1})"></i>${t}</span>`).join("");
+  $("#map-legend").innerHTML = ["< 30%", "30–40%", "40–50%", "50–60%", "≥ 60%"].map((t, i) => `<span><i style="background:var(--q${i + 1})"></i>${t}</span>`).join("") + `<span><i style="background:var(--line)"></i>Sin casos</span>`;
   let g = "";
+  const sinForma = [];
   out.forEach(o => {
-    const bin = binOf(o.a.p), cls = bin >= 4 ? "s" : "w";
-    const sel = state.barrio === o.b.id;
-    g += `<polygon points="${o.b.poly.map(p => p.join(",")).join(" ")}" fill="var(--q${bin})" class="${sel ? "sel" : ""}" data-b="${o.b.id}" tabindex="0" role="button" aria-label="${o.b.name}: ${pct(o.a.p)}% de aprobación" ${tipAttr(o.b.name, `Aprobación ${pct(o.a.p)}% ±${pts(o.a.moe)}`, `n = ${fmt(o.n)} casos`, sel ? "Clic para ver todo el municipio" : "Clic para filtrar")} />`;
-    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] - 2}" text-anchor="middle" class="${cls}">${o.b.name}</text>`;
-    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] + 14}" text-anchor="middle" class="${cls} v">${pct(o.a.p)}%</text>`;
+    if (!o.b.path) { sinForma.push(o); return; }
+    const bin = binOf(o.a.p), con = o.n > 0, cls = con && bin >= 4 ? "s" : "w";
+    const sel = state.barrio === o.b.id, val = con ? pct(o.a.p) + "%" : "s/d";
+    g += `<path d="${o.b.path}" fill="${con ? `var(--q${bin})` : "var(--line)"}" fill-rule="evenodd" class="shape${sel ? " sel" : ""}" data-b="${o.b.id}" tabindex="0" role="button" aria-label="${esc(o.b.name)}: ${val} de aprobación" ${tipAttr(o.b.name, con ? `Aprobación ${pct(o.a.p)}% ±${pts(o.a.moe)}` : "Sin casos todavía", `n = ${fmt(o.n)} casos`, sel ? "Clic para ver todo el municipio" : "Clic para filtrar")} />`;
+    if (!o.b.lab) return;
+    const big = o.b.bw >= 64, corto = o.b.name.length > 16 ? o.b.name.slice(0, 15) + "…" : o.b.name;
+    if (big) g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] - 2}" text-anchor="middle" class="${cls}">${esc(corto)}</text>`;
+    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] + (big ? 14 : 4)}" text-anchor="middle" class="${cls} v${big ? "" : " sm"}">${val}</text>`;
   });
-  g += `<path d="M0,196 L420,212" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55" fill="none" pointer-events="none"/>`;
-  g += `<text x="414" y="226" text-anchor="end" style="font-size:10px">vías del ferrocarril</text>`;
+  if (MAPA.rail) {
+    g += `<path d="M0,196 L420,212" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55" fill="none" pointer-events="none"/>`;
+    g += `<text x="414" y="226" text-anchor="end" style="font-size:10px">vías del ferrocarril</text>`;
+  }
   const el = $("#ch-map");
-  el.innerHTML = `<div class="map ${state.barrio !== "all" ? "has-sel" : ""}">${svgEl(420, 312, g, "Mapa de aprobación por barrio")}</div>`;
-  el.querySelectorAll("polygon").forEach(p => {
+  el.innerHTML = `<div class="map ${state.barrio !== "all" ? "has-sel" : ""}">${svgEl(MAPA.w, MAPA.h, g, "Mapa de aprobación por barrio")}</div>`
+    + (MAPA.tiles ? `<p class="hint" style="margin:8px 0 0">Esquema con un cuadro por barrio. Subí un GeoJSON en Configuración para ver el mapa real.</p>` : "")
+    + (sinForma.length ? `<p class="hint" style="margin:8px 0 0">Sin forma en el mapa: ${sinForma.map(o => `${esc(o.b.name)} ${o.n ? pct(o.a.p) + "%" : "s/d"}`).join(" · ")}</p>` : "");
+  el.querySelectorAll(".shape").forEach(p => {
     const act = () => { const id = p.dataset.b; state.barrio = state.barrio === id ? "all" : id; $("#f-barrio").value = state.barrio; hideTip(); renderResults(); };
     p.addEventListener("click", act);
     p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
@@ -918,7 +996,10 @@ const LS = "pulso.encuestas.v1", LSX = "pulso.extra.v1";
 let SURVEYS = null, EXTRA = [];
 try { const s = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(s) && s.length) SURVEYS = s; } catch (e) { /* sin almacenamiento */ }
 if (!SURVEYS) SURVEYS = seedSurveys();
+const OPC_PERFIL = { barrio: () => BARRIOS.map(b => b.name), sexo: () => SEXOS.map(x => x.id), edad: () => EDADES.map(e => e.id + " años") };
+SURVEYS.forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil && OPC_PERFIL[q.perfil]) q.opciones = OPC_PERFIL[q.perfil](); })));
 try { const x = JSON.parse(localStorage.getItem(LSX)); if (Array.isArray(x)) EXTRA = x; } catch (e) { EXTRA = []; }
+EXTRA = EXTRA.filter(r => BMAP[r.b] && SMAP[r.sx] && EMAP[r.ed]);
 EXTRA.forEach(r => DATA.push(r));
 function save() { try { localStorage.setItem(LS, JSON.stringify(SURVEYS)); } catch (e) { /* sin almacenamiento */ } }
 function saveExtra() { try { localStorage.setItem(LSX, JSON.stringify(EXTRA)); } catch (e) { /* sin almacenamiento */ } }
@@ -1146,6 +1227,224 @@ async function generarIA(btn) {
     reset();
   }
 }
+
+// ---------- Pantalla de configuración del municipio ----------
+let DRAFT = null, DIRTY = false, GEO_TMP = null;
+const CR = $("#cfg-root");
+const clonar = o => JSON.parse(JSON.stringify(o));
+const NAME_KEYS = ["nombre", "NOMBRE", "Nombre", "name", "NAME", "Name", "barrio", "BARRIO", "Barrio", "nam", "fna"];
+const POP_KEYS = ["poblacion", "POBLACION", "Poblacion", "población", "pob", "POB", "habitantes", "HABITANTES", "population", "total", "TOTAL"];
+
+function shapesSVG(items, w, h) {
+  return svgEl(w, h, items.map(x => `<path d="${x.path}" fill="var(--q2)" stroke="var(--surface)" stroke-width="1.5" fill-rule="evenodd" ${tipAttr(x.name)} />`).join(""), "Vista previa del mapa");
+}
+function mapPreview(d) {
+  const it = d.barrios.filter(b => b.path);
+  return it.length ? shapesSVG(it, (d.mapa && d.mapa.w) || 420, (d.mapa && d.mapa.h) || 312)
+    : `<div class="empty" style="padding:20px">Sin mapa cargado. El panel muestra un esquema con un cuadro por barrio.</div>`;
+}
+function pctTable(kind, arr, label) {
+  const t = arr.reduce((a, x) => a + (+x.pct || 0), 0);
+  return `<div class="tablewrap"><table class="cfg-table"><thead><tr><th>${label}</th><th class="n">%</th><th></th></tr></thead><tbody>${arr.map((x, i) => `<tr data-k="${kind}" data-i="${i}">
+      <td><input data-pf="id" value="${esc(x.id)}" maxlength="20" aria-label="${label} ${i + 1}"></td>
+      <td class="n"><input type="number" min="0" max="100" step="0.1" data-pf="pct" value="${+x.pct || 0}" aria-label="Porcentaje de ${esc(x.id)}"></td>
+      <td>${kind === "edades" && arr.length > 2 ? `<button class="iconbtn danger" type="button" data-c="del-e" aria-label="Quitar franja ${esc(x.id)}">×</button>` : ""}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total <span class="hint">(se ajusta a 100%)</span></td><td class="n" data-total="${kind}">${t.toFixed(1).replace(".", ",")}%</td><td></td></tr></tfoot></table></div>`;
+}
+function geoPanel() {
+  const g = GEO_TMP, mios = new Set(DRAFT.barrios.map(b => slug(b.name)));
+  const coinciden = g.proj.shapes.filter(x => mios.has(slug(x.name))).length;
+  return `<div class="geo-panel"><div class="side-label">Archivo: ${esc(g.file)}</div>
+    <label class="field" for="c-geoprop">Campo con el nombre del barrio<select id="c-geoprop" data-c="geo-prop">${g.keys.map(k => `<option ${k === g.prop ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></label>
+    <p class="hint" style="margin:0">${g.proj.shapes.length} formas en el archivo · ${coinciden} coinciden por nombre con tus barrios.</p>
+    <div class="map-prev">${shapesSVG(g.proj.shapes, g.proj.w, g.proj.h)}</div>
+    <div class="addrow"><button class="btn sm primary" type="button" data-c="geo-match" ${coinciden ? "" : "disabled"}>Usar las formas en mis ${coinciden} barrios</button>
+      <button class="btn sm" type="button" data-c="geo-replace">Reemplazar mis barrios por los ${g.proj.shapes.length} del mapa</button>
+      <button class="btn sm ghost" type="button" data-c="geo-cancel">Cancelar</button></div></div>`;
+}
+function renderConfig() {
+  if (!DRAFT) { DRAFT = clonar(MUNI); DIRTY = false; GEO_TMP = null; }
+  const d = DRAFT, tot = d.barrios.reduce((a, b) => a + (+b.pob || 0), 0), conForma = d.barrios.filter(b => b.path).length;
+  CR.innerHTML = `<div class="pagehead"><div><h1>Configuración del municipio</h1><p>Datos que usan las preguntas de perfil, las cuotas, la ponderación, el mapa y el asistente IA. Se guardan en este navegador.</p></div>
+      <div class="actions"><button class="btn" type="button" data-c="restore">Restaurar ejemplo</button></div></div>
+    <div class="grid">
+      <div class="card c12"><h2>Municipio</h2><div class="cfg2" style="margin-top:10px;max-width:640px">
+        <label class="field" for="c-muni">Nombre<input id="c-muni" data-cf="municipio" value="${esc(d.municipio)}" maxlength="80"></label>
+        <label class="field" for="c-prov">Provincia<input id="c-prov" data-cf="provincia" value="${esc(d.provincia || "")}" maxlength="60"></label></div></div>
+      <div class="card c7"><div class="cardhead"><h2>Barrios o zonas</h2><span class="hint">${d.barrios.length} barrios · ${fmt(tot)} habitantes · ${conForma} con forma en el mapa</span></div>
+        <p class="sub">La población de cada barrio (Censo 2022) define las cuotas y la ponderación. Para trabajos electorales podés usar circuitos en lugar de barrios.</p>
+        <div class="tablewrap"><table class="cfg-table"><thead><tr><th>Nombre</th><th class="n">Población</th><th class="n">%</th><th>Mapa</th><th></th></tr></thead><tbody>
+          ${d.barrios.map((b, i) => `<tr data-i="${i}"><td><input data-bf="name" value="${esc(b.name)}" maxlength="60" aria-label="Nombre del barrio ${i + 1}"></td>
+            <td class="n"><input type="number" min="0" step="1" data-bf="pob" value="${+b.pob || 0}" aria-label="Población del barrio ${i + 1}"></td>
+            <td class="n" data-pct>${tot ? pct((+b.pob || 0) / tot, 1) : "0"}%</td>
+            <td>${b.path ? `<span class="st good">${ICON_OK}Con forma</span>` : `<span class="st mid">Sin forma</span>`}</td>
+            <td><button class="iconbtn danger" type="button" data-c="del-b" aria-label="Quitar el barrio ${i + 1}">×</button></td></tr>`).join("")}
+        </tbody></table></div>
+        <div class="addrow"><button class="btn sm" type="button" data-c="add-b">+ Agregar barrio</button><label class="btn sm soft filebtn">Importar CSV<input type="file" accept=".csv,.txt,text/csv" data-c="csv" hidden></label><small class="hint">Una línea por barrio: <code>barrio,poblacion</code></small></div>
+      </div>
+      <div class="card c5"><h2>Mapa</h2><p class="sub">Subí un GeoJSON con los límites de los barrios. Lo suelen tener el municipio, la IDE provincial u OpenStreetMap.</p>
+        <div class="map-prev">${mapPreview(d)}</div>
+        <div class="addrow"><label class="btn sm soft filebtn">Subir GeoJSON<input type="file" accept=".geojson,.json,application/geo+json,application/json" data-c="geo" hidden></label>${conForma ? `<button class="btn sm" type="button" data-c="geo-clear">Quitar formas</button>` : ""}</div>
+        ${GEO_TMP ? geoPanel() : ""}
+      </div>
+      <div class="card c6"><h2>Población por sexo</h2><p class="sub">Porcentaje sobre la población que responde la encuesta.</p>${pctTable("sexos", d.sexos, "Sexo")}</div>
+      <div class="card c6"><h2>Población por edad</h2><p class="sub">Franjas de edad para cuotas y ponderación.</p>${pctTable("edades", d.edades, "Franja")}<div class="addrow"><button class="btn sm" type="button" data-c="add-e">+ Agregar franja</button></div></div>
+      <div class="card c12"><h2>Encuestadores</h2><p class="sub">Equipo de campo para las encuestas presenciales.</p>
+        <div class="tablewrap"><table class="cfg-table" style="max-width:560px"><thead><tr><th>Código</th><th>Zona</th><th></th></tr></thead><tbody>${d.encuestadores.map((e, i) => `<tr data-i="${i}">
+          <td><input data-ef="id" value="${esc(e.id)}" maxlength="12" aria-label="Código del encuestador ${i + 1}"></td><td><input data-ef="zona" value="${esc(e.zona)}" maxlength="40" aria-label="Zona del encuestador ${i + 1}"></td>
+          <td><button class="iconbtn danger" type="button" data-c="del-enc" aria-label="Quitar el encuestador ${i + 1}">×</button></td></tr>`).join("")}</tbody></table></div>
+        <div class="addrow"><button class="btn sm" type="button" data-c="add-enc">+ Agregar encuestador</button></div></div>
+    </div>
+    <div class="savebar" ${DIRTY ? "" : "hidden"}><span>Hay cambios sin aplicar. Al aplicarlos se regeneran los datos de ejemplo con esta configuración.</span><span class="spacer"></span><span class="err" id="c-err" role="alert"></span>
+      <button class="btn" type="button" data-c="discard">Descartar</button><button class="btn primary" type="button" data-c="apply">Guardar y aplicar</button></div>`;
+}
+function marcar() { DIRTY = true; const b = CR.querySelector(".savebar"); if (b) b.hidden = false; }
+function refrescarTotales() {
+  const tot = DRAFT.barrios.reduce((a, b) => a + (+b.pob || 0), 0);
+  CR.querySelectorAll("[data-pct]").forEach(td => { const i = +td.closest("tr").dataset.i; td.textContent = (tot ? pct((+DRAFT.barrios[i].pob || 0) / tot, 1) : "0") + "%"; });
+  ["sexos", "edades"].forEach(k => { const el = CR.querySelector(`[data-total="${k}"]`); if (el) el.textContent = DRAFT[k].reduce((a, x) => a + (+x.pct || 0), 0).toFixed(1).replace(".", ",") + "%"; });
+}
+function leerArchivo(input, cb) {
+  const f = input.files && input.files[0]; if (!f) return;
+  if (f.size > 15e6) { toast("El archivo supera los 15 MB."); input.value = ""; return; }
+  const r = new FileReader();
+  r.onload = () => cb(String(r.result), f.name);
+  r.onerror = () => toast("No se pudo leer el archivo.");
+  r.readAsText(f); input.value = "";
+}
+function parseCSV(txt) {
+  const out = [];
+  txt.split(/\r?\n/).forEach(l => {
+    const c = l.split(/[;,\t]/).map(x => x.trim().replace(/^"|"$/g, ""));
+    const pob = Number(String(c[1] || "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", "."));
+    if (c[0] && pob > 0) out.push({ name: c[0].slice(0, 60), pob: Math.round(pob) });
+  });
+  return out;
+}
+function geoFeatures(fc) {
+  const fs = fc && fc.type === "FeatureCollection" ? fc.features : fc && fc.type === "Feature" ? [fc] : [];
+  return (fs || []).filter(f => f && f.geometry && (f.geometry.type === "Polygon" || f.geometry.type === "MultiPolygon"));
+}
+function projectGeo(feats, prop) {
+  const rings = f => f.geometry.type === "Polygon" ? f.geometry.coordinates : f.geometry.coordinates.flat(1);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  feats.forEach(f => rings(f).forEach(r => r.forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; })));
+  const geografico = Math.abs(x0) <= 180 && Math.abs(x1) <= 180 && Math.abs(y0) <= 90 && Math.abs(y1) <= 90;
+  const kx = geografico ? Math.cos(((y0 + y1) / 2) * Math.PI / 180) : 1;
+  const W = 420, pad = 4, dx = (x1 - x0) * kx || 1, dy = (y1 - y0) || 1;
+  let s = (W - 2 * pad) / dx, H = dy * s + 2 * pad;
+  if (H > 520) { s = (520 - 2 * pad) / dy; H = 520; }
+  const P = ([x, y]) => [pad + (x - x0) * kx * s, pad + (y1 - y) * s];
+  const porNombre = new Map();
+  feats.forEach((f, idx) => {
+    const props = f.properties || {};
+    const name = (String(props[prop] ?? "").trim() || `Zona ${idx + 1}`).slice(0, 60);
+    let d = "", best = null, bestA = -1, bx0 = Infinity, bx1 = -Infinity;
+    rings(f).forEach(r => {
+      const pts = [];
+      r.forEach(c => { const p = P(c), l = pts[pts.length - 1]; if (!l || Math.abs(l[0] - p[0]) + Math.abs(l[1] - p[1]) > .8) pts.push(p); });
+      if (pts.length < 3) return;
+      pts.forEach(p => { if (p[0] < bx0) bx0 = p[0]; if (p[0] > bx1) bx1 = p[0]; });
+      d += "M" + pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join("L") + "Z";
+      let a = 0, cx = 0, cy = 0;
+      for (let i = 0; i < pts.length; i++) { const [xa, ya] = pts[i], [xb, yb] = pts[(i + 1) % pts.length], cr = xa * yb - xb * ya; a += cr; cx += (xa + xb) * cr; cy += (ya + yb) * cr; }
+      if (Math.abs(a) > bestA) { bestA = Math.abs(a); best = a ? [cx / (3 * a), cy / (3 * a)] : pts[0]; }
+    });
+    if (!d) return;
+    const pk = POP_KEYS.find(k => Number.isFinite(+props[k]) && +props[k] > 0), pob = pk ? Math.round(+props[pk]) : 0;
+    const lab = best.map(v => Math.round(v * 10) / 10), prev = porNombre.get(name);
+    if (prev) { prev.path += d; if (bestA > prev.area) { prev.area = bestA; prev.lab = lab; } prev.bw = Math.max(prev.bw, Math.round(bx1 - bx0)); prev.pob += pob; }
+    else porNombre.set(name, { name, path: d, lab, area: bestA, bw: Math.round(bx1 - bx0), pob });
+  });
+  return { w: W, h: Math.round(H), shapes: [...porNombre.values()] };
+}
+function validarCfg(d) {
+  const e = [], nombres = d.barrios.map(b => String(b.name).trim());
+  if (!String(d.municipio).trim()) e.push("Falta el nombre del municipio.");
+  if (d.barrios.length < 2) e.push("Cargá al menos 2 barrios.");
+  if (d.barrios.length > 80) e.push("El prototipo admite hasta 80 barrios.");
+  if (nombres.some(n => !n)) e.push("Hay barrios sin nombre.");
+  else if (new Set(nombres.map(slug)).size !== nombres.length) e.push("Hay barrios con el mismo nombre.");
+  if (d.barrios.some(b => !(+b.pob > 0))) e.push("Todos los barrios necesitan una población mayor a 0.");
+  if (d.sexos.some(x => !String(x.id).trim()) || d.sexos.reduce((a, x) => a + (+x.pct || 0), 0) <= 0) e.push("Revisá la población por sexo.");
+  if (d.edades.length < 2 || d.edades.some(x => !String(x.id).trim()) || d.edades.reduce((a, x) => a + (+x.pct || 0), 0) <= 0) e.push("Revisá las franjas de edad: hacen falta al menos 2 con porcentaje.");
+  return e;
+}
+CR.addEventListener("input", e => {
+  const t = e.target, tr = t.closest("tr"); if (!DRAFT) return;
+  if (t.dataset.cf) DRAFT[t.dataset.cf] = t.value;
+  else if (t.dataset.bf) { const b = DRAFT.barrios[+tr.dataset.i]; b[t.dataset.bf] = t.dataset.bf === "pob" ? Math.max(0, Math.round(+t.value || 0)) : t.value; refrescarTotales(); }
+  else if (t.dataset.pf) { DRAFT[tr.dataset.k][+tr.dataset.i][t.dataset.pf] = t.dataset.pf === "pct" ? Math.max(0, +t.value || 0) : t.value; refrescarTotales(); }
+  else if (t.dataset.ef) DRAFT.encuestadores[+tr.dataset.i][t.dataset.ef] = t.value;
+  else return;
+  marcar();
+});
+CR.addEventListener("change", e => {
+  const t = e.target; if (!DRAFT) return;
+  if (t.dataset.c === "csv") leerArchivo(t, txt => {
+    const rows = parseCSV(txt);
+    if (rows.length < 2) { toast("No encontré barrios en el archivo. Usá una línea por barrio: barrio,poblacion."); return; }
+    const viejos = new Map(DRAFT.barrios.map(b => [slug(b.name), b]));
+    DRAFT.barrios = rows.map(r => { const o = viejos.get(slug(r.name)); return o && o.path ? { name: r.name, pob: r.pob, path: o.path, lab: o.lab, bw: o.bw } : { name: r.name, pob: r.pob }; });
+    DIRTY = true; renderConfig(); toast(`Se importaron ${rows.length} barrios.`);
+  });
+  else if (t.dataset.c === "geo") leerArchivo(t, (txt, file) => {
+    let fc; try { fc = JSON.parse(txt); } catch (err) { toast("El archivo no es un GeoJSON válido."); return; }
+    const feats = geoFeatures(fc);
+    if (!feats.length) { toast("El archivo no tiene polígonos de barrios."); return; }
+    const keys = [...new Set(feats.slice(0, 50).flatMap(f => Object.keys(f.properties || {}).filter(k => typeof f.properties[k] === "string")))];
+    const prop = NAME_KEYS.find(k => keys.includes(k)) || keys[0] || "";
+    GEO_TMP = { file, feats, keys: keys.length ? keys : [""], prop, proj: projectGeo(feats, prop) };
+    renderConfig();
+  });
+  else if (t.dataset.c === "geo-prop") { GEO_TMP.prop = t.value; GEO_TMP.proj = projectGeo(GEO_TMP.feats, t.value); renderConfig(); }
+});
+CR.addEventListener("click", e => {
+  const b = e.target.closest("[data-c]"); if (!b || b.disabled || !DRAFT || b.tagName === "INPUT" || b.tagName === "SELECT") return;
+  const i = b.closest("tr") ? +b.closest("tr").dataset.i : -1, d = DRAFT;
+  const cambio = () => { DIRTY = true; renderConfig(); };
+  switch (b.dataset.c) {
+    case "add-b": d.barrios.push({ name: `Barrio ${d.barrios.length + 1}`, pob: 0 }); cambio(); { const ins = CR.querySelectorAll('[data-bf="name"]'); ins[ins.length - 1]?.select(); } break;
+    case "del-b": if (d.barrios.length <= 2) { toast("Tiene que haber al menos 2 barrios."); break; } d.barrios.splice(i, 1); cambio(); break;
+    case "add-e": d.edades.push({ id: "Nueva franja", pct: 0 }); cambio(); break;
+    case "del-e": d.edades.splice(i, 1); cambio(); break;
+    case "add-enc": d.encuestadores.push({ id: `E-${String(d.encuestadores.length + 1).padStart(2, "0")}`, zona: "" }); cambio(); break;
+    case "del-enc": d.encuestadores.splice(i, 1); cambio(); break;
+    case "geo-clear": d.barrios.forEach(x => { delete x.path; delete x.lab; delete x.bw; }); d.mapa = { w: 420, h: 312 }; cambio(); break;
+    case "geo-cancel": GEO_TMP = null; renderConfig(); break;
+    case "geo-match": {
+      const formas = new Map(GEO_TMP.proj.shapes.map(x => [slug(x.name), x])); let n = 0;
+      d.barrios.forEach(x => { const f = formas.get(slug(x.name)); if (f) { x.path = f.path; x.lab = f.lab; x.bw = f.bw; if (!(+x.pob > 0) && f.pob) x.pob = f.pob; n++; } else { delete x.path; delete x.lab; delete x.bw; } });
+      d.mapa = { w: GEO_TMP.proj.w, h: GEO_TMP.proj.h }; GEO_TMP = null; cambio(); toast(`Se asignaron formas a ${n} barrios.`); break;
+    }
+    case "geo-replace": {
+      const g = GEO_TMP.proj, sinPob = g.shapes.filter(x => !x.pob).length;
+      confirmModal("Reemplazar barrios", `Se reemplazan tus ${d.barrios.length} barrios por los ${g.shapes.length} del mapa.${sinPob ? ` Después completá la población de los ${sinPob} que no la traen en el archivo.` : ""}`, "Reemplazar", () => {
+        d.barrios = g.shapes.map(x => ({ name: x.name, pob: x.pob || 0, path: x.path, lab: x.lab, bw: x.bw }));
+        d.mapa = { w: g.w, h: g.h }; GEO_TMP = null; cambio(); toast(`Se cargaron ${d.barrios.length} barrios desde el mapa.`);
+      });
+      break;
+    }
+    case "discard": DRAFT = null; renderConfig(); toast("Cambios descartados."); break;
+    case "restore": confirmModal("Restaurar el municipio de ejemplo", "Se borra tu configuración de este navegador y vuelven los barrios y datos de ejemplo.", "Restaurar", () => {
+      try { localStorage.removeItem(CFG_KEY); localStorage.setItem("pulso.toast", "Se restauró el municipio de ejemplo."); } catch (err) { /* sin almacenamiento */ }
+      location.reload();
+    }); break;
+    case "apply": {
+      const errs = validarCfg(d), out = $("#c-err");
+      if (errs.length) { out.textContent = errs.join(" "); break; }
+      const limpio = { municipio: String(d.municipio).trim(), provincia: String(d.provincia || "").trim(), mapa: d.mapa || { w: 420, h: 312 },
+        barrios: d.barrios.map(x => ({ name: String(x.name).trim(), pob: Math.round(+x.pob), ...(x.path ? { path: x.path, lab: x.lab, bw: x.bw } : {}) })),
+        sexos: d.sexos.map(x => ({ id: String(x.id).trim(), pct: +x.pct || 0 })), edades: d.edades.map(x => ({ id: String(x.id).trim(), pct: +x.pct || 0 })),
+        encuestadores: d.encuestadores.filter(x => String(x.id).trim()).map(x => ({ id: String(x.id).trim(), zona: String(x.zona || "").trim() })) };
+      if (limpio.mapa) delete limpio.mapa.rail;
+      if (limpio.municipio === "Municipio de ejemplo" && MUNI.mapa && MUNI.mapa.rail && JSON.stringify(limpio.barrios) === JSON.stringify(municipioEjemplo().barrios)) limpio.mapa.rail = true;
+      try { localStorage.setItem(CFG_KEY, JSON.stringify(limpio)); localStorage.setItem("pulso.toast", "Configuración aplicada. Los datos de ejemplo se regeneraron."); }
+      catch (err) { out.textContent = "No se pudo guardar: el navegador no tiene espacio. Probá con un GeoJSON más simple."; break; }
+      location.reload(); break;
+    }
+  }
+});
 
 // ---------- Admin: pantallas ----------
 function renderAdmin() {
@@ -1417,17 +1716,20 @@ document.addEventListener("scroll", hideTip, { passive: true });
 let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 4000); }
 
 // ---------- Navegación ----------
-const VIEWS = ["encuestas", "resultados", "campo", "encuesta"];
+const VIEWS = ["encuestas", "resultados", "campo", "encuesta", "config"];
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "resultados";
   VIEWS.forEach(x => $("#v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "encuestas") renderAdmin();
   if (v === "encuesta") renderVecino();
+  if (v === "config") { if (!DIRTY) DRAFT = null; renderConfig(); }
   hideTip();
 }
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 
+document.querySelector(".brand span").textContent = `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""} · Medición de gestión`;
 renderResults(); renderCampo(); route();
+try { const t = localStorage.getItem("pulso.toast"); if (t) { localStorage.removeItem("pulso.toast"); setTimeout(() => toast(t), 300); } } catch (e) { /* sin almacenamiento */ }
 })();
 </script>
