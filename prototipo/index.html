@@ -163,7 +163,7 @@ fieldset.q { margin: 0; min-width: 0; }
 .q select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .sv-nav { display: flex; gap: 8px; margin-top: auto; }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); margin-left: auto; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .err { color: var(--crit); font-size: 12.5px; font-weight: 600; min-height: 1em; }
 .explain h2 { font-size: 20px; margin-bottom: 8px; }
 .explain p, .explain li { color: var(--muted); max-width: 62ch; }
@@ -299,6 +299,124 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 @media (max-width: 700px) { .loc-row { grid-template-columns: minmax(0, 1fr); } }
 #c-loc-info { margin-top: 8px; }
 .field input:not([type="checkbox"]) { font: inherit; font-weight: 400; }
+
+/* ===== Pulido de interfaz ===== */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; text-decoration: none; color: var(--fg); transition: background .12s, border-color .12s, filter .12s; }
+.btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.btn.primary { color: var(--on-accent); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+.btn.sm { min-height: 32px; }
+.only-mobile { display: none !important; }
+@media (max-width: 1000px) { .only-mobile { display: inline-flex !important; } }
+
+/* Encabezado y navegación en el celular */
+@media (max-width: 760px) {
+  .top { position: static; }
+  .top .wrap { gap: 6px 12px; padding-block: 10px 0; }
+  .brand span { font-size: 11.5px; }
+  .demo { font-size: 10px; padding: 1px 6px; }
+  nav.tabs { margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs a { white-space: nowrap; flex: none; }
+  main { padding-block: 16px 40px; }
+  .pagehead h1 { font-size: 22px; }
+  .pagehead .actions { width: 100%; }
+  .pagehead .actions .btn { flex: 1 1 auto; }
+  .card { padding: 14px; }
+}
+
+/* Indicadores compactos */
+.kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+@media (max-width: 560px) { .kpi-row { gap: 8px; } .kpi-row .card { padding: 12px; } .kpi-row .big { font-size: 24px; } .kpi-row .foot { display: none; } }
+
+/* Lista de encuestas */
+.list-card { padding-block: 6px; }
+table.surveys tbody tr:last-child td { border-bottom: 0; }
+table.surveys td { padding-block: 12px; }
+.rowacts { gap: 6px; align-items: center; }
+details.more { position: relative; }
+details.more > summary { list-style: none; cursor: pointer; user-select: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > summary { border-color: var(--accent); }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 210px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgb(0 0 0 / .18); padding: 6px; display: grid; }
+.menu button { text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; color: var(--fg); }
+.menu button:hover:not(:disabled) { background: var(--bg); }
+.menu button.danger { color: var(--crit); }
+.menu button:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 760px) {
+  table.surveys thead { display: none; }
+  table.surveys, table.surveys tbody { display: block; }
+  table.surveys tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  table.surveys tbody tr:last-child { border-bottom: 0; }
+  table.surveys td { display: block; border: 0; padding: 0; }
+  table.surveys td:nth-child(1) { grid-column: 1 / -1; order: 0; }
+  table.surveys td:nth-child(2) { order: 1; }
+  table.surveys td:nth-child(5) { order: 2; color: var(--muted); font-size: 12.5px; }
+  table.surveys td:nth-child(3) { grid-column: 1 / -1; order: 3; }
+  table.surveys td:nth-child(4) { display: none; }
+  table.surveys td:nth-child(6) { grid-column: 1 / -1; order: 4; }
+  .rowacts { justify-content: flex-start; }
+  .menu { right: auto; left: 0; }
+}
+
+/* Formulario del vecino */
+.sv-top { display: grid; gap: 10px; }
+.sv-meta { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.sv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sv-step { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.sv-title { font-size: 22px; letter-spacing: -.01em; }
+.sv-form { display: grid; gap: 14px; margin-top: 16px; }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; transition: border-color .15s; }
+.q-t { font-weight: 650; font-size: 15.5px; line-height: 1.35; display: block; }
+.q-h { font-size: 12.5px; color: var(--muted); margin-top: -6px; }
+.choices { display: grid; gap: 8px; }
+.choices.cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice { position: relative; display: flex; align-items: center; gap: 11px; min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-size: 14.5px; line-height: 1.3; transition: border-color .12s, background .12s; }
+.choice:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.choice:has(input:focus-visible), .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vh-in { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.rmark { flex: none; width: 20px; height: 20px; border: 2px solid var(--faint); border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
+.rmark.checkbox { border-radius: 5px; }
+.choice:has(input:checked) .rmark { border-color: var(--accent); background: var(--accent); }
+.choice:has(input:checked) .rmark.radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--on-accent); }
+.choice:has(input:checked) .rmark.checkbox::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid var(--on-accent); border-bottom: 2.5px solid var(--on-accent); transform: translateY(-1px) rotate(-45deg); }
+.scale-h { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: -4px; }
+.scale-item { display: grid; gap: 6px; }
+.scale-l { font-size: 14px; font-weight: 600; }
+.seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.seg label { position: relative; display: grid; place-items: center; height: 44px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--bg); font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; transition: background .12s, border-color .12s; }
+.seg label:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.seg label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.q-select, .q textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 15px; }
+.q-err { display: none; color: var(--crit); font-size: 13px; font-weight: 600; }
+.q.q-miss { border-color: var(--crit); }
+.q.q-miss .q-err { display: block; }
+.sv-nav { display: flex; gap: 10px; padding-top: 4px; margin-top: 0; }
+.sv-nav .btn { min-height: 48px; padding-inline: 22px; font-size: 15px; }
+.sv-nav .btn.primary { margin-left: auto; }
+.done { text-align: center; display: grid; gap: 12px; place-items: center; padding: 40px 8px; }
+.done p { color: var(--muted); max-width: 40ch; margin: 0; }
+.done-ic { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); }
+.phone-in { gap: 0; }
+.vecino-pick .btn { justify-self: start; }
+@media (max-width: 600px) {
+  .survey-layout .phone { border: 0; padding: 0; box-shadow: none; background: transparent; }
+  .survey-layout .phone-in { padding: 0; background: transparent; min-height: 0; }
+}
+
+/* Página pública de la encuesta */
+body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none; }
+.solo-wrap { max-width: 600px; margin: 0 auto; padding-block: 28px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.solo-foot { text-align: center; font-size: 12px; color: var(--faint); margin-top: 18px; }
+@media (max-width: 600px) {
+  .solo-wrap { padding-block: 18px 24px; }
+  .solo .sv-nav { position: sticky; bottom: 0; padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--bg) 72%, transparent); }
+}
+.perfil-opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.perfil-opts .chip { font-weight: 500; background: var(--surface); }
+.tag { white-space: nowrap; }
+.opts-ed a { color: var(--accent); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -432,7 +550,7 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
     <div class="survey-layout">
       <div class="phone"><div class="phone-in" id="survey"></div></div>
       <div class="explain">
-        <div class="card vecino-pick"><label for="v-sel">Encuesta que se muestra</label><select id="v-sel"></select><p class="hint" id="v-note"></p></div>
+        <div class="card vecino-pick"><label for="v-sel">Encuesta que se muestra</label><select id="v-sel"></select><p class="hint" id="v-note"></p><a class="btn sm" id="v-open" href="#" target="_blank" rel="noopener">Abrir en pantalla completa, sin el menú</a></div>
         <h2>Así responde un vecino</h2>
         <p>El vecino recibe un link con un código único, por ejemplo <code id="v-link">pulso.ar/r/K7Q2M9</code>, por WhatsApp, SMS o un anuncio segmentado por barrio. El código impide responder dos veces y permite saber qué cuotas faltan, sin vincular la persona con sus respuestas.</p>
         <ul>
@@ -1021,18 +1139,22 @@ function answered(qq, v) {
 }
 function qHTML(qq, A, pfx) {
   const id = `${pfx}-${qq.id}`, v = A[qq.id];
-  const t = esc(qq.texto || "Pregunta sin texto") + (qq.obligatoria ? "" : ` <span class="opt-tag">(opcional)</span>`);
-  if (qq.tipo === "lista") return `<div class="q"><label class="ql" for="${id}">${t}</label><select id="${id}"><option value="">Elegí una opción</option>${qq.opciones.map((o, i) => `<option value="${i}" ${v === i ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>`;
+  const titulo = `<div class="q-t" id="${id}-t">${esc(qq.texto || "Pregunta sin texto")}${qq.obligatoria ? "" : ` <span class="opt-tag">(opcional)</span>`}</div>`;
+  const miss = `<div class="q-err">Respondé esta pregunta para continuar.</div>`;
+  if (qq.tipo === "lista") return `<div class="q" data-qid="${qq.id}">${titulo.replace(`<div class="q-t" id="${id}-t">`, `<label class="q-t" id="${id}-t" for="${id}">`).replace(/<\/div>$/, "</label>")}<select id="${id}" class="q-select"><option value="">Elegí una opción</option>${qq.opciones.map((o, i) => `<option value="${i}" ${v === i ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>${miss}</div>`;
   if (qq.tipo === "unica" || qq.tipo === "multiple") {
     const type = qq.tipo === "unica" ? "radio" : "checkbox";
     const on = i => type === "radio" ? v === i : Array.isArray(v) && v.includes(i);
-    return `<fieldset class="q"><legend>${t}</legend><div class="opts${qq.opciones.length > 5 || qq.opciones.some(o => o.length > 22) ? " col" : ""}">${qq.opciones.map((o, i) => `<label><input type="${type}" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}>${esc(o)}</label>`).join("")}</div></fieldset>`;
+    const cortas = (qq.opciones.length === 2 || qq.opciones.length === 4) && qq.opciones.every(o => o.length <= 14);
+    return `<div class="q" data-qid="${qq.id}">${titulo}${type === "checkbox" ? `<div class="q-h">Podés elegir más de una opción.</div>` : ""}
+      <div class="choices${cortas ? " cols2" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span><span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
   }
   if (qq.tipo === "escala") {
-    const items = qq.opciones.length ? qq.opciones : ["Tu calificación"];
-    return `<div class="q"><span class="ql">${t}</span><div class="scale">${items.map((it, k) => `<span>${esc(it)}</span><div class="opts">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="${id}-${k}" id="${id}-${k}-${n}" value="${n}" ${Array.isArray(v) && v[k] === n ? "checked" : ""}>${n}</label>`).join("")}</div>`).join("")}</div></div>`;
+    const items = qq.opciones.length ? qq.opciones : [null];
+    return `<div class="q" data-qid="${qq.id}">${titulo}<div class="scale-h" aria-hidden="true"><span>1 · Muy malo</span><span>5 · Muy bueno</span></div>
+      ${items.map((it, k) => `<div class="scale-item">${it !== null ? `<div class="scale-l" id="${id}-${k}-l">${esc(it)}</div>` : ""}<div class="seg" role="radiogroup" aria-labelledby="${it !== null ? `${id}-${k}-l` : `${id}-t`}">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" class="vh-in" name="${id}-${k}" id="${id}-${k}-${n}" value="${n}" ${Array.isArray(v) && v[k] === n ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`).join("")}${miss}</div>`;
   }
-  return `<div class="q"><label class="ql" for="${id}">${t}</label><textarea id="${id}" rows="3" maxlength="500">${esc(v || "")}</textarea></div>`;
+  return `<div class="q" data-qid="${qq.id}">${titulo.replace(`<div class="q-t" id="${id}-t">`, `<label class="q-t" id="${id}-t" for="${id}">`).replace(/<\/div>$/, "</label>")}<textarea id="${id}" rows="3" maxlength="500" placeholder="Escribí tu respuesta">${esc(v || "")}</textarea>${miss}</div>`;
 }
 function readAnswers(root, sec, A, pfx) {
   sec.preguntas.forEach(qq => {
@@ -1050,30 +1172,41 @@ function renderRespondent(root, s, mode, st) {
   if (st.step >= secs.length) st.step = secs.length - 1;
   const pfx = mode === "preview" ? "pv" : "rs";
   if (st.done) {
+    const check = ICON_OK.replace("<svg", '<svg width="28" height="28"');
     root.innerHTML = mode === "preview"
-      ? `<div class="done"><h2>Fin de la vista previa</h2><p style="color:var(--muted)">Así termina la encuesta para el vecino.</p><button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
-      : `<div class="done">${ICON_OK.replace("<svg", '<svg width="44" height="44" style="color:var(--good)"')}<h2>¡Gracias por responder!</h2><p style="color:var(--muted)">Tu respuesta es anónima. En esta demo ya se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).</p><button class="btn primary" type="button" style="margin:0" data-rs="results">Ver resultados</button><button class="btn" type="button" data-rs="again">Responder de nuevo</button></div>`;
+      ? `<div class="done"><h2>Fin de la vista previa</h2><p>Así termina la encuesta para el vecino.</p><button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
+      : `<div class="done"><div class="done-ic">${check}</div><h2>¡Gracias por responder!</h2><p>Tu respuesta es anónima y ya quedó registrada.${mode === "live" ? ` En esta demo se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).` : " Ya podés cerrar esta página."}</p>
+        ${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}<button class="btn" type="button" data-rs="again">Responder de nuevo</button></div>`;
     root.querySelector('[data-rs="again"]').addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
     return;
   }
   const sec = secs[st.step], last = st.step === secs.length - 1;
-  root.innerHTML = `<div class="sv-head"><small>${esc(s.nombre)} · paso ${st.step + 1} de ${secs.length}</small><h2>${esc(sec.titulo || "Sin título")}</h2></div>
-    <div class="steps">${secs.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
-    <form novalidate style="display:contents">${sec.preguntas.map(qq => qHTML(qq, st.a, pfx)).join("")}
-    <div class="err" role="alert"></div>
-    <div class="sv-nav">${st.step > 0 ? `<button class="btn" type="button" data-rs="back">Atrás</button>` : ""}<button class="btn primary" type="submit">${last ? (mode === "preview" ? "Terminar vista previa" : "Enviar respuestas") : "Siguiente"}</button></div></form>`;
-  root.querySelector('[data-rs="back"]')?.addEventListener("click", () => { readAnswers(root, sec, st.a, pfx); st.step--; renderRespondent(root, s, mode, st); });
-  root.querySelector("form").addEventListener("submit", ev => {
+  root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(s.nombre)}</span><span class="sv-step">Paso ${st.step + 1} de ${secs.length}</span></div>
+      <div class="steps" aria-hidden="true">${secs.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
+      <h2 class="sv-title">${esc(sec.titulo || "Sin título")}</h2></div>
+    <form novalidate class="sv-form">${sec.preguntas.map(qq => qHTML(qq, st.a, pfx)).join("")}
+      <div class="sv-nav">${st.step > 0 ? `<button class="btn" type="button" data-rs="back">Atrás</button>` : ""}<button class="btn primary" type="submit">${last ? (mode === "preview" ? "Terminar vista previa" : "Enviar respuestas") : "Siguiente"}</button></div></form>`;
+  const form = root.querySelector("form");
+  form.addEventListener("change", e => e.target.closest(".q")?.classList.remove("q-miss"));
+  form.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") e.target.closest(".q")?.classList.remove("q-miss"); });
+  root.querySelector('[data-rs="back"]')?.addEventListener("click", () => { readAnswers(root, sec, st.a, pfx); st.step--; renderRespondent(root, s, mode, st); arriba(root, mode); });
+  form.addEventListener("submit", ev => {
     ev.preventDefault(); readAnswers(root, sec, st.a, pfx);
-    const miss = sec.preguntas.filter(qq => qq.obligatoria && !answered(qq, st.a[qq.id])).length;
-    if (miss) { root.querySelector(".err").textContent = miss === 1 ? "Falta responder una pregunta obligatoria." : `Faltan ${miss} preguntas obligatorias.`; return; }
-    if (!last) { st.step++; renderRespondent(root, s, mode, st); root.scrollIntoView({ block: "nearest" }); return; }
-    if (mode === "live") st.doneN = submitResponse(s, st.a);
-    st.done = true; renderRespondent(root, s, mode, st);
+    const faltan = sec.preguntas.filter(qq => qq.obligatoria && !answered(qq, st.a[qq.id]));
+    root.querySelectorAll(".q").forEach(el => el.classList.toggle("q-miss", faltan.some(qq => qq.id === el.dataset.qid)));
+    if (faltan.length) { const el = root.querySelector(".q-miss"); el.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    if (!last) { st.step++; renderRespondent(root, s, mode, st); arriba(root, mode); return; }
+    if (mode !== "preview") st.doneN = submitResponse(s, st.a, mode === "solo");
+    st.done = true; renderRespondent(root, s, mode, st); arriba(root, mode);
   });
 }
-function submitResponse(s, A) {
+function arriba(root, mode) {
+  if (mode === "preview") { root.scrollTop = 0; return; }
+  const y = root.getBoundingClientRect().top + scrollY - 12;
+  if (y < scrollY) scrollTo({ top: Math.max(0, y) });
+}
+function submitResponse(s, A, silencioso) {
   const by = m => allQ(s).find(x => x.modelo === m);
   const keys = ["barrio", "sexo", "edad", "gestion", "imagen", "problema", "servicios", "continuidad"];
   if (s.dataset && keys.every(k => by(k) && answered(by(k), A[by(k).id]))) {
@@ -1084,12 +1217,12 @@ function submitResponse(s, A) {
     DATA.push(rec); EXTRA.push(rec); saveExtra();
     renderResults(); renderCampo();
     const n = respCount(s);
-    toast(`Respuesta registrada. La ola de diciembre ahora tiene ${fmt(n)} casos válidos.`);
+    if (!silencioso) toast(`Respuesta registrada. La ola de diciembre ahora tiene ${fmt(n)} casos válidos.`);
     return n;
   }
   s.respuestas.push({ ts: Date.now(), canal: "Online", a: JSON.parse(JSON.stringify(A)) });
   save();
-  toast(`Respuesta registrada en «${s.nombre}».`);
+  if (!silencioso) toast(`Respuesta registrada en «${s.nombre}».`);
   return s.respuestas.length;
 }
 
@@ -1104,7 +1237,8 @@ function renderVecino() {
     : s.estado === "cerrada" ? "Encuesta cerrada: el vecino ve un aviso y no puede responder."
     : s.dataset ? "En campo y vinculada al panel de Resultados: tu respuesta se suma a la ola de diciembre."
     : "En campo: tu respuesta aparece en los resultados de esta encuesta.";
-  $("#v-link").textContent = s && s.codigo ? `pulso.ar/r/${s.codigo}` : "pulso.ar/r/ (se genera al publicar)";
+  $("#v-link").textContent = s && s.codigo ? linkPublico(s).replace(/^https?:\/\//, "") : "(el link se genera al publicar)";
+  $("#v-open").href = s ? linkPublico(s) : "#";
   const root = $("#survey");
   if (!s) { root.innerHTML = `<div class="empty">No hay encuestas. Creá una desde la sección Encuestas.</div>`; return; }
   if (s.estado === "cerrada") { root.innerHTML = `<div class="done"><h2>Esta encuesta ya cerró</h2><p style="color:var(--muted)">Gracias por tu interés. La consulta terminó el ${fdate(s.config.fin)}.</p></div>`; return; }
@@ -1112,6 +1246,7 @@ function renderVecino() {
   renderRespondent(root, s, "live", VS);
 }
 $("#v-sel").addEventListener("change", e => { vecino.sid = e.target.value; VS = null; renderVecino(); });
+function linkPublico(s) { return `${location.origin}${location.pathname}?${s.codigo ? "r=" + encodeURIComponent(s.codigo) : "e=" + encodeURIComponent(s.id)}`; }
 function openVecino(id) { vecino.sid = id; VS = null; if (location.hash === "#encuesta") renderVecino(); else location.hash = "encuesta"; }
 
 // ---------- Admin: estado, modal y navegación ----------
@@ -1139,18 +1274,19 @@ M.addEventListener("click", e => {
   if (b.dataset.m === "cancel") return closeModal();
   M._on?.(b.dataset.m, b);
 });
-addEventListener("keydown", e => { if (e.key === "Escape" && !M.hidden) closeModal(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !M.hidden) closeModal(); if (e.key === "Escape") document.querySelectorAll("details.more[open]").forEach(d => d.removeAttribute("open")); });
+document.addEventListener("click", e => document.querySelectorAll("details.more[open]").forEach(d => { if (!d.contains(e.target)) d.removeAttribute("open"); }));
 function selectText(el) { const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
 function confirmModal(title, text, okLabel, onOk) {
   modal(`<h2>${title}</h2><p>${text}</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary danger-fill" type="button" data-m="ok">${okLabel}</button></div>`, a => { if (a === "ok") { closeModal(); onOk(); } });
 }
 function linkModal(s, fresh) {
   if (!s.codigo) { modal(`<h2>Todavía no hay link</h2><p>Publicá la encuesta para generar su link.</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button></div>`); return; }
-  const url = `https://pulso.ar/r/${s.codigo}`;
+  const url = linkPublico(s);
   modal(`<h2>${fresh ? "Encuesta publicada" : "Link de la encuesta"}</h2><p>${esc(s.nombre)}</p>
     <div class="linkbox"><code id="lk-url">${url}</code><button class="btn sm" type="button" data-m="copy">Copiar</button></div>
-    <p class="hint">Dominio de ejemplo. En el producto real, cada envío masivo por WhatsApp o SMS lleva un código distinto por persona para evitar respuestas duplicadas, y se puede descargar un código QR para el trabajo presencial.</p>
-    <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button><button class="btn primary" type="button" data-m="open">Abrir como vecino</button></div>`, (a, b) => {
+    <p class="hint">En el prototipo, este link abre la encuesta sin el menú del sistema, en este navegador (la de diciembre funciona en cualquiera). En el producto real, cada envío masivo por WhatsApp o SMS lleva un código distinto por persona y se puede descargar un código QR.</p>
+    <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button><a class="btn" href="${url}" target="_blank" rel="noopener">Abrir en pestaña nueva</a><button class="btn primary" type="button" data-m="open">Ver dentro del sistema</button></div>`, (a, b) => {
     if (a === "copy") {
       const fallback = () => { selectText($("#lk-url")); b.textContent = "Seleccionado"; };
       try { navigator.clipboard.writeText(url).then(() => { b.textContent = "Copiado"; }, fallback); } catch (e) { fallback(); }
@@ -1542,22 +1678,24 @@ function listHTML() {
       <td class="n">${countQ(s)}</td>
       <td>${fdate(s.config.inicio)} – ${fdate(s.config.fin)}</td>
       <td><div class="rowacts">
-        <button class="iconbtn" type="button" data-act="edit" data-id="${s.id}">Editar</button>
-        <button class="iconbtn" type="button" data-act="results" data-id="${s.id}">Resultados</button>
-        <button class="iconbtn" type="button" data-act="link" data-id="${s.id}">Link</button>
-        <button class="iconbtn" type="button" data-act="vecino" data-id="${s.id}">Responder</button>
-        <button class="iconbtn" type="button" data-act="dup" data-id="${s.id}">Duplicar</button>
-        <button class="iconbtn danger" type="button" data-act="delete" data-id="${s.id}" ${s.dataset ? `disabled ${tipAttr("No se puede eliminar", "Está vinculada al panel de Resultados de la demo")}` : ""}>Eliminar</button>
+        <button class="btn sm" type="button" data-act="edit" data-id="${s.id}">Editar</button>
+        <button class="btn sm" type="button" data-act="results" data-id="${s.id}">Resultados</button>
+        <details class="more"><summary class="btn sm" aria-label="Más acciones para ${esc(s.nombre)}">Más</summary><div class="menu">
+          <button type="button" data-act="link" data-id="${s.id}">Link para compartir</button>
+          <button type="button" data-act="vecino" data-id="${s.id}">Responder como vecino</button>
+          <button type="button" data-act="dup" data-id="${s.id}">Duplicar</button>
+          <button type="button" class="danger" data-act="delete" data-id="${s.id}" ${s.dataset ? `disabled title="Vinculada al panel de Resultados de la demo"` : ""}>Eliminar</button>
+        </div></details>
       </div></td></tr>`;
   }).join("");
   return `<div class="pagehead"><div><h1>Encuestas</h1><p>Creá cuestionarios, publicalos y seguí las respuestas. Los cambios se guardan en este navegador.</p></div>
       <div class="actions"><button class="btn" type="button" data-act="reset">Restablecer demo</button><button class="btn soft" type="button" data-act="ia">Crear con IA</button><button class="btn primary" type="button" data-act="new">+ Nueva encuesta</button></div></div>
-    <div class="grid" style="margin-bottom:12px">
-      <div class="card kpi c4"><div class="label">En campo</div><div class="big">${enCampo}</div><div class="foot">encuestas recibiendo respuestas</div></div>
-      <div class="card kpi c4"><div class="label">Respuestas totales</div><div class="big">${fmt(tot)}</div><div class="foot">sumando todas las encuestas</div></div>
-      <div class="card kpi c4"><div class="label">Borradores</div><div class="big">${borr}</div><div class="foot">sin publicar</div></div>
+    <div class="kpi-row">
+      <div class="card kpi"><div class="label">En campo</div><div class="big">${enCampo}</div><div class="foot">encuestas recibiendo respuestas</div></div>
+      <div class="card kpi"><div class="label">Respuestas totales</div><div class="big">${fmt(tot)}</div><div class="foot">sumando todas las encuestas</div></div>
+      <div class="card kpi"><div class="label">Borradores</div><div class="big">${borr}</div><div class="foot">sin publicar</div></div>
     </div>
-    <div class="card"><div class="tablewrap"><table class="surveys"><thead><tr><th>Encuesta</th><th>Estado</th><th>Respuestas</th><th class="n">Preguntas</th><th>Fechas</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No hay encuestas. Creá la primera con «Nueva encuesta».</td></tr>`}</tbody></table></div></div>`;
+    <div class="card list-card"><table class="surveys"><thead><tr><th>Encuesta</th><th>Estado</th><th>Respuestas</th><th class="n">Preguntas</th><th>Fechas</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="empty">No hay encuestas. Creá la primera con «Nueva encuesta».</td></tr>`}</tbody></table></div>`;
 }
 function editorHTML(s) {
   const nq = countQ(s), n = respCount(s);
@@ -1565,7 +1703,7 @@ function editorHTML(s) {
     : s.estado === "campo" ? `<button class="btn" type="button" data-act="link" data-id="${s.id}">Ver link</button><button class="btn" type="button" data-act="close-s">Cerrar encuesta</button>`
     : `<button class="btn" type="button" data-act="reopen">Reabrir</button>`;
   return `<div class="ed-top"><button class="btn ghost" type="button" data-act="back">← Encuestas</button><span class="pill ${s.estado}">${ESTADOS[s.estado]}</span><span class="hint">Se guarda automáticamente</span><span class="spacer"></span>
-      <button class="btn" type="button" data-act="results" data-id="${s.id}">Resultados</button><button class="btn" type="button" data-act="vecino" data-id="${s.id}">Abrir como vecino</button>${estadoBtns}</div>
+      <button class="btn" type="button" data-act="results" data-id="${s.id}">Resultados</button><button class="btn only-mobile" type="button" data-act="to-preview">Vista previa</button><button class="btn" type="button" data-act="vecino" data-id="${s.id}">Abrir como vecino</button>${estadoBtns}</div>
     <div class="ed-grid"><div class="ed-main">
       <div class="card"><label class="vh" for="ed-nombre">Nombre de la encuesta</label><input id="ed-nombre" class="title-input" value="${esc(s.nombre)}" placeholder="Nombre de la encuesta">
         <label class="vh" for="ed-desc">Descripción</label><textarea id="ed-desc" class="desc-input" rows="2" placeholder="Descripción interna (el vecino no la ve)">${esc(s.descripcion)}</textarea></div>
@@ -1586,9 +1724,12 @@ function questionsHTML(s) {
     </section>`).join("") + `<button class="btn" type="button" data-act="add-sec">+ Agregar sección</button>`;
 }
 function qcHTML(qq, n, qi, len) {
-  const lock = !!qq.modelo;
-  const tags = (qq.perfil ? `<span class="tag">Perfil · alimenta cuotas</span>` : "") + (lock ? `<span class="tag lock">Vinculada al panel de Resultados · opciones fijas</span>` : "");
-  const body = qq.tipo === "texto" ? `<div class="opts-ed"><div class="hint">El vecino escribe una respuesta libre de hasta 500 caracteres.</div></div>`
+  const lock = !!qq.modelo || !!qq.perfil;
+  const tags = (qq.perfil ? `<span class="tag">Perfil · alimenta cuotas</span>` : "") + (qq.modelo ? `<span class="tag lock">Vinculada al panel de Resultados</span>` : "");
+  const NOMBRE_PERFIL = { barrio: "barrios", sexo: "opciones de sexo", edad: "franjas de edad" };
+  const body = qq.perfil ? `<div class="opts-ed"><div class="perfil-opts">${qq.opciones.slice(0, 8).map(o => `<span class="chip">${esc(o)}</span>`).join("")}${qq.opciones.length > 8 ? `<span class="hint">y ${qq.opciones.length - 8} más</span>` : ""}</div>
+      <div class="hint">${qq.opciones.length} ${NOMBRE_PERFIL[qq.perfil] || "opciones"}, tomadas de <a href="#config">Configuración del municipio</a>.</div></div>`
+    : qq.tipo === "texto" ? `<div class="opts-ed"><div class="hint">El vecino escribe una respuesta libre de hasta 500 caracteres.</div></div>`
     : `<div class="opts-ed">${qq.tipo === "escala" ? `<div class="hint">Ítems a calificar de 1 a 5. Sin ítems, se pregunta una sola escala.</div>` : ""}${qq.opciones.map((o, i) => `<div class="opt-row"><span class="mark ${qq.tipo}"></span><input data-f="opt" data-i="${i}" value="${esc(o)}" aria-label="${qq.tipo === "escala" ? "Ítem" : "Opción"} ${i + 1}" ${lock ? "disabled" : ""}>${lock ? "" : `<button class="iconbtn danger" type="button" data-act="del-opt" data-i="${i}" aria-label="Quitar ${qq.tipo === "escala" ? "ítem" : "opción"} ${i + 1}">×</button>`}</div>`).join("")}${lock ? "" : `<button class="linkbtn" type="button" data-act="add-opt">+ Agregar ${qq.tipo === "escala" ? "ítem" : "opción"}</button>`}</div>`;
   return `<div class="qc" data-q="${qq.id}">
       <div class="qc-head"><span class="qn">P${n}</span><input class="qc-text" data-f="texto" value="${esc(qq.texto)}" placeholder="Escribí la pregunta" aria-label="Texto de la pregunta ${n}"><select data-f="tipo" aria-label="Tipo de la pregunta ${n}" ${lock ? "disabled" : ""}>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === qq.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
@@ -1724,6 +1865,7 @@ AD.addEventListener("focusin", e => {
 });
 AD.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
+  b.closest("details")?.removeAttribute("open");
   const act = b.dataset.act, s = b.dataset.id ? SURVEYS.find(x => x.id === b.dataset.id) : cur();
   const secEl = b.closest("[data-sec]"), sec = s && secEl ? s.secciones.find(x => x.id === secEl.dataset.sec) : null;
   const qEl = b.closest("[data-q]"), f = s && qEl ? findQ(s, qEl.dataset.q) : null;
@@ -1733,6 +1875,7 @@ AD.addEventListener("click", e => {
     case "new": { const n = newSurvey(); SURVEYS.unshift(n); save(); openEditor(n.id); toast("Encuesta creada con las preguntas de perfil."); break; }
     case "reset": confirmModal("Restablecer la demo", "Se borran las encuestas y respuestas que cargaste en este navegador y vuelven las encuestas de ejemplo.", "Restablecer", () => { SURVEYS = seedSurveys(); save(); resetExtra(); VS = null; PV = null; adm.screen = "lista"; renderAdmin(); toast("Demo restablecida."); }); break;
     case "ia": iaModal(); break;
+    case "to-preview": $("#ed-preview")?.scrollIntoView({ block: "start", behavior: "smooth" }); break;
     case "ia-hide": s.notasIA = []; done(); break;
     case "edit": openEditor(s.id); break;
     case "results": openResults(s.id); break;
@@ -1801,6 +1944,20 @@ function route() {
 }
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 
+// ---------- Página pública de la encuesta (?r=CÓDIGO o ?e=ID) ----------
+const QP = new URLSearchParams(location.search);
+if (QP.get("r") || QP.get("e")) {
+  const s = SURVEYS.find(x => (QP.get("r") && x.codigo === QP.get("r")) || (QP.get("e") && x.id === QP.get("e")));
+  document.body.classList.add("solo");
+  const m = document.createElement("main");
+  m.className = "solo-wrap";
+  m.innerHTML = `<div id="solo"></div><p class="solo-foot">Encuesta anónima · ${esc(MUNI.municipio)}</p>`;
+  document.body.prepend(m);
+  const root = $("#solo");
+  if (!s) root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. En el prototipo, las encuestas nuevas solo existen en el navegador donde se crearon.</p></div>`;
+  else if (s.estado === "cerrada") root.innerHTML = `<div class="done"><h2>Esta encuesta ya cerró</h2><p>Gracias por tu interés. La consulta terminó el ${fdate(s.config.fin)}.</p></div>`;
+  else { document.title = s.nombre; renderRespondent(root, s, "solo", newRS(s.id)); }
+}
 document.querySelector(".brand span").textContent = `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""} · Medición de gestión`;
 renderResults(); renderCampo(); route();
 try { const t = localStorage.getItem("pulso.toast"); if (t) { localStorage.removeItem("pulso.toast"); setTimeout(() => toast(t), 300); } } catch (e) { /* sin almacenamiento */ }
