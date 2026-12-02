@@ -121,7 +121,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 
 ### Fase 2: MVP (semanas 3–8)
 - [x] Repositorio en GitHub: https://github.com/Jesuita/Encuestador (rama `main`)
-- [ ] Despliegue en Vercel conectado al repositorio (cada push a `main` publica)
+- [x] Despliegue en Vercel conectado al repositorio (cada push a `main` publica): https://encuestador-snowy.vercel.app
 - [ ] CI y entornos separados (desarrollo / producción)
 - [ ] Autenticación y multi-tenant
 - [ ] Editor de cuestionarios
@@ -155,7 +155,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Análisis de encuestador.ar. Definición del segmento (político / gestión municipal). Primer borrador del plan. Inicio del prototipo. |
 | 2026-12-02 | Prototipo v1 terminado y publicado (resultados, campo y cuotas, vista del vecino) con datos ficticios. Probado en navegador: filtros, mapa, ponderación y envío de encuesta funcionan. |
 | 2026-12-02 | Proyecto movido a la carpeta `E:\Dev_Encuestador` y versionado con git. Se agregaron README, .gitignore y vercel.json (Vercel publica `prototipo/`). HTML del prototipo completado con doctype y viewport para funcionar fuera de Claude. |
+| 2026-12-02 | Prototipo publicado en Vercel: https://encuestador-snowy.vercel.app (despliegue automático desde `main`). |
 
 ## 12. Próximo paso
-1. Importar el repositorio en Vercel (vercel.com/new) y anotar aquí la URL pública.
-2. Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
+Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
