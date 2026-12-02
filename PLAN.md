@@ -119,8 +119,11 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
   - **Publicar:** genera el link con código, cerrar y reabrir encuesta
   - **Resultados por encuesta:** gráficos por pregunta, sin ponderar, con botón para simular respuestas
   - La vista del vecino ahora muestra cualquier encuesta; la de diciembre sigue alimentando el panel de Resultados
+- [x] Asistente IA «Crear con IA»: se describe qué medir y Claude (Opus 5.5) arma un borrador con secciones, preguntas neutrales, perfil, casos recomendados y notas metodológicas, que se abre en el editor
+  - Función de Vercel `api/generar-encuesta.js`; la clave queda en el servidor (variable `ANTHROPIC_API_KEY`), con código de acceso opcional (`ASISTENTE_TOKEN`)
+- [ ] Configurar `ANTHROPIC_API_KEY` (y `ASISTENTE_TOKEN`) en Vercel y probar el asistente con pedidos reales
 - [ ] Mostrar el prototipo a 3–5 potenciales clientes y anotar su feedback aquí
-- [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, ponderación en los resultados de cada encuesta, login y roles simulados)
+- [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, ponderación en los resultados de cada encuesta, login y roles simulados, pedirle cambios al asistente IA sobre una encuesta ya armada, informe de resultados redactado por IA)
 
 #### Feedback de clientes
 | Fecha | Quién (rol) | Comentario | Acción |
@@ -151,6 +154,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 - [ ] Página comercial
 
 ## 10. Decisiones pendientes
+- [ ] Límite de gasto mensual para la API de Anthropic
 - [ ] Nombre definitivo del producto y dominio
 - [ ] Municipio o cliente piloto
 - [ ] Stack final (Next.js + Supabase u otra opción como Laravel)
@@ -165,6 +169,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Proyecto movido a la carpeta `E:\Dev_Encuestador` y versionado con git. Se agregaron README, .gitignore y vercel.json (Vercel publica `prototipo/`). HTML del prototipo completado con doctype y viewport para funcionar fuera de Claude. |
 | 2026-12-02 | Prototipo publicado en Vercel: https://encuestador-snowy.vercel.app (despliegue automático desde `main`). |
 | 2026-12-02 | Admin y generador de encuestas agregados al prototipo: lista, editor con biblioteca y vista previa, configuración de muestra y cuotas, publicación con link y resultados por encuesta. Probado el flujo completo (crear, publicar, responder, ver resultados) en escritorio y celular. |
+| 2026-12-02 | Asistente IA para armar encuestas con Claude (función en Vercel, salida estructurada). Probados los casos de error y el flujo en el navegador con una respuesta simulada; falta cargar la clave en Vercel para usarlo de verdad. |
 
 ## 12. Próximo paso
 Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.

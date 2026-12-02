@@ -2,5 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "",
   "outputDirectory": "prototipo",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "functions": {
+    "api/generar-encuesta.js": {
+      "maxDuration": 120
+    }
+  }
 }

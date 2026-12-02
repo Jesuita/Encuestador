@@ -1,0 +1,9 @@
+{
+  "name": "pulso-encuestas",
+  "private": true,
+  "type": "module",
+  "description": "Prototipo de plataforma de encuestas políticas y de gestión municipal",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0"
+  }
+}

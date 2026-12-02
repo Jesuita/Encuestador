@@ -10,7 +10,9 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 |---|---|
 | `PLAN.md` | Plan de producto y de trabajo (documento vivo) |
 | `prototipo/index.html` | Prototipo navegable con datos ficticios: resultados, campo y cuotas, vista del vecino |
-| `vercel.json` | Le indica a Vercel que publique la carpeta `prototipo/` |
+| `vercel.json` | Le indica a Vercel que publique la carpeta `prototipo/` y el tiempo máximo de la función del asistente |
+| `api/generar-encuesta.js` | Asistente IA: función de Vercel que arma un borrador de encuesta con Claude |
+| `package.json` | Dependencia del SDK de Anthropic para la función |
 
 ## Ver el prototipo en tu computadora
 
@@ -25,6 +27,19 @@ y entrá a http://localhost:8765
 ## Despliegue
 
 El repositorio está conectado a Vercel: cada `git push` a `main` publica una nueva versión del prototipo.
+
+## Asistente IA («Crear con IA»)
+
+En **Encuestas → Crear con IA** se describe qué se quiere medir y el asistente arma un borrador (secciones, preguntas neutrales, perfil y casos recomendados) que se abre en el editor para revisar.
+
+Funciona solo en el sitio publicado en Vercel, porque necesita la clave de la API, que nunca debe estar en el navegador. Para activarlo:
+
+1. Crear una clave en https://console.anthropic.com (Settings → API Keys) y cargar crédito o definir un límite de gasto.
+2. En Vercel: proyecto → **Settings → Environment Variables** → agregar `ANTHROPIC_API_KEY` con la clave (entornos Production y Preview).
+3. Recomendado: agregar también `ASISTENTE_TOKEN` con un código de acceso. Así solo puede usar el asistente quien conozca el código, porque el sitio es público.
+4. Volver a desplegar: **Deployments → … → Redeploy**.
+
+Modelo: Claude Opus 5.5 (`claude-opus-5-5`) con salida estructurada en JSON y respaldo automático ante rechazos. Costo estimado: unos centavos de dólar por encuesta generada.
 
 ## Aviso
 

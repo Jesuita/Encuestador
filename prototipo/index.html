@@ -274,6 +274,13 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .textlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .textlist li { background: var(--bg); border-radius: 8px; padding: 7px 10px; font-size: 13px; }
 
+
+/* Asistente IA */
+.field select, .field textarea { border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; background: var(--bg); color: var(--fg); font: inherit; font-weight: 400; min-width: 0; }
+.field textarea { resize: vertical; }
+.ia-ej { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ia-notes { margin-top: 12px; border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.ia-notes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -1076,6 +1083,70 @@ function biblioModal(s, secId) {
   });
 }
 
+// ---------- Asistente IA ----------
+const IA_EJEMPLOS = [
+  ["Gestión municipal", "Medir la aprobación de la gestión del intendente, los principales problemas de cada barrio y la calificación de los servicios municipales (recolección, alumbrado, calles, seguridad y salud)."],
+  ["Electoral", "Conocer la intención de voto para intendente 2027, el conocimiento y la imagen de los principales dirigentes locales y si los vecinos prefieren continuidad o cambio."],
+  ["Presupuesto participativo", "Consultar a los vecinos qué obras priorizar en su barrio para el presupuesto participativo 2027 y cómo se enteran de las obras del municipio."],
+];
+function fromIA(e) {
+  const s = newSurvey();
+  Object.assign(s, { nombre: e.nombre || "Encuesta generada con IA", descripcion: e.descripcion || "", ia: true, notasIA: Array.isArray(e.notas) ? e.notas : [] });
+  s.config.objetivo = e.objetivo_casos || 600;
+  s.secciones = (e.secciones || []).map(sec => ({ id: uid(), titulo: sec.titulo || "Sección", preguntas: (sec.preguntas || []).map(q => {
+    const x = { id: uid(), tipo: TIPOS[q.tipo] ? q.tipo : "texto", texto: q.texto || "", opciones: Array.isArray(q.opciones) ? q.opciones.slice() : [], obligatoria: q.obligatoria !== false };
+    if (q.perfil) x.perfil = q.perfil;
+    return x;
+  }) }));
+  return s;
+}
+function iaModal() {
+  let tok = ""; try { tok = localStorage.getItem("pulso.ia.token") || ""; } catch (e) { /* sin almacenamiento */ }
+  modal(`<h2>Crear encuesta con IA</h2><p>Contá qué querés medir. El asistente arma un borrador con secciones, preguntas neutrales y perfil, y después lo revisás y ajustás en el editor.</p>
+    <label class="field" for="ia-pedido">¿Qué querés medir?<textarea id="ia-pedido" rows="5" maxlength="2000" placeholder="Por ejemplo: medir la aprobación de la gestión y los problemas de cada barrio"></textarea></label>
+    <div class="ia-ej"><span class="hint">Ejemplos:</span>${IA_EJEMPLOS.map(([t], i) => `<button type="button" class="btn sm" data-m="ej" data-i="${i}">${t}</button>`).join("")}</div>
+    <div class="cfg2"><label class="field" for="ia-tipo">Tipo de medición<select id="ia-tipo"><option>Gestión municipal</option><option>Electoral</option><option>Temática o consulta</option><option>Otra</option></select></label>
+      <label class="field" for="ia-ext">Extensión<select id="ia-ext"><option value="corta">Corta (6 a 9 preguntas)</option><option value="media" selected>Media (10 a 14)</option><option value="larga">Larga (15 a 20)</option></select></label></div>
+    <label class="toggle"><input type="checkbox" id="ia-perfil" checked>Incluir preguntas de perfil (barrio, sexo y edad)</label>
+    <label class="field" for="ia-token">Código de acceso <span class="hint" style="font-weight:400">(solo si el administrador configuró uno)</span><input id="ia-token" type="password" autocomplete="off" value="${esc(tok)}"></label>
+    <div class="err" id="ia-err" role="alert"></div>
+    <div class="m-actions"><span class="hint" id="ia-status" style="margin-right:auto"></span><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary" type="button" data-m="gen">Generar encuesta</button></div>`, (a, b) => {
+    if (a === "ej") { const t = $("#ia-pedido"); t.value = IA_EJEMPLOS[+b.dataset.i][1]; $("#ia-tipo").value = IA_EJEMPLOS[+b.dataset.i][0] === "Electoral" ? "Electoral" : IA_EJEMPLOS[+b.dataset.i][0] === "Gestión municipal" ? "Gestión municipal" : "Temática o consulta"; t.focus(); }
+    if (a === "gen") generarIA(b);
+  });
+  setTimeout(() => $("#ia-pedido")?.focus(), 0);
+}
+async function generarIA(btn) {
+  const err = $("#ia-err"), status = $("#ia-status"), pedido = $("#ia-pedido").value.trim();
+  if (pedido.length < 15) { err.textContent = "Contá un poco más qué querés medir: al menos una oración."; return; }
+  const token = $("#ia-token").value.trim();
+  try { localStorage.setItem("pulso.ia.token", token); } catch (e) { /* sin almacenamiento */ }
+  btn.disabled = true; btn.textContent = "Armando la encuesta…"; err.textContent = ""; status.textContent = "Puede tardar hasta un minuto.";
+  const reset = () => { btn.disabled = false; btn.textContent = "Generar encuesta"; status.textContent = ""; };
+  try {
+    const r = await fetch("/api/generar-encuesta", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token ? { "x-asistente-token": token } : {}) },
+      body: JSON.stringify({ pedido, tipo: $("#ia-tipo").value, extension: $("#ia-ext").value, perfil: $("#ia-perfil").checked,
+        barrios: BARRIOS.map(b => b.name), sexos: SEXOS.map(s => s.id), edades: EDADES.map(e => e.id + " años") }),
+    });
+    let data = null; try { data = await r.json(); } catch (e) { data = null; }
+    if (!r.ok || !data || !data.encuesta) {
+      const msg = data && data.mensaje ? data.mensaje
+        : [404, 405, 501].includes(r.status) ? "El asistente funciona solo en el sitio publicado en Vercel, no en esta copia local."
+        : `No se pudo generar la encuesta (error ${r.status}).`;
+      throw new Error(msg);
+    }
+    const s = fromIA(data.encuesta);
+    SURVEYS.unshift(s); save(); closeModal(); openEditor(s.id);
+    toast("Borrador generado con IA. Revisalo antes de publicar.");
+  } catch (e) {
+    if (!$("#ia-err")) return;
+    $("#ia-err").textContent = e instanceof TypeError ? "No se pudo conectar con el asistente. Revisá la conexión e intentá de nuevo." : e.message;
+    reset();
+  }
+}
+
 // ---------- Admin: pantallas ----------
 function renderAdmin() {
   const s = cur();
@@ -1093,7 +1164,7 @@ function listHTML() {
   const rows = SURVEYS.map(s => {
     const n = respCount(s), obj = s.config.objetivo || 1;
     return `<tr>
-      <td style="min-width:240px"><button class="s-name" type="button" data-act="edit" data-id="${s.id}">${esc(s.nombre || "Encuesta sin título")}</button><div class="s-desc">${esc(s.descripcion)}</div></td>
+      <td style="min-width:240px"><button class="s-name" type="button" data-act="edit" data-id="${s.id}">${esc(s.nombre || "Encuesta sin título")}</button>${s.ia ? ` <span class="tag">Generada con IA</span>` : ""}<div class="s-desc">${esc(s.descripcion)}</div></td>
       <td><span class="pill ${s.estado}">${ESTADOS[s.estado]}</span></td>
       <td style="min-width:130px"><div class="quota"><div class="row"><span><b>${fmt(n)}</b></span><span class="hint">de ${fmt(obj)}</span></div><div class="bar"><i style="width:${Math.min(100, n / obj * 100)}%"></i></div></div></td>
       <td class="n">${countQ(s)}</td>
@@ -1108,7 +1179,7 @@ function listHTML() {
       </div></td></tr>`;
   }).join("");
   return `<div class="pagehead"><div><h1>Encuestas</h1><p>Creá cuestionarios, publicalos y seguí las respuestas. Los cambios se guardan en este navegador.</p></div>
-      <div class="actions"><button class="btn" type="button" data-act="reset">Restablecer demo</button><button class="btn primary" type="button" data-act="new">+ Nueva encuesta</button></div></div>
+      <div class="actions"><button class="btn" type="button" data-act="reset">Restablecer demo</button><button class="btn soft" type="button" data-act="ia">Crear con IA</button><button class="btn primary" type="button" data-act="new">+ Nueva encuesta</button></div></div>
     <div class="grid" style="margin-bottom:12px">
       <div class="card kpi c4"><div class="label">En campo</div><div class="big">${enCampo}</div><div class="foot">encuestas recibiendo respuestas</div></div>
       <div class="card kpi c4"><div class="label">Respuestas totales</div><div class="big">${fmt(tot)}</div><div class="foot">sumando todas las encuestas</div></div>
@@ -1126,6 +1197,7 @@ function editorHTML(s) {
     <div class="ed-grid"><div class="ed-main">
       <div class="card"><label class="vh" for="ed-nombre">Nombre de la encuesta</label><input id="ed-nombre" class="title-input" value="${esc(s.nombre)}" placeholder="Nombre de la encuesta">
         <label class="vh" for="ed-desc">Descripción</label><textarea id="ed-desc" class="desc-input" rows="2" placeholder="Descripción interna (el vecino no la ve)">${esc(s.descripcion)}</textarea></div>
+      ${s.notasIA && s.notasIA.length ? `<div class="card ia-notes"><div class="cardhead"><h2>Notas del asistente IA</h2><button class="iconbtn" type="button" data-act="ia-hide">Ocultar</button></div><p class="sub">Borrador generado con IA: revisá la redacción y las opciones antes de publicar.</p><ul>${s.notasIA.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       ${s.estado !== "borrador" && n ? `<div class="banner" style="margin-top:12px">▲ Esta encuesta ya tiene ${fmt(n)} respuestas. Cambiar preguntas u opciones puede afectar la comparación de resultados.</div>` : ""}
       <div class="subtabs" role="tablist"><button role="tab" type="button" data-act="tab" data-tab="preguntas" aria-selected="${adm.tab === "preguntas"}">Preguntas (${nq})</button><button role="tab" type="button" data-act="tab" data-tab="config" aria-selected="${adm.tab === "config"}">Muestra y configuración</button></div>
       ${adm.tab === "preguntas" ? questionsHTML(s) : configHTML(s)}
@@ -1288,6 +1360,8 @@ AD.addEventListener("click", e => {
   switch (act) {
     case "new": { const n = newSurvey(); SURVEYS.unshift(n); save(); openEditor(n.id); toast("Encuesta creada con las preguntas de perfil."); break; }
     case "reset": confirmModal("Restablecer la demo", "Se borran las encuestas y respuestas que cargaste en este navegador y vuelven las encuestas de ejemplo.", "Restablecer", () => { SURVEYS = seedSurveys(); save(); resetExtra(); VS = null; PV = null; adm.screen = "lista"; renderAdmin(); toast("Demo restablecida."); }); break;
+    case "ia": iaModal(); break;
+    case "ia-hide": s.notasIA = []; done(); break;
     case "edit": openEditor(s.id); break;
     case "results": openResults(s.id); break;
     case "link": linkModal(s); break;
