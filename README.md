@@ -50,6 +50,8 @@ Funciona solo en el sitio publicado en Vercel, porque necesita la clave de la AP
 3. Recomendado: agregar también `ASISTENTE_TOKEN` con un código de acceso. Así solo puede usar el asistente quien conozca el código, porque el sitio es público.
 4. Volver a desplegar: **Deployments → … → Redeploy**.
 
+**Modelos acumulables:** en el asistente se eligen uno o más modelos de contenido (gestión, problemas por barrio, servicios, seguridad, electoral, dirigentes, presupuesto participativo, satisfacción) y de participación (una pregunta por pantalla, resultados para el vecino, mapa, repartir $100, meta colectiva, incentivo colectivo, sorteo). El asistente los combina en una sola encuesta; el sorteo no se puede combinar con una encuesta electoral.
+
 Modelo: Claude Opus 5.5 (`claude-opus-5-5`) con salida estructurada en JSON y respaldo automático ante rechazos. Costo estimado: unos centavos de dólar por encuesta generada.
 
 ## Aviso

@@ -417,6 +417,51 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .perfil-opts .chip { font-weight: 500; background: var(--surface); }
 .tag { white-space: nowrap; }
 .opts-ed a { color: var(--accent); font-weight: 600; }
+/* Participación: intro, meta, incentivo, mapa, reparto y resultados al terminar */
+.sv-intro { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sv-intro span { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.sv-sec { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.sv-meta-col { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; text-align: left; width: 100%; }
+.sv-meta-col .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 6px; }
+.sv-incent { margin-top: 12px; border-radius: 12px; padding: 12px 14px; background: var(--accent-soft); color: var(--fg); font-size: 13.5px; text-align: left; width: 100%; }
+.sv-incent b { color: var(--accent); margin-right: 6px; }
+.qmap svg { display: block; width: 100%; max-height: 380px; }
+.qm-b { fill: var(--q1); stroke: var(--surface); stroke-width: 1.5; cursor: crosshair; transition: fill .12s; }
+.qm-b:hover { fill: var(--q2); }
+.qm-b.on { fill: var(--q3); }
+.qm-pin { fill: var(--s2); stroke: var(--surface); stroke-width: 2.5; pointer-events: none; }
+.rep { display: grid; gap: 12px; }
+.rep-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; }
+.rep-row label { font-size: 14px; }
+.rep-row output { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+.rep-row input[type="range"] { grid-column: 1 / -1; width: 100%; height: 28px; accent-color: var(--accent); }
+.rep-tot { font-size: 13.5px; color: var(--muted); }
+.rep-tot .ok { color: var(--good); font-weight: 700; }
+.vres { width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 12px; }
+.vres h3 { margin: 0; font-size: 16px; font-family: var(--display); }
+.vres > .hint { margin: -8px 0 0; }
+.vres-q { display: grid; gap: 5px; }
+.vres-t { font-weight: 600; font-size: 13.5px; }
+.vres-o { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 13px; }
+.vres-o.propia .vres-l { font-weight: 700; }
+.vres-l em { font-style: normal; color: var(--accent); font-weight: 600; }
+.vres-b { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.vres-b i { display: block; height: 100%; background: var(--s1); border-radius: 4px; }
+.vres-o.propia .vres-b i { background: var(--accent); }
+.vres-p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.done .vres, .done .sv-meta-col, .done .sv-incent { max-width: 520px; }
+/* Modelos en el asistente */
+.modal-card.wide { width: min(780px, 100%); }
+.mod-group { display: grid; gap: 6px; }
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.mod { position: relative; display: grid; gap: 2px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--bg); transition: border-color .12s, background .12s; }
+.mod:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.mod:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.mod:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mod-n { font-weight: 700; font-size: 13.5px; }
+.mod-d { font-size: 12px; color: var(--muted); }
+.mod.off { opacity: .45; cursor: not-allowed; }
+.mod:has(input:checked) .mod-n::before { content: "✓ "; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -1010,13 +1055,45 @@ function renderCampo() {
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const makeCode = () => Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-const TIPOS = { unica: "Opción única", multiple: "Opción múltiple", lista: "Lista desplegable", escala: "Escala 1 a 5", texto: "Texto libre" };
+const TIPOS = { unica: "Opción única", multiple: "Opción múltiple", lista: "Lista desplegable", escala: "Escala 1 a 5", texto: "Texto libre", mapa: "Marcar en el mapa", reparto: "Repartir $100" };
 const ESTADOS = { borrador: "Borrador", campo: "En campo", cerrada: "Cerrada" };
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const fdate = d => { if (!d) return "—"; const [, m, dd] = d.split("-"); return `${+dd} ${MESES[+m - 1]}`; };
 const mkQ = (tipo, texto, opciones = [], extra = {}) => ({ id: uid(), tipo, texto, opciones: opciones.slice(), obligatoria: true, ...extra });
 const countQ = s => s.secciones.reduce((a, sec) => a + sec.preguntas.length, 0);
 const allQ = s => s.secciones.flatMap(sec => sec.preguntas);
+// ---------- Modelos acumulables (contenido y participación) ----------
+const MODELOS = {
+  contenido: [
+    { id: "gestion", nombre: "Gestión municipal", desc: "Aprobación de la gestión e imagen del intendente" },
+    { id: "problemas", nombre: "Problemas por barrio", desc: "Principal problema de cada barrio" },
+    { id: "servicios", nombre: "Servicios municipales", desc: "Calificación de 1 a 5 de cada servicio" },
+    { id: "seguridad", nombre: "Seguridad", desc: "Sensación de seguridad y delitos" },
+    { id: "electoral", nombre: "Electoral", desc: "Intención de voto, continuidad o cambio" },
+    { id: "dirigentes", nombre: "Imagen de dirigentes", desc: "Conocimiento e imagen de dirigentes" },
+    { id: "presupuesto", nombre: "Presupuesto participativo", desc: "Prioridades de obra del barrio" },
+    { id: "satisfaccion", nombre: "Satisfacción con un servicio", desc: "Uso, satisfacción y mejoras" },
+  ],
+  participacion: [
+    { id: "unaPorPantalla", nombre: "Una pregunta por pantalla", desc: "Avanza sola al responder" },
+    { id: "resultados", nombre: "Así respondieron tus vecinos", desc: "Resultados del barrio al terminar" },
+    { id: "mapa", nombre: "Marcá en el mapa", desc: "El vecino marca un lugar en el mapa" },
+    { id: "reparto", nombre: "Repartí $100", desc: "Prioriza repartiendo un presupuesto" },
+    { id: "meta", nombre: "Meta colectiva por barrio", desc: "Muestra cuánto falta para la meta" },
+    { id: "incentivo", nombre: "Incentivo colectivo", desc: "Una mejora para el barrio si llega a la meta" },
+    { id: "sorteo", nombre: "Sorteo", desc: "Premios por sorteo; no se combina con Electoral" },
+  ],
+};
+const nombreModelo = id => (MODELOS.contenido.concat(MODELOS.participacion).find(m => m.id === id) || {}).nombre || id;
+const INCENTIVO_TEXTO = {
+  colectivo: "Si tu barrio llega a la meta de respuestas, el municipio prioriza una mejora elegida por los vecinos.",
+  sorteo: "Entre quienes respondan se sortean 10 órdenes de compra en comercios locales. Tus datos de contacto se guardan aparte de tus respuestas.",
+};
+const normPart = p => ({ unaPorPantalla: false, resultados: false, ...(p || {}),
+  meta: { on: false, porBarrio: 30, ...((p && p.meta) || {}) },
+  incentivo: { tipo: "ninguno", texto: "", ...((p && p.incentivo) || {}) } });
+const esElectoral = s => ((s.modelos && s.modelos.contenido) || []).includes("electoral") || allQ(s).some(q => /\bvot(o|ar|ar[ií]as?|ar[ií]a)\b/i.test(q.texto || ""));
+
 
 const BIBLIO = [
   { grupo: "Perfil (alimenta cuotas y ponderación)", items: [
@@ -1035,6 +1112,10 @@ const BIBLIO = [
     () => mkQ("unica", "En 2027, ¿preferís que continúe esta gestión o un cambio?", CONT),
     () => mkQ("escala", "¿Qué imagen tenés de estos dirigentes? (1 muy mala, 5 muy buena)", ["Dirigente 1", "Dirigente 2", "Dirigente 3"]),
   ] },
+  { grupo: "Participación", items: [
+    () => mkQ("mapa", "Marcá en el mapa dónde está el principal problema de tu barrio"),
+    () => mkQ("reparto", "Si tuvieras $100 del presupuesto municipal, ¿cómo los repartirías?", ["Calles y asfalto", "Seguridad", "Salud", "Espacios verdes", "Alumbrado", "Transporte"]),
+  ] },
   { grupo: "Pregunta abierta", items: [
     () => mkQ("texto", "¿Qué le pedirías al intendente para tu barrio?", [], { obligatoria: false }),
   ] },
@@ -1043,7 +1124,7 @@ const TEXT_POOL = ["Más iluminación en las calles", "Arreglar los baches de mi
 
 function defaultConfig() {
   return { objetivo: 800, canales: { online: true, presencial: false, ivr: false }, inicio: "2026-12-07", fin: "2026-12-18",
-    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 60, straight: true, unico: true };
+    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 60, straight: true, unico: true, participacion: normPart() };
 }
 function simulate(s, n) {
   const W = {};
@@ -1061,6 +1142,8 @@ function simulate(s, n) {
         while (set.size < Math.min(k, o.length) && g++ < 30) set.add(pickIdx(W[qq.id]));
         a[qq.id] = [...set].sort((x, y) => x - y);
       } else if (qq.tipo === "escala") a[qq.id] = Array.from({ length: Math.max(1, o.length) }, (_, j) => clamp(Math.round(3 + mood * .7 + ((j * 37) % 5 - 2) * .25 + gauss() * .9), 1, 5));
+      else if (qq.tipo === "mapa") { const bs = BARRIOS.filter(b => b.path && b.lab); if (bs.length) { const b = bs[pickIdx(bs.map(x => x.pop))], j = Math.max(3, b.bw / 6); a[qq.id] = { x: Math.round((b.lab[0] + (Math.random() - .5) * j) * 10) / 10, y: Math.round((b.lab[1] + (Math.random() - .5) * j) * 10) / 10, b: b.id }; } }
+      else if (qq.tipo === "reparto" && o.length) { const v = o.map(() => 0); for (let k = 0; k < 20; k++) v[pickIdx(W[qq.id])] += 5; a[qq.id] = v; }
       else if (qq.tipo === "texto" && Math.random() < .55) a[qq.id] = TEXT_POOL[Math.floor(Math.random() * TEXT_POOL.length)];
     });
     s.respuestas.push({ ts: Date.now() - Math.floor(Math.random() * 3 * 864e5), canal: "Online", a, sim: true });
@@ -1102,6 +1185,8 @@ function seedSurveys() {
         mkQ("multiple", "¿Qué obras priorizarías en tu barrio? (hasta 3)", ["Asfalto y cordón cuneta", "Iluminación LED", "Plazas y espacios verdes", "Cloacas", "Centro de salud", "Cámaras de seguridad", "Ciclovías"]),
         mkQ("texto", "¿Alguna otra obra que quieras proponer?", [], { obligatoria: false }) ] },
     ], respuestas: [] };
+  gest.config.participacion.resultados = true;
+  gest.config.participacion.meta = { on: true, porBarrio: 30 };
   return [gest, dir, pp];
 }
 function newSurvey() {
@@ -1121,6 +1206,7 @@ try { const s = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(s) && s.
 if (!SURVEYS) SURVEYS = seedSurveys();
 const OPC_PERFIL = { barrio: () => BARRIOS.map(b => b.name), sexo: () => SEXOS.map(x => x.id), edad: () => EDADES.map(e => e.id + " años") };
 SURVEYS.forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil && OPC_PERFIL[q.perfil]) q.opciones = OPC_PERFIL[q.perfil](); })));
+SURVEYS.forEach(s => { s.config.participacion = normPart(s.config.participacion); });
 try { const x = JSON.parse(localStorage.getItem(LSX)); if (Array.isArray(x)) EXTRA = x; } catch (e) { EXTRA = []; }
 EXTRA = EXTRA.filter(r => BMAP[r.b] && SMAP[r.sx] && EMAP[r.ed]);
 EXTRA.forEach(r => DATA.push(r));
@@ -1132,6 +1218,8 @@ const respCount = s => s.dataset ? valid().filter(r => r.w === CUR).length : s.r
 // ---------- Formulario del vecino (compartido: vista previa y respuesta real) ----------
 const newRS = sid => ({ sid, step: 0, a: {}, done: false, doneN: 0 });
 function answered(qq, v) {
+  if (qq.tipo === "mapa") return !!(v && v.b);
+  if (qq.tipo === "reparto") return Array.isArray(v) && v.reduce((a, b) => a + b, 0) === 100;
   if (qq.tipo === "multiple") return Array.isArray(v) && v.length > 0;
   if (qq.tipo === "escala") return Array.isArray(v) && v.length > 0 && v.every(x => x != null);
   if (qq.tipo === "texto") return !!(v && String(v).trim());
@@ -1154,6 +1242,15 @@ function qHTML(qq, A, pfx) {
     return `<div class="q" data-qid="${qq.id}">${titulo}<div class="scale-h" aria-hidden="true"><span>1 · Muy malo</span><span>5 · Muy bueno</span></div>
       ${items.map((it, k) => `<div class="scale-item">${it !== null ? `<div class="scale-l" id="${id}-${k}-l">${esc(it)}</div>` : ""}<div class="seg" role="radiogroup" aria-labelledby="${it !== null ? `${id}-${k}-l` : `${id}-t`}">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" class="vh-in" name="${id}-${k}" id="${id}-${k}-${n}" value="${n}" ${Array.isArray(v) && v[k] === n ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`).join("")}${miss}</div>`;
   }
+  if (qq.tipo === "mapa") {
+    const val = v && v.b ? v : null;
+    const g = BARRIOS.filter(b => b.path).map(b => `<path d="${b.path}" data-b="${b.id}" class="qm-b${val && val.b === b.id ? " on" : ""}" fill-rule="evenodd"><title>${esc(b.name)}</title></path>`).join("") + (val ? `<circle cx="${val.x}" cy="${val.y}" r="7" class="qm-pin"/>` : "");
+    return `<div class="q" data-qid="${qq.id}">${titulo}<div class="q-h">Tocá el mapa para marcar el lugar.</div><div class="qmap" data-map="${id}">${svgEl(MAPA.w, MAPA.h, g, "Mapa de barrios para marcar un lugar")}</div><div class="qm-sel hint" id="${id}-sel">${val ? `Marcaste un lugar en ${esc((BMAP[val.b] || {}).name || "el mapa")}.` : "Todavía no marcaste ningún lugar."}</div><input type="hidden" id="${id}" value="${val ? esc(JSON.stringify(val)) : ""}">${miss}</div>`;
+  }
+  if (qq.tipo === "reparto") {
+    const vals = qq.opciones.map((_, i) => Array.isArray(v) ? +v[i] || 0 : 0), tot = vals.reduce((a, b) => a + b, 0);
+    return `<div class="q" data-qid="${qq.id}">${titulo}<div class="q-h">Repartí $100 entre las opciones, de a $5. Podés poner todo en una sola.</div><div class="rep" data-rep="${id}">${qq.opciones.map((o, i) => `<div class="rep-row"><label for="${id}-${i}">${esc(o)}</label><input type="range" min="0" max="100" step="5" id="${id}-${i}" value="${vals[i]}" style="--p:${vals[i]}%"><output for="${id}-${i}">$${vals[i]}</output></div>`).join("")}<div class="rep-tot" aria-live="polite">${repTot(tot)}</div></div>${miss}</div>`;
+  }
   return `<div class="q" data-qid="${qq.id}">${titulo.replace(`<div class="q-t" id="${id}-t">`, `<label class="q-t" id="${id}-t" for="${id}">`).replace(/<\/div>$/, "</label>")}<textarea id="${id}" rows="3" maxlength="500" placeholder="Escribí tu respuesta">${esc(v || "")}</textarea>${miss}</div>`;
 }
 function readAnswers(root, sec, A, pfx) {
@@ -1162,44 +1259,147 @@ function readAnswers(root, sec, A, pfx) {
     if (qq.tipo === "lista") { const el = root.querySelector("#" + id); A[qq.id] = el && el.value !== "" ? +el.value : undefined; }
     else if (qq.tipo === "unica") { const el = root.querySelector(`input[name="${id}"]:checked`); A[qq.id] = el ? +el.value : undefined; }
     else if (qq.tipo === "multiple") A[qq.id] = [...root.querySelectorAll(`input[name="${id}"]:checked`)].map(e => +e.value);
+    else if (qq.tipo === "mapa") { const el = root.querySelector("#" + id); A[qq.id] = el && el.value ? JSON.parse(el.value) : undefined; }
+    else if (qq.tipo === "reparto") A[qq.id] = [...root.querySelectorAll(`.rep[data-rep="${id}"] input[type="range"]`)].map(r => +r.value);
     else if (qq.tipo === "escala") A[qq.id] = Array.from({ length: Math.max(1, qq.opciones.length) }, (_, k) => { const el = root.querySelector(`input[name="${id}-${k}"]:checked`); return el ? +el.value : null; });
     else { const el = root.querySelector("#" + id); A[qq.id] = el ? el.value.trim() : ""; }
   });
 }
-function renderRespondent(root, s, mode, st) {
+function paginas(s) {
   const secs = s.secciones.filter(x => x.preguntas.length);
-  if (!secs.length) { root.innerHTML = `<div class="empty">Agregá preguntas para ver cómo queda la encuesta en el celular.</div>`; return; }
-  if (st.step >= secs.length) st.step = secs.length - 1;
+  if (!(s.config.participacion && s.config.participacion.unaPorPantalla)) return secs.map(x => ({ titulo: x.titulo, preguntas: x.preguntas }));
+  return secs.flatMap(x => x.preguntas.map(q => ({ titulo: x.titulo, preguntas: [q], una: true })));
+}
+function metaInfo(s, barrioId) {
+  const p = s.config.participacion || {}; if (!p.meta || !p.meta.on) return null;
+  const qb = allQ(s).find(q => q.perfil === "barrio");
+  const total = (p.meta.porBarrio || 0) * BARRIOS.length;
+  let n = respCount(s), nb = null;
+  if (barrioId) {
+    if (s.dataset) nb = valid().filter(r => r.w === CUR && r.b === barrioId).length;
+    else if (qb) { const bi = qb.opciones.indexOf((BMAP[barrioId] || {}).name); nb = s.respuestas.filter(r => r.a[qb.id] === bi).length; }
+  }
+  return { total, n, nb, meta: p.meta.porBarrio || 0 };
+}
+function introHTML(s) {
+  const p = s.config.participacion || {}, nq = countQ(s), min = Math.max(1, Math.round(nq * .3));
+  let h = `<div class="sv-intro"><span>Unos ${min} ${min === 1 ? "minuto" : "minutos"}</span><span>Anónima</span>${p.unaPorPantalla ? "<span>Una pregunta por pantalla</span>" : ""}</div>`;
+  const m = metaInfo(s);
+  if (m) h += `<div class="sv-meta-col"><div class="row"><b>Meta: ${fmt(m.meta)} respuestas por barrio</b><span>${fmt(Math.min(m.n, m.total))} de ${fmt(m.total)}</span></div><div class="bar"><i style="width:${Math.min(100, m.n / (m.total || 1) * 100)}%"></i></div></div>`;
+  if (p.incentivo && p.incentivo.tipo !== "ninguno" && p.incentivo.texto) h += `<div class="sv-incent"><b>${p.incentivo.tipo === "sorteo" ? "Sorteo" : "Para tu barrio"}</b> ${esc(p.incentivo.texto)}</div>`;
+  return h;
+}
+function barrioRespondido(s, A) {
+  const qb = allQ(s).find(q => q.perfil === "barrio"); if (!qb || typeof A[qb.id] !== "number") return null;
+  return BARRIOS.find(b => b.name === qb.opciones[A[qb.id]]) || null;
+}
+// Las preguntas electorales no se muestran al vecino: pueden influir en quienes responden después.
+const esPreguntaElectoral = q => q.modelo === "continuidad" || /vot(o|ar|ar[ií]as?|ar[ií]a)|elecci[oó]n|candidat/i.test(q.texto || "");
+const MIN_RES_VECINO = 20;
+function resultadosVecino(s, A) {
+  const b = barrioRespondido(s, A), out = [];
+  if (s.dataset) {
+    let rows = valid().filter(r => r.w === CUR), ambito = "todo el municipio";
+    if (b) { const rb = rows.filter(r => r.b === b.id); if (rb.length >= 20) { rows = rb; ambito = b.name; } }
+    [["gestion", r => r.ev, EVAL], ["imagen", r => ["pos", "neg", "ns"].indexOf(r.im), ["Positiva", "Negativa", "No sé"]], ["problema", r => r.pr, PROB]].forEach(([m, f, ops]) => {
+      const q = allQ(s).find(x => x.modelo === m); if (!q || !rows.length) return;
+      const c = ops.map(() => 0); rows.forEach(r => { const i = f(r); if (i >= 0) c[i]++; });
+      out.push({ texto: q.texto, ops, pct: c.map(x => x / rows.length), n: rows.length, propia: A[q.id], ambito });
+    });
+    return out;
+  }
+  const qb = allQ(s).find(q => q.perfil === "barrio");
+  let R = s.respuestas, ambito = "todo el municipio";
+  if (b && qb) { const bi = qb.opciones.indexOf(b.name), rb = R.filter(r => r.a[qb.id] === bi); if (rb.length >= 10) { R = rb; ambito = b.name; } }
+  allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !esPreguntaElectoral(q)).slice(0, 3).forEach(q => {
+    const c = q.opciones.map(() => 0); let n = 0;
+    R.forEach(r => { const v = r.a[q.id]; if (typeof v === "number" && v < c.length) { c[v]++; n++; } });
+    if (n) out.push({ texto: q.texto, ops: q.opciones, pct: c.map(x => x / n), n, propia: A[q.id], ambito });
+  });
+  return out;
+}
+function extrasFinHTML(s, A) {
+  const p = s.config.participacion || {}; let h = "";
+  if (p.resultados) {
+    const res = resultadosVecino(s, A);
+    if (res.length && res[0].n < MIN_RES_VECINO) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint" style="margin:0">Todavía hay pocas respuestas. Los resultados se muestran a partir de ${MIN_RES_VECINO}, para cuidar el anonimato.</p></div>`;
+    else if (res.length) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint">En ${esc(res[0].ambito)} · ${fmt(res[0].n)} respuestas</p>${res.map(r => `<div class="vres-q"><div class="vres-t">${esc(r.texto)}</div>${r.ops.map((o, i) => `<div class="vres-o${r.propia === i ? " propia" : ""}"><span class="vres-l">${esc(o)}${r.propia === i ? " <em>(tu respuesta)</em>" : ""}</span><span class="vres-b"><i style="width:${(r.pct[i] * 100).toFixed(1)}%"></i></span><span class="vres-p">${pct(r.pct[i])}%</span></div>`).join("")}</div>`).join("")}</div>`;
+  }
+  const b = barrioRespondido(s, A), m = metaInfo(s, b && b.id);
+  if (m && b && m.nb !== null) h += `<div class="sv-meta-col"><div class="row"><b>${esc(b.name)}: ${fmt(m.nb)} de ${fmt(m.meta)} respuestas</b><span>${m.nb >= m.meta ? "¡Meta cumplida!" : `faltan ${fmt(m.meta - m.nb)}`}</span></div><div class="bar"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div><p class="hint" style="margin:6px 0 0">Compartí la encuesta con tus vecinos para llegar a la meta.</p></div>`;
+  if (p.incentivo && p.incentivo.tipo === "sorteo") h += `<div class="sv-incent"><b>Sorteo</b> En el producto real, acá se pide un teléfono para el sorteo, que se guarda separado de tus respuestas.</div>`;
+  return h;
+}
+function renderRespondent(root, s, mode, st) {
+  const pags = paginas(s);
+  if (!pags.length) { root.innerHTML = `<div class="empty">Agregá preguntas para ver cómo queda la encuesta en el celular.</div>`; return; }
+  if (st.step >= pags.length) st.step = pags.length - 1;
   const pfx = mode === "preview" ? "pv" : "rs";
   if (st.done) {
     const check = ICON_OK.replace("<svg", '<svg width="28" height="28"');
+    const extras = extrasFinHTML(s, st.a);
     root.innerHTML = mode === "preview"
-      ? `<div class="done"><h2>Fin de la vista previa</h2><p>Así termina la encuesta para el vecino.</p><button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
+      ? `<div class="done"><h2>Fin de la vista previa</h2><p>Así termina la encuesta para el vecino.</p>${extras}<button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
       : `<div class="done"><div class="done-ic">${check}</div><h2>¡Gracias por responder!</h2><p>Tu respuesta es anónima y ya quedó registrada.${mode === "live" ? ` En esta demo se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).` : " Ya podés cerrar esta página."}</p>
-        ${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}<button class="btn" type="button" data-rs="again">Responder de nuevo</button></div>`;
+        ${extras}${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}<button class="btn" type="button" data-rs="again">Responder de nuevo</button></div>`;
     root.querySelector('[data-rs="again"]').addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
     return;
   }
-  const sec = secs[st.step], last = st.step === secs.length - 1;
-  root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(s.nombre)}</span><span class="sv-step">Paso ${st.step + 1} de ${secs.length}</span></div>
-      <div class="steps" aria-hidden="true">${secs.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
-      <h2 class="sv-title">${esc(sec.titulo || "Sin título")}</h2></div>
-    <form novalidate class="sv-form">${sec.preguntas.map(qq => qHTML(qq, st.a, pfx)).join("")}
+  const pag = pags[st.step], last = st.step === pags.length - 1;
+  root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(s.nombre)}</span><span class="sv-step">${pag.una ? "Pregunta" : "Paso"} ${st.step + 1} de ${pags.length}</span></div>
+      <div class="steps${pags.length > 12 ? " fino" : ""}" aria-hidden="true">${pags.length > 12 ? `<i class="on" style="flex:none;width:${((st.step + 1) / pags.length * 100).toFixed(1)}%"></i><i></i>` : pags.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
+      ${pag.una ? `<div class="sv-sec">${esc(pag.titulo || "")}</div>` : `<h2 class="sv-title">${esc(pag.titulo || "Sin título")}</h2>`}</div>
+    ${st.step === 0 ? introHTML(s) : ""}
+    <form novalidate class="sv-form">${pag.preguntas.map(qq => qHTML(qq, st.a, pfx)).join("")}
       <div class="sv-nav">${st.step > 0 ? `<button class="btn" type="button" data-rs="back">Atrás</button>` : ""}<button class="btn primary" type="submit">${last ? (mode === "preview" ? "Terminar vista previa" : "Enviar respuestas") : "Siguiente"}</button></div></form>`;
   const form = root.querySelector("form");
-  form.addEventListener("change", e => e.target.closest(".q")?.classList.remove("q-miss"));
-  form.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA") e.target.closest(".q")?.classList.remove("q-miss"); });
-  root.querySelector('[data-rs="back"]')?.addEventListener("click", () => { readAnswers(root, sec, st.a, pfx); st.step--; renderRespondent(root, s, mode, st); arriba(root, mode); });
+  const auto = () => {
+    if (!pag.una || last) return;
+    const q = pag.preguntas[0]; if (!["unica", "lista", "escala"].includes(q.tipo)) return;
+    readAnswers(root, pag, st.a, pfx);
+    if (answered(q, st.a[q.id])) { clearTimeout(st.t); st.t = setTimeout(() => { if (form.isConnected) form.requestSubmit(); }, 260); }
+  };
+  form.addEventListener("change", e => { e.target.closest(".q")?.classList.remove("q-miss"); auto(); });
+  form.addEventListener("input", e => {
+    if (e.target.tagName === "TEXTAREA") e.target.closest(".q")?.classList.remove("q-miss");
+    if (e.target.type === "range") repartir(e.target);
+  });
+  root.querySelectorAll(".qmap svg").forEach(svg => svg.addEventListener("click", ev => marcarMapa(root, svg, ev)));
+  root.querySelector('[data-rs="back"]')?.addEventListener("click", () => { readAnswers(root, pag, st.a, pfx); st.step--; renderRespondent(root, s, mode, st); arriba(root, mode); });
   form.addEventListener("submit", ev => {
-    ev.preventDefault(); readAnswers(root, sec, st.a, pfx);
-    const faltan = sec.preguntas.filter(qq => qq.obligatoria && !answered(qq, st.a[qq.id]));
+    ev.preventDefault(); readAnswers(root, pag, st.a, pfx);
+    const faltan = pag.preguntas.filter(qq => qq.obligatoria && !answered(qq, st.a[qq.id]));
     root.querySelectorAll(".q").forEach(el => el.classList.toggle("q-miss", faltan.some(qq => qq.id === el.dataset.qid)));
-    if (faltan.length) { const el = root.querySelector(".q-miss"); el.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    if (faltan.length) { root.querySelector(".q-miss").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
     if (!last) { st.step++; renderRespondent(root, s, mode, st); arriba(root, mode); return; }
     if (mode !== "preview") st.doneN = submitResponse(s, st.a, mode === "solo");
     st.done = true; renderRespondent(root, s, mode, st); arriba(root, mode);
   });
+}
+function marcarMapa(root, svg, ev) {
+  const bEl = ev.target.closest("[data-b]"); if (!bEl) return;
+  const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const wrap = svg.closest(".qmap"), id = wrap.dataset.map;
+  const val = { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, b: bEl.dataset.b };
+  root.querySelector("#" + id).value = JSON.stringify(val);
+  svg.querySelectorAll(".qm-b.on").forEach(e => e.classList.remove("on")); bEl.classList.add("on");
+  let pin = svg.querySelector(".qm-pin");
+  if (!pin) { pin = document.createElementNS("http://www.w3.org/2000/svg", "circle"); pin.setAttribute("r", "7"); pin.setAttribute("class", "qm-pin"); svg.appendChild(pin); }
+  pin.setAttribute("cx", val.x); pin.setAttribute("cy", val.y);
+  root.querySelector("#" + id + "-sel").textContent = `Marcaste un lugar en ${BMAP[val.b] ? BMAP[val.b].name : "el mapa"}.`;
+  wrap.closest(".q").classList.remove("q-miss");
+}
+const repTot = t => t === 100 ? `<span class="ok">Repartiste los $100</span>` : `Te quedan <b>$${100 - t}</b> para repartir`;
+function repartir(input) {
+  const rep = input.closest(".rep"), ranges = [...rep.querySelectorAll('input[type="range"]')];
+  const otros = ranges.reduce((a, r) => a + (r === input ? 0 : +r.value), 0);
+  if (+input.value + otros > 100) input.value = 100 - otros;
+  ranges.forEach(r => { r.nextElementSibling.textContent = "$" + r.value; r.style.setProperty("--p", r.value + "%"); });
+  const tot = ranges.reduce((a, r) => a + +r.value, 0);
+  rep.querySelector(".rep-tot").innerHTML = repTot(tot);
+  if (tot === 100) rep.closest(".q").classList.remove("q-miss");
 }
 function arriba(root, mode) {
   if (mode === "preview") { root.scrollTop = 0; return; }
@@ -1322,25 +1522,59 @@ function fromIA(e) {
   }) }));
   return s;
 }
+function participacionHTML(s) {
+  const p = s.config.participacion, elect = esElectoral(s);
+  const chk = (key, on, label, dis) => `<label class="toggle"><input type="checkbox" data-cfg="${key}" ${on ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`;
+  const rad = (v, label, dis) => `<label class="toggle"><input type="radio" name="inc-${s.id}" data-cfg="participacion.incentivo.tipo" value="${v}" ${p.incentivo.tipo === v ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`;
+  const mods = s.modelos ? [...(s.modelos.contenido || []), ...(s.modelos.participacion || [])] : [];
+  return `<div class="cfg">
+    <fieldset><legend>Formato</legend>
+      ${chk("participacion.unaPorPantalla", p.unaPorPantalla, "Una pregunta por pantalla (avanza sola al responder)")}
+      ${chk("participacion.resultados", p.resultados, "Al terminar, mostrar «Así respondieron tus vecinos»")}
+      <div class="hint">Para sumar una pregunta de mapa o de repartir $100, agregala desde Preguntas o desde la biblioteca.</div>
+    </fieldset>
+    <fieldset><legend>Meta colectiva</legend>
+      ${chk("participacion.meta.on", p.meta.on, "Mostrar la meta de respuestas por barrio")}
+      <label class="field">Respuestas por barrio<input type="number" min="5" step="5" data-cfg="participacion.meta.porBarrio" value="${p.meta.porBarrio}"></label>
+      <div class="calc">${BARRIOS.length} barrios × ${fmt(p.meta.porBarrio)} = ${fmt(BARRIOS.length * p.meta.porBarrio)} respuestas en total</div>
+    </fieldset>
+    <fieldset><legend>Incentivo</legend>
+      ${rad("ninguno", "Sin incentivo")}${rad("colectivo", "Colectivo: una mejora para el barrio")}${rad("sorteo", "Sorteo entre quienes responden", elect)}
+      ${elect ? `<div class="hint warn-text">▲ Esta encuesta tiene preguntas electorales: un sorteo puede interpretarse como compra de voluntades.</div>` : ""}
+      ${p.incentivo.tipo !== "ninguno" ? `<label class="field">Texto que ve el vecino<textarea rows="3" data-cfg="participacion.incentivo.texto">${esc(p.incentivo.texto)}</textarea></label>` : ""}
+    </fieldset>
+    <fieldset><legend>Modelos aplicados</legend>
+      ${mods.length ? `<div class="perfil-opts">${mods.map(m => `<span class="chip">${esc(nombreModelo(m))}</span>`).join("")}</div>` : `<div class="hint">Ninguno: la encuesta se armó a mano.</div>`}
+      <div class="hint">Para combinar modelos, creá la encuesta con «Crear con IA».</div>
+    </fieldset></div>`;
+}
 function iaModal() {
   let tok = ""; try { tok = localStorage.getItem("pulso.ia.token") || ""; } catch (e) { /* sin almacenamiento */ }
-  modal(`<h2>Crear encuesta con IA</h2><p>Contá qué querés medir. El asistente arma un borrador con secciones, preguntas neutrales y perfil, y después lo revisás y ajustás en el editor.</p>
-    <label class="field" for="ia-pedido">¿Qué querés medir?<textarea id="ia-pedido" rows="5" maxlength="2000" placeholder="Por ejemplo: medir la aprobación de la gestión y los problemas de cada barrio"></textarea></label>
-    <div class="ia-ej"><span class="hint">Ejemplos:</span>${IA_EJEMPLOS.map(([t], i) => `<button type="button" class="btn sm" data-m="ej" data-i="${i}">${t}</button>`).join("")}</div>
-    <div class="cfg2"><label class="field" for="ia-tipo">Tipo de medición<select id="ia-tipo"><option>Gestión municipal</option><option>Electoral</option><option>Temática o consulta</option><option>Otra</option></select></label>
-      <label class="field" for="ia-ext">Extensión<select id="ia-ext"><option value="corta">Corta (6 a 9 preguntas)</option><option value="media" selected>Media (10 a 14)</option><option value="larga">Larga (15 a 20)</option></select></label></div>
+  const grupo = (fam, titulo) => `<div class="mod-group"><div class="side-label">${titulo}</div><div class="mod-grid">${MODELOS[fam].map(m => `<label class="mod"><input type="checkbox" class="vh-in" name="ia-${fam}" value="${m.id}"><span class="mod-n">${m.nombre}</span><span class="mod-d">${m.desc}</span></label>`).join("")}</div></div>`;
+  modal(`<h2>Crear encuesta con IA</h2><p>Elegí uno o más modelos: el asistente los combina en una sola encuesta, sin repetir preguntas. Después la revisás en el editor.</p>
+    ${grupo("contenido", "Qué medir")}${grupo("participacion", "Cómo se responde")}
+    <div class="hint" id="ia-compat"></div>
+    <label class="field" for="ia-pedido">Detalles (opcional)<textarea id="ia-pedido" rows="3" maxlength="2000" placeholder="Por ejemplo: foco en los barrios del sur, candidatos A y B, obras sobre la avenida principal…"></textarea></label>
+    <div class="cfg2"><label class="field" for="ia-ext">Extensión<select id="ia-ext"><option value="corta">Corta (6 a 9 preguntas)</option><option value="media" selected>Media (10 a 14)</option><option value="larga">Larga (15 a 20)</option></select></label>
+      <label class="field" for="ia-token">Código de acceso <span class="hint" style="font-weight:400">(si hay uno)</span><input id="ia-token" type="password" autocomplete="off" value="${esc(tok)}"></label></div>
     <label class="toggle"><input type="checkbox" id="ia-perfil" checked>Incluir preguntas de perfil (barrio, sexo y edad)</label>
-    <label class="field" for="ia-token">Código de acceso <span class="hint" style="font-weight:400">(solo si el administrador configuró uno)</span><input id="ia-token" type="password" autocomplete="off" value="${esc(tok)}"></label>
     <div class="err" id="ia-err" role="alert"></div>
-    <div class="m-actions"><span class="hint" id="ia-status" style="margin-right:auto"></span><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary" type="button" data-m="gen">Generar encuesta</button></div>`, (a, b) => {
-    if (a === "ej") { const t = $("#ia-pedido"); t.value = IA_EJEMPLOS[+b.dataset.i][1]; $("#ia-tipo").value = IA_EJEMPLOS[+b.dataset.i][0] === "Electoral" ? "Electoral" : IA_EJEMPLOS[+b.dataset.i][0] === "Gestión municipal" ? "Gestión municipal" : "Temática o consulta"; t.focus(); }
-    if (a === "gen") generarIA(b);
+    <div class="m-actions"><span class="hint" id="ia-status" style="margin-right:auto"></span><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary" type="button" data-m="gen">Generar encuesta</button></div>`, (a, b) => { if (a === "gen") generarIA(b); });
+  const card = M.querySelector(".modal-card");
+  card.classList.add("wide");
+  card.addEventListener("change", () => {
+    const elect = !!M.querySelector('input[name="ia-contenido"][value="electoral"]:checked'), sorteo = M.querySelector('input[name="ia-participacion"][value="sorteo"]');
+    if (elect && sorteo.checked) sorteo.checked = false;
+    sorteo.disabled = elect; sorteo.closest(".mod").classList.toggle("off", elect);
+    const n = M.querySelectorAll(".mod input:checked").length;
+    $("#ia-compat").textContent = elect ? "Con Electoral no se puede usar Sorteo: puede interpretarse como compra de voluntades." : n ? `${n} ${n === 1 ? "modelo elegido" : "modelos elegidos"}.` : "";
   });
-  setTimeout(() => $("#ia-pedido")?.focus(), 0);
 }
 async function generarIA(btn) {
   const err = $("#ia-err"), status = $("#ia-status"), pedido = $("#ia-pedido").value.trim();
-  if (pedido.length < 15) { err.textContent = "Contá un poco más qué querés medir: al menos una oración."; return; }
+  const sel = fam => [...M.querySelectorAll(`input[name="ia-${fam}"]:checked`)].map(i => i.value);
+  const modelos = { contenido: sel("contenido"), participacion: sel("participacion") };
+  if (!modelos.contenido.length && pedido.length < 15) { err.textContent = "Elegí al menos un modelo de «Qué medir» o contá qué querés medir en Detalles."; return; }
   const token = $("#ia-token").value.trim();
   try { localStorage.setItem("pulso.ia.token", token); } catch (e) { /* sin almacenamiento */ }
   btn.disabled = true; btn.textContent = "Armando la encuesta…"; err.textContent = ""; status.textContent = "Puede tardar hasta un minuto.";
@@ -1349,26 +1583,53 @@ async function generarIA(btn) {
     const r = await fetch("/api/generar-encuesta", {
       method: "POST",
       headers: { "content-type": "application/json", ...(token ? { "x-asistente-token": token } : {}) },
-      body: JSON.stringify({ pedido, tipo: $("#ia-tipo").value, extension: $("#ia-ext").value, perfil: $("#ia-perfil").checked,
+      body: JSON.stringify({ pedido, modelos, extension: $("#ia-ext").value, perfil: $("#ia-perfil").checked,
+        tipo: modelos.contenido.map(nombreModelo).join(", "),
         barrios: BARRIOS.map(b => b.name), sexos: SEXOS.map(s => s.id), edades: EDADES.map(e => e.id + " años") }),
     });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (!r.ok || !data || !data.encuesta) {
-      const msg = data && data.mensaje ? data.mensaje
+      throw new Error(data && data.mensaje ? data.mensaje
         : [404, 405, 501].includes(r.status) ? "El asistente funciona solo en el sitio publicado en Vercel, no en esta copia local."
-        : `No se pudo generar la encuesta (error ${r.status}).`;
-      throw new Error(msg);
+        : `No se pudo generar la encuesta (error ${r.status}).`);
     }
-    const s = fromIA(data.encuesta);
+    const s = fromIA(data.encuesta), m = data.modelos || modelos, p = s.config.participacion;
+    s.modelos = m;
+    p.unaPorPantalla = m.participacion.includes("unaPorPantalla");
+    p.resultados = m.participacion.includes("resultados");
+    if (m.participacion.includes("meta")) { p.meta.on = true; p.meta.porBarrio = Math.max(10, Math.round(s.config.objetivo / BARRIOS.length / 5) * 5); }
+    const inc = m.participacion.includes("sorteo") ? "sorteo" : m.participacion.includes("incentivo") ? "colectivo" : "ninguno";
+    p.incentivo = { tipo: inc, texto: INCENTIVO_TEXTO[inc] || "" };
     SURVEYS.unshift(s); save(); closeModal(); openEditor(s.id);
-    toast("Borrador generado con IA. Revisalo antes de publicar.");
+    toast(`Borrador generado con ${m.contenido.length + m.participacion.length} modelos. Revisalo antes de publicar.`);
   } catch (e) {
     if (!$("#ia-err")) return;
     $("#ia-err").textContent = e instanceof TypeError ? "No se pudo conectar con el asistente. Revisá la conexión e intentá de nuevo." : e.message;
     reset();
   }
 }
-
+function mapaChart(qq, R) {
+  const pts = R.map(r => r.a[qq.id]).filter(v => v && v.b && BMAP[v.b]);
+  if (!pts.length) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
+  const cnt = {}; pts.forEach(v => cnt[v.b] = (cnt[v.b] || 0) + 1);
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  let g = BARRIOS.filter(b => b.path).map(b => `<path d="${b.path}" fill="var(--q1)" stroke="var(--surface)" stroke-width="1.5" fill-rule="evenodd" ${tipAttr(b.name, `${fmt(cnt[b.id] || 0)} marcas`)} />`).join("");
+  g += pts.map(v => `<circle cx="${v.x}" cy="${v.y}" r="3.5" fill="var(--s2)" fill-opacity=".75" stroke="var(--surface)" stroke-width="1" pointer-events="none"/>`).join("");
+  return `<p class="sub">${fmt(pts.length)} lugares marcados</p><div class="map-prev">${svgEl(MAPA.w, MAPA.h, g, qq.texto)}</div><p class="hint" style="margin:8px 0 0">Más marcados: ${top.map(([id, n]) => `${esc(BMAP[id].name)} (${n})`).join(" · ")}</p>`;
+}
+function repartoChart(qq, R) {
+  const o = qq.opciones, sum = o.map(() => 0); let n = 0;
+  R.forEach(r => { const v = r.a[qq.id]; if (Array.isArray(v) && v.reduce((a, b) => a + b, 0) > 0) { n++; v.forEach((x, i) => { if (i < o.length) sum[i] += x; }); } });
+  if (!n) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
+  const prom = sum.map(x => x / n), orden = o.map((l, i) => ({ l, v: prom[i] })).sort((a, b) => b.v - a.v);
+  const Wd = 520, L = 170, R2 = 56, rh = 20, gap = 9, max = Math.max(...prom) || 1, sx = v => L + v / max * (Wd - L - R2);
+  let g = "";
+  orden.forEach((d, i) => {
+    const y = i * (rh + gap), short = d.l.length > 26 ? d.l.slice(0, 25) + "…" : d.l;
+    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end">${esc(short)}</text><rect x="${L}" y="${y}" width="${Math.max(1, sx(d.v) - L)}" height="${rh}" rx="3" fill="var(--s1)" ${tipAttr(d.l, `Promedio $${d.v.toFixed(1).replace(".", ",")} de cada $100`)} /><text x="${sx(d.v) + 8}" y="${y + rh / 2 + 4}" class="t-strong">$${Math.round(d.v)}</text>`;
+  });
+  return `<p class="sub">Promedio asignado de cada $100 · n = ${fmt(n)}</p>` + svgEl(Wd, orden.length * (rh + gap), g, qq.texto);
+}
 // ---------- Pantalla de configuración del municipio ----------
 let DRAFT = null, DIRTY = false, GEO_TMP = null;
 const CR = $("#cfg-root");
@@ -1709,8 +1970,8 @@ function editorHTML(s) {
         <label class="vh" for="ed-desc">Descripción</label><textarea id="ed-desc" class="desc-input" rows="2" placeholder="Descripción interna (el vecino no la ve)">${esc(s.descripcion)}</textarea></div>
       ${s.notasIA && s.notasIA.length ? `<div class="card ia-notes"><div class="cardhead"><h2>Notas del asistente IA</h2><button class="iconbtn" type="button" data-act="ia-hide">Ocultar</button></div><p class="sub">Borrador generado con IA: revisá la redacción y las opciones antes de publicar.</p><ul>${s.notasIA.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       ${s.estado !== "borrador" && n ? `<div class="banner" style="margin-top:12px">▲ Esta encuesta ya tiene ${fmt(n)} respuestas. Cambiar preguntas u opciones puede afectar la comparación de resultados.</div>` : ""}
-      <div class="subtabs" role="tablist"><button role="tab" type="button" data-act="tab" data-tab="preguntas" aria-selected="${adm.tab === "preguntas"}">Preguntas (${nq})</button><button role="tab" type="button" data-act="tab" data-tab="config" aria-selected="${adm.tab === "config"}">Muestra y configuración</button></div>
-      ${adm.tab === "preguntas" ? questionsHTML(s) : configHTML(s)}
+      <div class="subtabs" role="tablist"><button role="tab" type="button" data-act="tab" data-tab="preguntas" aria-selected="${adm.tab === "preguntas"}">Preguntas (${nq})</button><button role="tab" type="button" data-act="tab" data-tab="config" aria-selected="${adm.tab === "config"}">Muestra y configuración</button><button role="tab" type="button" data-act="tab" data-tab="participacion" aria-selected="${adm.tab === "participacion"}">Participación</button></div>
+      ${adm.tab === "preguntas" ? questionsHTML(s) : adm.tab === "participacion" ? participacionHTML(s) : configHTML(s)}
     </div>
     <aside class="ed-side"><div class="sticky"><div class="side-label">Vista previa · así lo ve el vecino</div><div class="phone"><div class="phone-in" id="ed-preview"></div></div></div></aside></div>`;
 }
@@ -1729,8 +1990,9 @@ function qcHTML(qq, n, qi, len) {
   const NOMBRE_PERFIL = { barrio: "barrios", sexo: "opciones de sexo", edad: "franjas de edad" };
   const body = qq.perfil ? `<div class="opts-ed"><div class="perfil-opts">${qq.opciones.slice(0, 8).map(o => `<span class="chip">${esc(o)}</span>`).join("")}${qq.opciones.length > 8 ? `<span class="hint">y ${qq.opciones.length - 8} más</span>` : ""}</div>
       <div class="hint">${qq.opciones.length} ${NOMBRE_PERFIL[qq.perfil] || "opciones"}, tomadas de <a href="#config">Configuración del municipio</a>.</div></div>`
+    : qq.tipo === "mapa" ? `<div class="opts-ed"><div class="hint">El vecino toca el mapa de barrios para marcar un lugar. El mapa sale de Configuración.</div></div>`
     : qq.tipo === "texto" ? `<div class="opts-ed"><div class="hint">El vecino escribe una respuesta libre de hasta 500 caracteres.</div></div>`
-    : `<div class="opts-ed">${qq.tipo === "escala" ? `<div class="hint">Ítems a calificar de 1 a 5. Sin ítems, se pregunta una sola escala.</div>` : ""}${qq.opciones.map((o, i) => `<div class="opt-row"><span class="mark ${qq.tipo}"></span><input data-f="opt" data-i="${i}" value="${esc(o)}" aria-label="${qq.tipo === "escala" ? "Ítem" : "Opción"} ${i + 1}" ${lock ? "disabled" : ""}>${lock ? "" : `<button class="iconbtn danger" type="button" data-act="del-opt" data-i="${i}" aria-label="Quitar ${qq.tipo === "escala" ? "ítem" : "opción"} ${i + 1}">×</button>`}</div>`).join("")}${lock ? "" : `<button class="linkbtn" type="button" data-act="add-opt">+ Agregar ${qq.tipo === "escala" ? "ítem" : "opción"}</button>`}</div>`;
+    : `<div class="opts-ed">${qq.tipo === "reparto" ? `<div class="hint">Opciones entre las que el vecino reparte $100.</div>` : ""}${qq.tipo === "escala" ? `<div class="hint">Ítems a calificar de 1 a 5. Sin ítems, se pregunta una sola escala.</div>` : ""}${qq.opciones.map((o, i) => `<div class="opt-row"><span class="mark ${qq.tipo}"></span><input data-f="opt" data-i="${i}" value="${esc(o)}" aria-label="${qq.tipo === "escala" ? "Ítem" : "Opción"} ${i + 1}" ${lock ? "disabled" : ""}>${lock ? "" : `<button class="iconbtn danger" type="button" data-act="del-opt" data-i="${i}" aria-label="Quitar ${qq.tipo === "escala" ? "ítem" : "opción"} ${i + 1}">×</button>`}</div>`).join("")}${lock ? "" : `<button class="linkbtn" type="button" data-act="add-opt">+ Agregar ${qq.tipo === "escala" ? "ítem" : "opción"}</button>`}</div>`;
   return `<div class="qc" data-q="${qq.id}">
       <div class="qc-head"><span class="qn">P${n}</span><input class="qc-text" data-f="texto" value="${esc(qq.texto)}" placeholder="Escribí la pregunta" aria-label="Texto de la pregunta ${n}"><select data-f="tipo" aria-label="Tipo de la pregunta ${n}" ${lock ? "disabled" : ""}>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === qq.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}${body}
@@ -1826,7 +2088,7 @@ function resultsHTML(s) {
     </div>`;
   if (!n) return head + `<div class="card empty">Todavía no hay respuestas. Respondé con «Abrir como vecino» o simulá respuestas para ver cómo se arma el informe.</div>`;
   let k = 0;
-  return head + `<div class="grid">${allQ(s).map(qq => { k++; return `<div class="card c6"><div class="side-label">P${k} · ${TIPOS[qq.tipo]}</div><h2 style="margin-top:4px">${esc(qq.texto || "Pregunta sin texto")}</h2>${qq.tipo === "escala" ? scaleChart(qq, R) : qq.tipo === "texto" ? textList(qq, R) : choiceChart(qq, R)}</div>`; }).join("")}</div>`;
+  return head + `<div class="grid">${allQ(s).map(qq => { k++; return `<div class="card c6"><div class="side-label">P${k} · ${TIPOS[qq.tipo]}</div><h2 style="margin-top:4px">${esc(qq.texto || "Pregunta sin texto")}</h2>${qq.tipo === "escala" ? scaleChart(qq, R) : qq.tipo === "texto" ? textList(qq, R) : qq.tipo === "mapa" ? mapaChart(qq, R) : qq.tipo === "reparto" ? repartoChart(qq, R) : choiceChart(qq, R)}</div>`; }).join("")}</div>`;
 }
 
 // ---------- Admin: eventos ----------
@@ -1834,7 +2096,7 @@ let pvT;
 const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(() => { const s = cur(), el = $("#ed-preview"); if (s && el && PV) renderRespondent(el, s, "preview", PV); }, 150); };
 function setCfg(s, t) {
   const path = t.dataset.cfg.split("."), val = t.type === "checkbox" ? t.checked : t.type === "number" ? Math.max(0, +t.value || 0) : t.value;
-  if (path.length === 2) s.config[path[0]][path[1]] = val; else s.config[path[0]] = val;
+  let o = s.config; path.slice(0, -1).forEach(k => { o = o[k] = o[k] || {}; }); o[path[path.length - 1]] = val;
 }
 AD.addEventListener("input", e => {
   const s = cur(), t = e.target; if (!s || adm.screen !== "editor") return;
@@ -1852,15 +2114,19 @@ AD.addEventListener("change", e => {
   if (t.dataset.f === "tipo") {
     const f = findQ(s, t.closest("[data-q]").dataset.q);
     f.q.tipo = t.value;
-    if (["unica", "multiple", "lista"].includes(t.value) && f.q.opciones.length < 2) f.q.opciones = ["Opción 1", "Opción 2"];
-    if (t.value === "texto") f.q.opciones = [];
+    if (["unica", "multiple", "lista", "reparto"].includes(t.value) && f.q.opciones.length < 2) f.q.opciones = ["Opción 1", "Opción 2"];
+    if (t.value === "texto" || t.value === "mapa") f.q.opciones = [];
     save(); renderAdmin();
   } else if (t.dataset.f === "obligatoria") { findQ(s, t.closest("[data-q]").dataset.q).q.obligatoria = t.checked; save(); schedulePreview(); }
-  else if (t.dataset.cfg) { setCfg(s, t); save(); renderAdmin(); }
+  else if (t.dataset.cfg) {
+    setCfg(s, t);
+    if (t.dataset.cfg === "participacion.incentivo.tipo") { const inc = s.config.participacion.incentivo; if (!inc.texto || Object.values(INCENTIVO_TEXTO).includes(inc.texto)) inc.texto = INCENTIVO_TEXTO[t.value] || ""; }
+    save(); renderAdmin();
+  }
 });
 AD.addEventListener("focusin", e => {
   const s = cur(), secEl = e.target.closest("[data-sec]"); if (!s || !PV || !secEl) return;
-  const idx = s.secciones.filter(x => x.preguntas.length).findIndex(x => x.id === secEl.dataset.sec);
+  const sec = s.secciones.find(x => x.id === secEl.dataset.sec), idx = sec ? paginas(s).findIndex(pg => sec.preguntas.includes(pg.preguntas[0])) : -1;
   if (idx >= 0 && (idx !== PV.step || PV.done)) { PV.step = idx; PV.done = false; schedulePreview(); }
 });
 AD.addEventListener("click", e => {
@@ -1899,7 +2165,7 @@ AD.addEventListener("click", e => {
       break;
     }
     case "add-q": {
-      const t = b.dataset.tipo, nq = mkQ(t, "", ["unica", "multiple", "lista"].includes(t) ? ["Opción 1", "Opción 2"] : [], { obligatoria: t !== "texto" });
+      const t = b.dataset.tipo, nq = mkQ(t, "", ["unica", "multiple", "lista"].includes(t) ? ["Opción 1", "Opción 2"] : t === "reparto" ? ["Opción 1", "Opción 2", "Opción 3"] : [], { obligatoria: t !== "texto" });
       sec.preguntas.push(nq); done();
       AD.querySelector(`[data-q="${nq.id}"] .qc-text`)?.focus();
       break;
