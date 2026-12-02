@@ -128,6 +128,11 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
   - Mapa: subir un GeoJSON (coordenadas geográficas o proyectadas), elegir el campo con el nombre, asignar formas por nombre o reemplazar los barrios por los del mapa; sin mapa, esquema automático de un cuadro por barrio
   - Población por sexo y franjas de edad (editables) y encuestadores
   - Al aplicar se regeneran los datos de ejemplo; las preguntas de perfil, cuotas, ponderación, filtros, mapa y asistente IA usan la configuración
+- [x] Catálogo precargado: 24 provincias y 4.037 localidades (API Georef, datos.gob.ar), con selector en Configuración
+- [x] Barrios precargados de **Alta Gracia (Córdoba)**: 37 barrios con su mapa (OpenStreetMap); población por barrio estimada por superficie a partir del total del Censo 2022 (60.373 habitantes)
+  - Script para regenerar y sumar localidades: `scripts/generar_datos.py`
+- [ ] Reemplazar la población estimada de Alta Gracia por datos por radio censal (Censo 2022) y validar los barrios con el municipio
+- [ ] Sumar barrios de otras localidades según los clientes que aparezcan
 - [ ] Mostrar el prototipo a 3–5 potenciales clientes y anotar su feedback aquí
 - [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, ponderación en los resultados de cada encuesta, login y roles simulados, pedirle cambios al asistente IA sobre una encuesta ya armada, informe de resultados redactado por IA)
 
@@ -177,6 +182,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Admin y generador de encuestas agregados al prototipo: lista, editor con biblioteca y vista previa, configuración de muestra y cuotas, publicación con link y resultados por encuesta. Probado el flujo completo (crear, publicar, responder, ver resultados) en escritorio y celular. |
 | 2026-12-02 | Asistente IA para armar encuestas con Claude (función en Vercel, salida estructurada). Probados los casos de error y el flujo en el navegador con una respuesta simulada; falta cargar la clave en Vercel para usarlo de verdad. |
 | 2026-12-02 | Clave de Anthropic y código de acceso cargados en Vercel. Pantalla de Configuración del municipio (barrios con CSV, mapa con GeoJSON, sexo, edad, encuestadores). Probada con un municipio de prueba: mapa real, esquema sin mapa, vista del vecino y restaurar el ejemplo. |
+| 2026-12-02 | Provincias y localidades precargadas (Georef) y barrios de Alta Gracia con mapa (OpenStreetMap, 37 barrios). Población por barrio estimada por superficie (total Censo 2022: 60.373). Probado: carga de la localidad, panel con mapa real y asistente IA con los barrios de Alta Gracia. |
 
 ## 12. Próximo paso
 Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.

@@ -295,6 +295,10 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .savebar { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); margin-top: 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 24px rgb(0 0 0 / .15); z-index: 4; }
 .savebar .err:empty { display: none; }
 .card .addrow { margin-top: 10px; }
+.loc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto; gap: 10px; align-items: end; max-width: 860px; }
+@media (max-width: 700px) { .loc-row { grid-template-columns: minmax(0, 1fr); } }
+#c-loc-info { margin-top: 8px; }
+.field input:not([type="checkbox"]) { font: inherit; font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -705,13 +709,13 @@ function renderBarrios() {
   $("#lk-legend").innerHTML = EVAL.map((e, k) => `<span><i style="background:var(--lk${k})"></i>${e}</span>`).join("");
   const { out, tot } = byBarrio();
   const list = [tot, ...out.slice().sort((x, y) => y.a.p - x.a.p)];
-  const Wd = 640, L = 116, R = 52, rh = 22, gap = 9, top = 4;
+  const Wd = 640, L = 150, R = 52, rh = 22, gap = 9, top = 4;
   const bw = Wd - L - R;
   let g = "";
   list.forEach((row, i) => {
     const y = top + i * (rh + gap) + (i > 0 ? 8 : 0);
     const sel = state.barrio === row.b.id;
-    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 || sel ? "t-strong" : ""}">${row.b.name}</text>`;
+    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 || sel ? "t-strong" : ""}">${esc(row.b.name.length > 21 ? row.b.name.slice(0, 20) + "…" : row.b.name)}</text>`;
     let x = L;
     row.dist.forEach((d, k) => {
       const w = d * bw;
@@ -742,7 +746,7 @@ function renderMap() {
     if (!o.b.lab) return;
     const big = o.b.bw >= 64, corto = o.b.name.length > 16 ? o.b.name.slice(0, 15) + "…" : o.b.name;
     if (big) g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] - 2}" text-anchor="middle" class="${cls}">${esc(corto)}</text>`;
-    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] + (big ? 14 : 4)}" text-anchor="middle" class="${cls} v${big ? "" : " sm"}">${val}</text>`;
+    if (big || o.b.bw >= 30) g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] + (big ? 14 : 4)}" text-anchor="middle" class="${cls} v${big ? "" : " sm"}">${val}</text>`;
   });
   if (MAPA.rail) {
     g += `<path d="M0,196 L420,212" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55" fill="none" pointer-events="none"/>`;
@@ -751,6 +755,7 @@ function renderMap() {
   const el = $("#ch-map");
   el.innerHTML = `<div class="map ${state.barrio !== "all" ? "has-sel" : ""}">${svgEl(MAPA.w, MAPA.h, g, "Mapa de aprobación por barrio")}</div>`
     + (MAPA.tiles ? `<p class="hint" style="margin:8px 0 0">Esquema con un cuadro por barrio. Subí un GeoJSON en Configuración para ver el mapa real.</p>` : "")
+    + (MUNI.fuentes && MUNI.fuentes.barrios ? `<p class="hint" style="margin:8px 0 0">Mapa: ${esc(MUNI.fuentes.barrios)}${MUNI.poblacion_estimada ? " · población por barrio estimada por superficie" : ""}</p>` : "")
     + (sinForma.length ? `<p class="hint" style="margin:8px 0 0">Sin forma en el mapa: ${sinForma.map(o => `${esc(o.b.name)} ${o.n ? pct(o.a.p) + "%" : "s/d"}`).join(" · ")}</p>` : "");
   el.querySelectorAll(".shape").forEach(p => {
     const act = () => { const id = p.dataset.b; state.barrio = state.barrio === id ? "all" : id; $("#f-barrio").value = state.barrio; hideTip(); renderResults(); };
@@ -1262,17 +1267,61 @@ function geoPanel() {
       <button class="btn sm" type="button" data-c="geo-replace">Reemplazar mis barrios por los ${g.proj.shapes.length} del mapa</button>
       <button class="btn sm ghost" type="button" data-c="geo-cancel">Cancelar</button></div></div>`;
 }
+// ---------- Catálogo de provincias y localidades (Georef) ----------
+let CAT = null, CAT_ERR = false;
+const LOC = { prov: null, texto: "" };
+const locLabel = l => l[3] && l[3] !== l[1] ? `${l[1]} (${l[3]})` : l[1];
+const provNombre = id => ((CAT && CAT.provincias.find(p => p.id === id)) || {}).nombre || "";
+const locsDe = prov => CAT.localidades.filter(l => l[2] === prov);
+function cargarCatalogo() {
+  if (CAT || CAT_ERR || cargarCatalogo.pendiente) return;
+  cargarCatalogo.pendiente = true;
+  fetch("data/localidades.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(c => { CAT = c; if (location.hash === "#config") renderConfig(); })
+    .catch(() => { CAT_ERR = true; if (location.hash === "#config") renderConfig(); });
+}
+function buscarLoc() {
+  const t = LOC.texto.trim().toLowerCase(); if (!t || !CAT) return null;
+  const ls = locsDe(LOC.prov), exacta = ls.find(l => locLabel(l).toLowerCase() === t);
+  if (exacta) return exacta;
+  const porNombre = ls.filter(l => l[1].toLowerCase() === t);
+  return porNombre.length === 1 ? porNombre[0] : null;
+}
+function locInfo() {
+  const sel = buscarLoc();
+  if (sel) return CAT.con_barrios[sel[0]] ? `<span class="st good">${ICON_OK}Tiene barrios precargados con mapa</span>` : `<span class="st mid">Sin barrios precargados: los podés cargar con CSV o GeoJSON</span>`;
+  return `<span class="hint">${fmt(locsDe(LOC.prov).length)} localidades en ${esc(provNombre(LOC.prov))}. Escribí para buscar.</span>`;
+}
+function ubicacionHTML() {
+  if (CAT_ERR) return `<p class="hint">No se pudo cargar el catálogo de provincias y localidades. Podés escribir el nombre a mano.</p>`;
+  if (!CAT) { cargarCatalogo(); return `<p class="hint">Cargando provincias y localidades…</p>`; }
+  if (!LOC.prov) LOC.prov = (CAT.provincias.find(p => p.nombre === DRAFT.provincia) || CAT.provincias.find(p => p.nombre === "Córdoba") || CAT.provincias[0]).id;
+  return `<div class="loc-row">
+      <label class="field" for="c-prov-sel">Provincia<select id="c-prov-sel" data-c="prov-sel">${CAT.provincias.map(p => `<option value="${p.id}" ${p.id === LOC.prov ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+      <label class="field" for="c-loc">Localidad<input id="c-loc" list="c-loc-list" data-c="loc-txt" value="${esc(LOC.texto)}" placeholder="Escribí para buscar" autocomplete="off"><datalist id="c-loc-list">${locsDe(LOC.prov).map(l => `<option value="${esc(locLabel(l))}"></option>`).join("")}</datalist></label>
+      <button class="btn primary" type="button" data-c="loc-load" ${buscarLoc() ? "" : "disabled"}>Cargar localidad</button></div>
+    <div id="c-loc-info">${locInfo()}</div>`;
+}
+function actualizarLoc() {
+  const info = $("#c-loc-info"), btn = CR.querySelector('[data-c="loc-load"]');
+  if (info) info.innerHTML = locInfo();
+  if (btn) btn.disabled = !buscarLoc();
+}
+
 function renderConfig() {
   if (!DRAFT) { DRAFT = clonar(MUNI); DIRTY = false; GEO_TMP = null; }
   const d = DRAFT, tot = d.barrios.reduce((a, b) => a + (+b.pob || 0), 0), conForma = d.barrios.filter(b => b.path).length;
   CR.innerHTML = `<div class="pagehead"><div><h1>Configuración del municipio</h1><p>Datos que usan las preguntas de perfil, las cuotas, la ponderación, el mapa y el asistente IA. Se guardan en este navegador.</p></div>
       <div class="actions"><button class="btn" type="button" data-c="restore">Restaurar ejemplo</button></div></div>
     <div class="grid">
-      <div class="card c12"><h2>Municipio</h2><div class="cfg2" style="margin-top:10px;max-width:640px">
-        <label class="field" for="c-muni">Nombre<input id="c-muni" data-cf="municipio" value="${esc(d.municipio)}" maxlength="80"></label>
+      <div class="card c12"><h2>Provincia y localidad</h2><p class="sub">Elegí la localidad del cliente. Si tiene barrios precargados, se cargan con su mapa.</p>
+        ${ubicacionHTML()}
+        <div class="cfg2" style="margin-top:14px;max-width:640px">
+        <label class="field" for="c-muni">Nombre que se muestra<input id="c-muni" data-cf="municipio" value="${esc(d.municipio)}" maxlength="80"></label>
         <label class="field" for="c-prov">Provincia<input id="c-prov" data-cf="provincia" value="${esc(d.provincia || "")}" maxlength="60"></label></div></div>
       <div class="card c7"><div class="cardhead"><h2>Barrios o zonas</h2><span class="hint">${d.barrios.length} barrios · ${fmt(tot)} habitantes · ${conForma} con forma en el mapa</span></div>
         <p class="sub">La población de cada barrio (Censo 2022) define las cuotas y la ponderación. Para trabajos electorales podés usar circuitos en lugar de barrios.</p>
+        ${d.poblacion_estimada ? `<div class="banner" style="margin-bottom:10px">▲ Población por barrio <b>estimada</b>: se repartió el total del Censo 2022 en proporción a la superficie de cada barrio. Reemplazala con datos por radio censal (importando un CSV) para que las cuotas y la ponderación sean confiables.</div>` : ""}
         <div class="tablewrap"><table class="cfg-table"><thead><tr><th>Nombre</th><th class="n">Población</th><th class="n">%</th><th>Mapa</th><th></th></tr></thead><tbody>
           ${d.barrios.map((b, i) => `<tr data-i="${i}"><td><input data-bf="name" value="${esc(b.name)}" maxlength="60" aria-label="Nombre del barrio ${i + 1}"></td>
             <td class="n"><input type="number" min="0" step="1" data-bf="pob" value="${+b.pob || 0}" aria-label="Población del barrio ${i + 1}"></td>
@@ -1284,6 +1333,7 @@ function renderConfig() {
       </div>
       <div class="card c5"><h2>Mapa</h2><p class="sub">Subí un GeoJSON con los límites de los barrios. Lo suelen tener el municipio, la IDE provincial u OpenStreetMap.</p>
         <div class="map-prev">${mapPreview(d)}</div>
+        ${d.fuentes && d.fuentes.barrios ? `<p class="hint" style="margin:6px 0 0">Barrios y mapa: ${esc(d.fuentes.barrios)}</p>` : ""}
         <div class="addrow"><label class="btn sm soft filebtn">Subir GeoJSON<input type="file" accept=".geojson,.json,application/geo+json,application/json" data-c="geo" hidden></label>${conForma ? `<button class="btn sm" type="button" data-c="geo-clear">Quitar formas</button>` : ""}</div>
         ${GEO_TMP ? geoPanel() : ""}
       </div>
@@ -1372,6 +1422,7 @@ function validarCfg(d) {
 }
 CR.addEventListener("input", e => {
   const t = e.target, tr = t.closest("tr"); if (!DRAFT) return;
+  if (t.dataset.c === "loc-txt") { LOC.texto = t.value; actualizarLoc(); return; }
   if (t.dataset.cf) DRAFT[t.dataset.cf] = t.value;
   else if (t.dataset.bf) { const b = DRAFT.barrios[+tr.dataset.i]; b[t.dataset.bf] = t.dataset.bf === "pob" ? Math.max(0, Math.round(+t.value || 0)) : t.value; refrescarTotales(); }
   else if (t.dataset.pf) { DRAFT[tr.dataset.k][+tr.dataset.i][t.dataset.pf] = t.dataset.pf === "pct" ? Math.max(0, +t.value || 0) : t.value; refrescarTotales(); }
@@ -1386,6 +1437,7 @@ CR.addEventListener("change", e => {
     if (rows.length < 2) { toast("No encontré barrios en el archivo. Usá una línea por barrio: barrio,poblacion."); return; }
     const viejos = new Map(DRAFT.barrios.map(b => [slug(b.name), b]));
     DRAFT.barrios = rows.map(r => { const o = viejos.get(slug(r.name)); return o && o.path ? { name: r.name, pob: r.pob, path: o.path, lab: o.lab, bw: o.bw } : { name: r.name, pob: r.pob }; });
+    DRAFT.poblacion_estimada = false;
     DIRTY = true; renderConfig(); toast(`Se importaron ${rows.length} barrios.`);
   });
   else if (t.dataset.c === "geo") leerArchivo(t, (txt, file) => {
@@ -1397,6 +1449,7 @@ CR.addEventListener("change", e => {
     GEO_TMP = { file, feats, keys: keys.length ? keys : [""], prop, proj: projectGeo(feats, prop) };
     renderConfig();
   });
+  else if (t.dataset.c === "prov-sel") { LOC.prov = t.value; LOC.texto = ""; renderConfig(); $("#c-loc")?.focus(); }
   else if (t.dataset.c === "geo-prop") { GEO_TMP.prop = t.value; GEO_TMP.proj = projectGeo(GEO_TMP.feats, t.value); renderConfig(); }
 });
 CR.addEventListener("click", e => {
@@ -1425,6 +1478,25 @@ CR.addEventListener("click", e => {
       });
       break;
     }
+    case "loc-load": {
+      const l = buscarLoc(); if (!l) break;
+      const nombre = () => { d.municipio = l[1]; d.provincia = provNombre(l[2]); d.localidad_id = l[0]; };
+      if (CAT.con_barrios[l[0]]) {
+        b.disabled = true; b.textContent = "Cargando…";
+        fetch(`data/barrios/${l[0]}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(pr => {
+          nombre();
+          d.barrios = pr.barrios.map(x => ({ name: x.name, pob: x.pob, path: x.path, lab: x.lab, bw: x.bw }));
+          d.mapa = pr.mapa; d.fuentes = pr.fuentes || null; d.poblacion_estimada = !!pr.poblacion_estimada; GEO_TMP = null;
+          cambio(); toast(`Se cargaron ${d.barrios.length} barrios de ${l[1]} con su mapa.`);
+        }).catch(() => { toast("No se pudieron cargar los barrios de esta localidad."); renderConfig(); });
+      } else {
+        nombre(); d.fuentes = null; d.poblacion_estimada = false; cambio();
+        confirmModal(`Barrios de ${esc(l[1])}`, `Todavía no hay barrios precargados para ${esc(l[1])}. ¿Vaciamos la lista actual para que cargues los de ${esc(l[1])} con un CSV o un GeoJSON?`, "Vaciar barrios", () => {
+          d.barrios = [{ name: "Barrio 1", pob: 0 }, { name: "Barrio 2", pob: 0 }]; d.mapa = { w: 420, h: 312 }; cambio();
+        });
+      }
+      break;
+    }
     case "discard": DRAFT = null; renderConfig(); toast("Cambios descartados."); break;
     case "restore": confirmModal("Restaurar el municipio de ejemplo", "Se borra tu configuración de este navegador y vuelven los barrios y datos de ejemplo.", "Restaurar", () => {
       try { localStorage.removeItem(CFG_KEY); localStorage.setItem("pulso.toast", "Se restauró el municipio de ejemplo."); } catch (err) { /* sin almacenamiento */ }
@@ -1434,6 +1506,7 @@ CR.addEventListener("click", e => {
       const errs = validarCfg(d), out = $("#c-err");
       if (errs.length) { out.textContent = errs.join(" "); break; }
       const limpio = { municipio: String(d.municipio).trim(), provincia: String(d.provincia || "").trim(), mapa: d.mapa || { w: 420, h: 312 },
+        localidad_id: d.localidad_id || null, fuentes: d.fuentes || null, poblacion_estimada: !!d.poblacion_estimada,
         barrios: d.barrios.map(x => ({ name: String(x.name).trim(), pob: Math.round(+x.pob), ...(x.path ? { path: x.path, lab: x.lab, bw: x.bw } : {}) })),
         sexos: d.sexos.map(x => ({ id: String(x.id).trim(), pct: +x.pct || 0 })), edades: d.edades.map(x => ({ id: String(x.id).trim(), pct: +x.pct || 0 })),
         encuestadores: d.encuestadores.filter(x => String(x.id).trim()).map(x => ({ id: String(x.id).trim(), zona: String(x.zona || "").trim() })) };

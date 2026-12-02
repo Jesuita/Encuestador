@@ -13,6 +13,8 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 | `vercel.json` | Le indica a Vercel que publique la carpeta `prototipo/` y el tiempo máximo de la función del asistente |
 | `api/generar-encuesta.js` | Asistente IA: función de Vercel que arma un borrador de encuesta con Claude |
 | `package.json` | Dependencia del SDK de Anthropic para la función |
+| `prototipo/data/` | Catálogo de provincias y localidades y barrios precargados (con mapa) |
+| `scripts/generar_datos.py` | Regenera esos datos desde Georef y OpenStreetMap |
 
 ## Ver el prototipo en tu computadora
 
@@ -32,6 +34,8 @@ El repositorio está conectado a Vercel: cada `git push` a `main` publica una nu
 
 En **Configuración** se cargan el nombre del municipio, los barrios (o circuitos) con su población, el mapa, la población por sexo y edad y los encuestadores. Se guarda en el navegador y, al aplicarla, el prototipo regenera los datos de ejemplo con esos barrios.
 
+- **Provincia y localidad:** se elige de un catálogo con las 24 provincias y 4.037 localidades (API Georef, datos.gob.ar). Si la localidad tiene barrios precargados, se cargan con su mapa. Hoy está precargada **Alta Gracia (Córdoba)**: 37 barrios de OpenStreetMap, con la población por barrio estimada por superficie a partir del total del Censo 2022.
+- **Sumar localidades:** agregar la localidad a `PRESETS` en `scripts/generar_datos.py` y correr `python scripts/generar_datos.py`. Los archivos quedan en `prototipo/data/`.
 - **Barrios por CSV:** una línea por barrio, `barrio,poblacion` (también acepta `;` y separador de miles con punto).
 - **Mapa:** un archivo GeoJSON con polígonos de los barrios. Se elige el campo que tiene el nombre y se asignan las formas a los barrios con el mismo nombre, o se reemplazan los barrios por los del mapa. Sin mapa, el panel muestra un cuadro por barrio.
 
