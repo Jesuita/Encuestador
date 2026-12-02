@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pulso Municipal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: barra superior con pestañas · filtros en una fila · grilla de tarjetas de 12 columnas que se apila en el celular */
+:root {
+  --bg: #f3f5f4; --surface: #fcfcfb; --fg: #15201d; --muted: #586560; --faint: #8a9692; --line: #dbe2df;
+  --accent: #0f5c56; --accent-soft: #dcece9; --on-accent: #ffffff;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --lk0: #1c5cab; --lk1: #6da7ec; --lk2: #cfcdc6; --lk3: #ef9b9a; --lk4: #c23b3b;
+  --q1: #cde2fb; --q2: #9ec5f4; --q3: #5598e7; --q4: #256abf; --q5: #104281;
+  --on-weak: #15201d; --on-strong: #ffffff;
+  --good: #0ca30c; --warn: #b07800; --crit: #d03b3b;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Public Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111514; --surface: #1a1d1c; --fg: #eef1ef; --muted: #a7b2ae; --faint: #77837f; --line: #2d3532;
+  --accent: #5cc0b4; --accent-soft: #1d3532; --on-accent: #0b1a18;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --lk0: #6da7ec; --lk1: #2f5f99; --lk2: #4a4a46; --lk3: #9a4544; --lk4: #e66767;
+  --q1: #1b3352; --q2: #1c5cab; --q3: #2a78d6; --q4: #6da7ec; --q5: #b7d3f6;
+  --on-weak: #eef1ef; --on-strong: #0b1520;
+  --good: #3fc43f; --warn: #fab219; --crit: #e66767; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #111514; --surface: #1a1d1c; --fg: #eef1ef; --muted: #a7b2ae; --faint: #77837f; --line: #2d3532;
+  --accent: #5cc0b4; --accent-soft: #1d3532; --on-accent: #0b1a18;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70;
+  --lk0: #6da7ec; --lk1: #2f5f99; --lk2: #4a4a46; --lk3: #9a4544; --lk4: #e66767;
+  --q1: #1b3352; --q2: #1c5cab; --q3: #2a78d6; --q4: #6da7ec; --q5: #b7d3f6;
+  --on-weak: #eef1ef; --on-strong: #0b1520;
+  --good: #3fc43f; --warn: #fab219; --crit: #e66767; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+.num, td.n, .tab { font-variant-numeric: tabular-nums; }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Barra superior */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding-block: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { flex: none; }
+.brand b { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
+.brand span { color: var(--muted); font-size: 12px; display: block; line-height: 1.2; }
+nav.tabs { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+nav.tabs a { text-decoration: none; color: var(--muted); padding: 7px 12px; border-radius: 6px; font-weight: 600; font-size: 13px; }
+nav.tabs a:hover { background: var(--bg); color: var(--fg); }
+nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.demo { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--warn); border: 1px solid currentColor; padding: 2px 7px; border-radius: 4px; }
+
+main { padding-block: 20px 48px; }
+.pagehead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.pagehead h1 { font-size: 26px; font-weight: 700; letter-spacing: -.015em; }
+.pagehead p { margin: 4px 0 0; color: var(--muted); max-width: 70ch; }
+
+/* Filtros */
+.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.filters label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.filters select { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 130px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--bg); }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.filters .spacer { flex: 1; }
+
+/* Ficha técnica */
+.ficha { font-family: var(--mono); font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 2px 2px 14px; }
+.ficha b { color: var(--fg); font-weight: 500; }
+
+/* Grilla */
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+@media (max-width: 1000px) { .c3 { grid-column: span 6; } .c4, .c5, .c7, .c8 { grid-column: span 12; } .c6 { grid-column: span 12; } }
+@media (max-width: 560px) { .c3 { grid-column: span 12; } }
+.card h2 { font-size: 15px; font-weight: 700; }
+.card .sub { color: var(--muted); font-size: 12.5px; margin: 2px 0 12px; }
+.cardhead { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+
+/* KPI */
+.kpi .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+.kpi .big { font-family: var(--display); font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.kpi .big small { font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.kpi .foot { font-size: 12.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.delta { font-weight: 700; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+.delta.up { color: var(--good); background: color-mix(in srgb, var(--good) 12%, transparent); }
+.delta.down { color: var(--crit); background: color-mix(in srgb, var(--crit) 12%, transparent); }
+.delta.flat { color: var(--muted); background: var(--bg); }
+.split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin-top: 10px; }
+.split i { display: block; height: 100%; }
+
+/* Leyendas */
+.legend { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.legend i.line { height: 3px; width: 14px; border-radius: 2px; }
+
+svg text { fill: var(--muted); font-family: var(--body); font-size: 12px; }
+svg .t-strong { fill: var(--fg); font-weight: 600; }
+svg .grid-l { stroke: var(--line); stroke-width: 1; }
+svg [data-tip] { cursor: default; }
+svg .hit { fill: transparent; }
+.map polygon { stroke: var(--surface); stroke-width: 3; cursor: pointer; transition: opacity .15s; }
+.map polygon.sel { stroke: var(--fg); stroke-width: 2.5; }
+.map.has-sel polygon:not(.sel) { opacity: .55; }
+.map text { pointer-events: none; font-size: 11.5px; }
+.map text.w { fill: var(--on-weak); } .map text.s { fill: var(--on-strong); }
+.map text.v { font-weight: 700; font-size: 13px; }
+
+table { border-collapse: collapse; width: 100%; }
+.tablewrap { overflow-x: auto; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.heat td.h { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; border: 2px solid var(--surface); border-radius: 4px; }
+
+/* Cuotas */
+.quota { display: flex; flex-direction: column; gap: 4px; min-width: 92px; }
+.quota .row { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; border: 1px solid var(--line); }
+.bar i { display: block; height: 100%; background: var(--s1); }
+.st { font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.st.good { color: var(--good); } .st.warn { color: var(--warn); } .st.crit { color: var(--crit); } .st.mid { color: var(--muted); }
+.st svg { width: 11px; height: 11px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.chip.warn { color: var(--warn); border-color: currentColor; }
+.chip.ok { color: var(--good); border-color: currentColor; }
+ul.reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+ul.reasons li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+
+/* Encuesta (vista del vecino) */
+.survey-layout { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 860px) { .survey-layout { grid-template-columns: minmax(0, 1fr); } }
+.phone { background: var(--surface); border: 1px solid var(--line); border-radius: 28px; padding: 14px; box-shadow: 0 10px 30px -18px rgb(0 0 0 / .35); }
+.phone-in { border-radius: 18px; background: var(--bg); padding: 18px 16px; min-height: 560px; display: flex; flex-direction: column; gap: 14px; }
+.sv-head small { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); font-weight: 700; }
+.sv-head h2 { font-size: 19px; margin-top: 4px; }
+.steps { display: flex; gap: 4px; }
+.steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.steps i.on { background: var(--accent); }
+.q { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.q legend, .q .ql { font-weight: 600; font-size: 14px; padding: 0; margin-bottom: 8px; display: block; }
+fieldset.q { margin: 0; min-width: 0; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opts label { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; font-size: 13px; background: var(--bg); }
+.opts input { accent-color: var(--accent); margin: 0; }
+.opts label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); font-weight: 600; }
+.opts.col { flex-direction: column; } .opts.col label { border-radius: 8px; }
+.scale { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 13px; }
+.scale .opts label { padding: 4px 9px; }
+.q select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.sv-nav { display: flex; gap: 8px; margin-top: auto; }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); margin-left: auto; }
+.err { color: var(--crit); font-size: 12.5px; font-weight: 600; min-height: 1em; }
+.explain h2 { font-size: 20px; margin-bottom: 8px; }
+.explain p, .explain li { color: var(--muted); max-width: 62ch; }
+.explain ul { padding-left: 18px; display: grid; gap: 6px; }
+.explain code { font-family: var(--mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); padding: 1px 5px; border-radius: 4px; color: var(--fg); }
+.done { text-align: center; display: grid; gap: 10px; place-items: center; padding: 40px 6px; }
+.done h2 { font-size: 20px; }
+
+#tip { position: fixed; z-index: 50; pointer-events: none; background: var(--fg); color: var(--bg); padding: 7px 10px; border-radius: 7px; font-size: 12.5px; line-height: 1.4; max-width: 260px; box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
+#tip b { display: block; font-weight: 700; }
+#toast { position: fixed; z-index: 60; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--accent); color: var(--on-accent); padding: 10px 16px; border-radius: 8px; font-weight: 600; box-shadow: 0 8px 20px rgb(0 0 0 / .2); max-width: calc(100% - 32px); }
+.note { font-size: 12px; color: var(--faint); margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="var(--accent)"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="var(--on-accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>Pulso</b><span>Municipio de ejemplo · Medición de gestión</span></div>
+    </div>
+    <span class="demo">Prototipo · datos ficticios</span>
+    <nav class="tabs" aria-label="Secciones">
+      <a href="#resultados" data-view="resultados">Resultados</a>
+      <a href="#campo" data-view="campo">Campo y cuotas</a>
+      <a href="#encuesta" data-view="encuesta">Vista del vecino</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- RESULTADOS -->
+  <section id="v-resultados" data-v>
+    <div class="pagehead">
+      <div>
+        <h1>Evaluación de la gestión municipal</h1>
+        <p>Resultados de la ola en curso. Hacé clic en un barrio del mapa para filtrar todo el panel.</p>
+      </div>
+    </div>
+    <div class="filters" role="group" aria-label="Filtros">
+      <label for="f-wave">Ola<select id="f-wave"></select></label>
+      <label for="f-barrio">Barrio<select id="f-barrio"></select></label>
+      <label for="f-edad">Edad<select id="f-edad"></select></label>
+      <label for="f-sexo">Sexo<select id="f-sexo"></select></label>
+      <span class="spacer"></span>
+      <label>Cálculo
+        <span class="seg" id="f-weight">
+          <button type="button" data-w="1" aria-pressed="true">Ponderado</button>
+          <button type="button" data-w="0" aria-pressed="false">Sin ponderar</button>
+        </span>
+      </label>
+    </div>
+    <div class="ficha" id="ficha"></div>
+    <div class="grid">
+      <div class="card kpi c3" id="k1"></div>
+      <div class="card kpi c3" id="k2"></div>
+      <div class="card kpi c3" id="k3"></div>
+      <div class="card kpi c3" id="k4"></div>
+
+      <div class="card c7">
+        <div class="cardhead"><h2>Evaluación de la gestión por barrio</h2></div>
+        <p class="sub">"¿Cómo calificaría la gestión del actual gobierno municipal?" · ordenado por aprobación</p>
+        <div class="legend" id="lk-legend"></div>
+        <div id="ch-barrios"></div>
+      </div>
+      <div class="card c5">
+        <h2>Mapa de aprobación</h2>
+        <p class="sub">% que califica la gestión como buena o muy buena</p>
+        <div class="legend" id="map-legend"></div>
+        <div id="ch-map"></div>
+      </div>
+
+      <div class="card c6">
+        <h2>Principal problema del municipio</h2>
+        <p class="sub">"¿Cuál es el principal problema de su barrio hoy?" · la línea indica el margen de error</p>
+        <div id="ch-prob"></div>
+      </div>
+      <div class="card c6">
+        <h2>Evolución mensual</h2>
+        <p class="sub">Aprobación de la gestión e imagen positiva del intendente</p>
+        <div class="legend"><span><i class="line" style="background:var(--s1)"></i>Aprobación de gestión</span><span><i class="line" style="background:var(--s2)"></i>Imagen positiva</span></div>
+        <div id="ch-evo"></div>
+      </div>
+
+      <div class="card c6">
+        <h2>Calificación de servicios</h2>
+        <p class="sub">Promedio en escala de 1 (muy malo) a 5 (muy bueno)</p>
+        <div id="ch-serv"></div>
+      </div>
+      <div class="card c6">
+        <h2>Aprobación por edad y sexo</h2>
+        <p class="sub">% buena + muy buena. Cruce con el filtro de barrio aplicado.</p>
+        <div class="tablewrap" id="ch-cruce"></div>
+      </div>
+    </div>
+    <p class="note">Todos los datos de este prototipo son ficticios y se generan en el navegador. Municipio, barrios y encuestadores son de ejemplo.</p>
+  </section>
+
+  <!-- CAMPO -->
+  <section id="v-campo" data-v hidden>
+    <div class="pagehead">
+      <div>
+        <h1>Campo y cuotas · ola de diciembre</h1>
+        <p>Avance de la muestra contra las cuotas por barrio y edad, canales de respuesta y control de calidad del trabajo presencial.</p>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card kpi c3" id="ck1"></div>
+      <div class="card kpi c3" id="ck2"></div>
+      <div class="card kpi c3" id="ck3"></div>
+      <div class="card kpi c3" id="ck4"></div>
+      <div class="card c12">
+        <div class="cardhead"><h2>Cuotas por barrio y edad</h2><div class="legend" style="margin:0"><span class="st good">✓ Completa</span><span class="st mid">En curso</span><span class="st warn">▲ Atrasada (menos del 70%)</span></div></div>
+        <p class="sub">Casos obtenidos sobre el objetivo de cada celda. Objetivo total 1.200 casos, distribuidos según el censo.</p>
+        <div class="tablewrap" id="quotas"></div>
+      </div>
+      <div class="card c7">
+        <h2>Encuestadores (presencial)</h2>
+        <p class="sub">Duración y geolocalización de cada caso. Se marcan los patrones sospechosos.</p>
+        <div class="tablewrap" id="encs"></div>
+      </div>
+      <div class="card c5">
+        <h2>Canales de respuesta</h2>
+        <p class="sub">Casos válidos por canal</p>
+        <div id="canales"></div>
+        <h2 style="margin-top:22px">Casos descartados</h2>
+        <p class="sub">Quedan fuera del cálculo de resultados</p>
+        <ul class="reasons" id="reasons"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENCUESTA -->
+  <section id="v-encuesta" data-v hidden>
+    <div class="survey-layout">
+      <div class="phone"><div class="phone-in" id="survey"></div></div>
+      <div class="explain">
+        <h2>Así responde un vecino</h2>
+        <p>El vecino recibe un link con un código único, por ejemplo <code>pulso.ar/r/K7Q2M9</code>, por WhatsApp, SMS o un anuncio segmentado por barrio. El código impide responder dos veces y permite saber qué cuotas faltan, sin vincular la persona con sus respuestas.</p>
+        <ul>
+          <li>Tres pasos cortos que se completan en el celular en unos 3 minutos.</li>
+          <li>Las preguntas de perfil (barrio, sexo, edad) alimentan las cuotas y la ponderación.</li>
+          <li>Si el vecino responde demasiado rápido o marca lo mismo en todo, el caso se descarta automáticamente.</li>
+          <li>En esta demo, tu respuesta se suma a la ola de diciembre y la podés ver en el panel de resultados.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+// ---------- Datos de referencia (ficticios) ----------
+const BARRIOS = [
+  { id: "quintas",  name: "Las Quintas",   pop: .09, samp: .10, eff: .2,  poly: [[0,0],[130,0],[122,92],[0,112]], lab: [58,48] },
+  { id: "norte",    name: "Barrio Norte",  pop: .10, samp: .14, eff: .4,  poly: [[130,0],[272,0],[262,92],[122,92]], lab: [196,46] },
+  { id: "aromos",   name: "Los Aromos",    pop: .09, samp: .08, eff: .1,  poly: [[272,0],[420,0],[420,104],[262,92]], lab: [342,48] },
+  { id: "vnueva",   name: "Villa Nueva",   pop: .15, samp: .13, eff: -.2, poly: [[0,112],[122,92],[132,196],[0,206]], lab: [62,152] },
+  { id: "centro",   name: "Centro",        pop: .18, samp: .26, eff: .3,  poly: [[122,92],[262,92],[272,196],[132,196]], lab: [197,144] },
+  { id: "estacion", name: "La Estación",   pop: .12, samp: .10, eff: -.1, poly: [[262,92],[420,104],[420,208],[272,196]], lab: [343,152] },
+  { id: "smartin",  name: "San Martín",    pop: .14, samp: .10, eff: -.4, poly: [[0,206],[132,196],[204,200],[194,310],[0,310]], lab: [92,256] },
+  { id: "progreso", name: "El Progreso",   pop: .13, samp: .09, eff: -.5, poly: [[204,200],[272,196],[420,208],[420,310],[194,310]], lab: [304,258] },
+];
+const EDADES = [
+  { id: "16-29", pop: .28, samp: .40, eff: -.3 },
+  { id: "30-44", pop: .27, samp: .30, eff: -.1 },
+  { id: "45-64", pop: .28, samp: .20, eff: .1 },
+  { id: "65+",   pop: .17, samp: .10, eff: .4 },
+];
+const SEXOS = [ { id: "Mujer", pop: .52, samp: .56 }, { id: "Varón", pop: .48, samp: .44 } ];
+const EVAL = ["Muy buena", "Buena", "Regular", "Mala", "Muy mala"];
+const PROB = ["Inseguridad", "Calles y bacheo", "Limpieza y residuos", "Falta de empleo", "Salud", "Transporte público", "Alumbrado"];
+const PROB_BASE = [30, 17, 12, 14, 10, 8, 9];
+const PROB_B = { smartin: {0: 16}, progreso: {0: 12, 3: 8}, vnueva: {1: 14}, quintas: {1: 12, 6: 8}, estacion: {2: 12}, centro: {5: 6}, norte: {2: 4}, aromos: {6: 6} };
+const PROB_E = { "16-29": {3: 12, 5: 6}, "30-44": {3: 6}, "45-64": {4: 4}, "65+": {4: 12, 0: 4} };
+const SERV = ["Recolección de residuos", "Alumbrado público", "Calles y bacheo", "Seguridad", "Salud (centros de salud)"];
+const SERV_BASE = [.55, .25, -.45, -.6, .05];
+const CONT = ["Continuidad", "Cambio", "No sabe"];
+const WAVES = [
+  { label: "Julio",      short: "Jul", n: 800,  base: .30, fechas: "1–12 jul 2026" },
+  { label: "Agosto",     short: "Ago", n: 800,  base: .22, fechas: "1–12 ago 2026" },
+  { label: "Septiembre", short: "Sep", n: 800,  base: .12, fechas: "1–12 sep 2026" },
+  { label: "Octubre",    short: "Oct", n: 800,  base: .02, fechas: "1–12 oct 2026" },
+  { label: "Noviembre",  short: "Nov", n: 800,  base: -.07, fechas: "1–12 nov 2026" },
+  { label: "Diciembre",  short: "Dic", n: 1060, base: -.09, fechas: "1–2 dic 2026 (en curso)" },
+];
+const ENCS = [
+  ["E-01", "Norte"], ["E-02", "Norte"], ["E-03", "Centro"], ["E-04", "Centro"],
+  ["E-05", "Sur"], ["E-06", "Sur"], ["E-07", "Sur"], ["E-08", "Este"],
+];
+const TARGET = 1200;
+const CUR = WAVES.length - 1;
+
+// ---------- Generador de datos con semilla ----------
+let seed = 20261202;
+const rand = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gauss = () => { let u = 0, v = 0; while (!u) u = rand(); while (!v) v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const pickW = (arr, key) => { let r = rand(), acc = 0; for (const a of arr) { acc += a[key]; if (r < acc) return a; } return arr[arr.length - 1]; };
+const pickIdx = (weights) => { const tot = weights.reduce((a, b) => a + b, 0); let r = rand() * tot; for (let i = 0; i < weights.length; i++) { r -= weights[i]; if (r < 0) return i; } return weights.length - 1; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function answers(b, ed, base) {
+  const s = base + b.eff + ed.eff + gauss() * .9;
+  const ev = s > 1.0 ? 0 : s > .2 ? 1 : s > -.5 ? 2 : s > -1.2 ? 3 : 4;
+  const t = s + gauss() * .5;
+  const im = rand() < .1 ? "ns" : (t > -.15 ? "pos" : "neg");
+  const u = s + gauss() * .6;
+  const co = u > .3 ? 0 : u < -.2 ? 1 : 2;
+  const w = PROB_BASE.slice();
+  for (const [k, v] of Object.entries(PROB_B[b.id] || {})) w[k] += v;
+  for (const [k, v] of Object.entries(PROB_E[ed.id] || {})) w[k] += v;
+  const pr = pickIdx(w);
+  const sv = SERV_BASE.map(x => clamp(Math.round(3 + s * .6 + x + gauss() * .9), 1, 5));
+  return { ev, im, co, pr, sv };
+}
+
+const DATA = [];
+WAVES.forEach((wv, wi) => {
+  for (let i = 0; i < wv.n; i++) {
+    const b = pickW(BARRIOS, "samp"), sx = pickW(SEXOS, "samp"), ed = pickW(EDADES, "samp");
+    const r = rand();
+    const ch = r < .55 ? "Online" : r < .85 ? "Presencial" : "Telefónica (IVR)";
+    const rec = { w: wi, b: b.id, sx: sx.id, ed: ed.id, ch, ...answers(b, ed, wv.base), flag: null, gps: true, enc: null, dur: 0 };
+    if (ch === "Presencial") {
+      const e = ENCS[Math.floor(rand() * ENCS.length)][0];
+      rec.enc = e;
+      const bad = e === "E-07" && rand() < .32;
+      rec.dur = bad ? 55 + rand() * 50 : 540 * Math.exp(gauss() * .3);
+      rec.gps = e === "E-07" ? rand() < .78 : rand() < .985;
+      if (rec.dur < 120) rec.flag = "Encuesta presencial de menos de 2 minutos";
+    } else if (ch === "Online") {
+      rec.dur = 260 * Math.exp(gauss() * .4);
+      if (rand() < .035) { rec.dur = 20 + rand() * 30; rec.flag = "Respuesta online en menos de 1 minuto"; }
+      else if (rand() < .02) rec.flag = "Mismo valor en todas las preguntas";
+    } else {
+      rec.dur = 170 * Math.exp(gauss() * .25);
+      if (rand() < .02) rec.flag = "Llamada con respuestas incompletas";
+    }
+    DATA.push(rec);
+  }
+});
+
+// ---------- Estadística: ponderación y margen de error ----------
+const BMAP = Object.fromEntries(BARRIOS.map(b => [b.id, b]));
+const EMAP = Object.fromEntries(EDADES.map(e => [e.id, e]));
+const SMAP = Object.fromEntries(SEXOS.map(s => [s.id, s]));
+const cellPop = r => BMAP[r.b].pop * EMAP[r.ed].pop * SMAP[r.sx].pop;
+const key = r => r.b + "|" + r.sx + "|" + r.ed;
+
+function weigh(rows, weighted) {
+  if (!weighted) return rows.map(() => 1);
+  const cnt = new Map(), pop = new Map();
+  rows.forEach(r => { const k = key(r); cnt.set(k, (cnt.get(k) || 0) + 1); pop.set(k, cellPop(r)); });
+  let P = 0; pop.forEach(v => P += v);
+  const n = rows.length;
+  return rows.map(r => { const k = key(r); return (pop.get(k) / P) / (cnt.get(k) / n); });
+}
+function est(rows, W, pred) {
+  let sw = 0, sw2 = 0, hit = 0;
+  rows.forEach((r, i) => { sw += W[i]; sw2 += W[i] * W[i]; if (pred(r)) hit += W[i]; });
+  if (!sw) return { p: 0, moe: 0, n: 0 };
+  const p = hit / sw, neff = sw * sw / sw2;
+  return { p, moe: 1.96 * Math.sqrt(p * (1 - p) / neff), n: rows.length, neff };
+}
+function mean(rows, W, f) { let s = 0, sw = 0; rows.forEach((r, i) => { s += f(r) * W[i]; sw += W[i]; }); return sw ? s / sw : 0; }
+
+// ---------- Estado y utilidades ----------
+const state = { wave: CUR, barrio: "all", edad: "all", sexo: "all", weighted: true };
+const valid = () => DATA.filter(r => !r.flag);
+function select(o = {}) {
+  const f = { ...state, ...o };
+  return valid().filter(r => r.w === f.wave && (f.barrio === "all" || r.b === f.barrio) && (f.edad === "all" || r.ed === f.edad) && (f.sexo === "all" || r.sx === f.sexo));
+}
+const pct = (p, d = 0) => (p * 100).toFixed(d).replace(".", ",");
+const pts = x => (x * 100).toFixed(1).replace(".", ",");
+const fmt = n => n.toLocaleString("es-AR");
+const appr = r => r.ev <= 1;
+const svgEl = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${label}" style="display:block;max-width:100%">${inner}</svg>`;
+const tipAttr = (title, ...lines) => `data-tip="${[title, ...lines].join("|").replace(/"/g, "&quot;")}"`;
+const $ = s => document.querySelector(s);
+
+// ---------- Filtros ----------
+function fillSelect(el, opts, val) { el.innerHTML = opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); el.value = val; }
+fillSelect($("#f-wave"), WAVES.map((w, i) => [i, w.label + " 2026"]), state.wave);
+fillSelect($("#f-barrio"), [["all", "Todo el municipio"], ...BARRIOS.map(b => [b.id, b.name])], "all");
+fillSelect($("#f-edad"), [["all", "Todas"], ...EDADES.map(e => [e.id, e.id + " años"])], "all");
+fillSelect($("#f-sexo"), [["all", "Todos"], ...SEXOS.map(s => [s.id, s.id])], "all");
+$("#f-wave").addEventListener("change", e => { state.wave = +e.target.value; renderResults(); });
+$("#f-barrio").addEventListener("change", e => { state.barrio = e.target.value; renderResults(); });
+$("#f-edad").addEventListener("change", e => { state.edad = e.target.value; renderResults(); });
+$("#f-sexo").addEventListener("change", e => { state.sexo = e.target.value; renderResults(); });
+$("#f-weight").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  state.weighted = b.dataset.w === "1";
+  $("#f-weight").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderResults();
+});
+
+// ---------- Resultados ----------
+function deltaChip(cur, prev) {
+  if (prev == null) return "";
+  const d = (cur - prev) * 100;
+  const cls = Math.abs(d) < .5 ? "flat" : d > 0 ? "up" : "down";
+  const sign = d > 0 ? "+" : d < 0 ? "−" : "±";
+  return `<span class="delta ${cls}">${sign}${Math.abs(d).toFixed(1).replace(".", ",")} pts</span>`;
+}
+
+function renderResults() {
+  const rows = select(), W = weigh(rows, state.weighted);
+  const hasPrev = state.wave > 0;
+  const prow = hasPrev ? select({ wave: state.wave - 1 }) : [], PW = weigh(prow, state.weighted);
+  const wv = WAVES[state.wave];
+  const a = est(rows, W, appr);
+
+  // Ficha técnica
+  const chs = ["Online", "Presencial", "Telefónica (IVR)"].map(c => `${c.split(" ")[0].toLowerCase()} ${pct(est(rows, rows.map(() => 1), r => r.ch === c).p)}%`).join(", ");
+  $("#ficha").innerHTML = `<span>Universo: <b>población de 16+ años</b></span><span>Muestra: <b>${fmt(rows.length)} casos válidos</b></span><span>Fechas: <b>${wv.fechas}</b></span><span>Canales: <b>${chs}</b></span><span>Margen de error: <b>±${pts(a.moe)} pts (95%)</b></span><span>Ponderación: <b>${state.weighted ? "barrio × sexo × edad (censo)" : "sin ponderar"}</b></span>`;
+
+  if (rows.length < 30) {
+    ["#k1", "#k2", "#k3", "#k4"].forEach(k => $(k).innerHTML = `<div class="label">Muestra insuficiente</div><div class="foot">Hay ${rows.length} casos con estos filtros. Se necesitan al menos 30.</div>`);
+  } else {
+    const pa = hasPrev ? est(prow, PW, appr).p : null;
+    $("#k1").innerHTML = `<div class="label">Aprobación de la gestión</div><div class="big">${pct(a.p)}%<small> ±${pts(a.moe)}</small></div><div class="foot">${deltaChip(a.p, pa)}<span>${hasPrev ? "vs " + WAVES[state.wave - 1].label.toLowerCase() : "primera ola"}</span></div>`;
+
+    const ip = est(rows, W, r => r.im === "pos"), ineg = est(rows, W, r => r.im === "neg");
+    const ipPrev = hasPrev ? est(prow, PW, r => r.im === "pos").p : null;
+    $("#k2").innerHTML = `<div class="label">Imagen del intendente</div><div class="big">${pct(ip.p)}%<small> positiva</small></div>
+      <div class="split" ${tipAttr("Imagen del intendente", `Positiva ${pct(ip.p)}%`, `Negativa ${pct(ineg.p)}%`, `No sabe ${pct(1 - ip.p - ineg.p)}%`)}><i style="width:${ip.p * 100}%;background:var(--lk0)"></i><i style="width:${(1 - ip.p - ineg.p) * 100}%;background:var(--lk2)"></i><i style="width:${ineg.p * 100}%;background:var(--lk4)"></i></div>
+      <div class="foot">${deltaChip(ip.p, ipPrev)}<span>Negativa ${pct(ineg.p)}% · Diferencial ${ip.p - ineg.p >= 0 ? "+" : "−"}${pct(Math.abs(ip.p - ineg.p))}</span></div>`;
+
+    const probs = PROB.map((name, i) => ({ name, ...est(rows, W, r => r.pr === i) })).sort((x, y) => y.p - x.p);
+    $("#k3").innerHTML = `<div class="label">Problema más mencionado</div><div class="big" style="font-size:26px;margin-top:10px">${probs[0].name}</div><div class="foot"><span>${pct(probs[0].p)}% de menciones · le sigue ${probs[1].name.toLowerCase()} (${pct(probs[1].p)}%)</span></div>`;
+
+    const c0 = est(rows, W, r => r.co === 0), c1 = est(rows, W, r => r.co === 1);
+    $("#k4").innerHTML = `<div class="label">Escenario electoral 2027</div><div class="big">${pct(c0.p)}<small>%</small> <small>vs</small> ${pct(c1.p)}<small>%</small></div>
+      <div class="split" ${tipAttr("¿Continuidad o cambio?", `Continuidad ${pct(c0.p)}%`, `Cambio ${pct(c1.p)}%`, `No sabe ${pct(1 - c0.p - c1.p)}%`)}><i style="width:${c0.p * 100}%;background:var(--s1)"></i><i style="width:${(1 - c0.p - c1.p) * 100}%;background:var(--lk2)"></i><i style="width:${c1.p * 100}%;background:var(--s2)"></i></div>
+      <div class="foot"><span>Continuidad vs cambio · no sabe ${pct(1 - c0.p - c1.p)}%</span></div>`;
+  }
+
+  renderBarrios(); renderMap(); renderProb(rows, W); renderEvo(); renderServ(rows, W); renderCruce();
+}
+
+function byBarrio() {
+  const rows = select({ barrio: "all" }), W = weigh(rows, state.weighted);
+  const out = BARRIOS.map(b => {
+    const idx = []; rows.forEach((r, i) => { if (r.b === b.id) idx.push(i); });
+    const rr = idx.map(i => rows[i]), ww = idx.map(i => W[i]);
+    return { b, n: rr.length, dist: EVAL.map((_, k) => est(rr, ww, r => r.ev === k).p), a: est(rr, ww, appr) };
+  });
+  const tot = { b: { id: "all", name: "Total municipio" }, n: rows.length, dist: EVAL.map((_, k) => est(rows, W, r => r.ev === k).p), a: est(rows, W, appr) };
+  return { out, tot };
+}
+
+function renderBarrios() {
+  $("#lk-legend").innerHTML = EVAL.map((e, k) => `<span><i style="background:var(--lk${k})"></i>${e}</span>`).join("");
+  const { out, tot } = byBarrio();
+  const list = [tot, ...out.slice().sort((x, y) => y.a.p - x.a.p)];
+  const Wd = 640, L = 116, R = 52, rh = 22, gap = 9, top = 4;
+  const bw = Wd - L - R;
+  let g = "";
+  list.forEach((row, i) => {
+    const y = top + i * (rh + gap) + (i > 0 ? 8 : 0);
+    const sel = state.barrio === row.b.id;
+    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 || sel ? "t-strong" : ""}">${row.b.name}</text>`;
+    let x = L;
+    row.dist.forEach((d, k) => {
+      const w = d * bw;
+      if (w > 0) g += `<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(0, w - 2).toFixed(1)}" height="${rh}" fill="var(--lk${k})" ${k === 0 ? 'rx="3"' : k === 4 ? 'rx="3"' : ""} ${tipAttr(row.b.name, `${EVAL[k]}: ${pct(d)}%`, `n = ${fmt(row.n)}`)} />`;
+      x += w;
+    });
+    g += `<text x="${Wd - R + 8}" y="${y + rh / 2 + 4}" class="t-strong">${pct(row.a.p)}%</text>`;
+    if (sel) g += `<rect x="${L - 4}" y="${y - 3}" width="${bw + 6}" height="${rh + 6}" fill="none" stroke="var(--fg)" stroke-width="1.5" rx="4"/>`;
+  });
+  const H = top + list.length * (rh + gap) + 10;
+  g += `<line x1="${L}" x2="${Wd - R}" y1="${top + rh + gap + 2}" y2="${top + rh + gap + 2}" class="grid-l"/>`;
+  g += `<text x="${Wd - R + 8}" y="${H - 2}" style="font-size:10.5px">aprob.</text>`;
+  $("#ch-barrios").innerHTML = svgEl(Wd, H, g, "Evaluación de la gestión por barrio");
+}
+
+const BINS = [.30, .40, .50, .60];
+const binOf = p => 1 + BINS.filter(t => p >= t).length;
+function renderMap() {
+  const { out } = byBarrio();
+  $("#map-legend").innerHTML = ["< 30%", "30–40%", "40–50%", "50–60%", "≥ 60%"].map((t, i) => `<span><i style="background:var(--q${i + 1})"></i>${t}</span>`).join("");
+  let g = "";
+  out.forEach(o => {
+    const bin = binOf(o.a.p), cls = bin >= 4 ? "s" : "w";
+    const sel = state.barrio === o.b.id;
+    g += `<polygon points="${o.b.poly.map(p => p.join(",")).join(" ")}" fill="var(--q${bin})" class="${sel ? "sel" : ""}" data-b="${o.b.id}" tabindex="0" role="button" aria-label="${o.b.name}: ${pct(o.a.p)}% de aprobación" ${tipAttr(o.b.name, `Aprobación ${pct(o.a.p)}% ±${pts(o.a.moe)}`, `n = ${fmt(o.n)} casos`, sel ? "Clic para ver todo el municipio" : "Clic para filtrar")} />`;
+    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] - 2}" text-anchor="middle" class="${cls}">${o.b.name}</text>`;
+    g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] + 14}" text-anchor="middle" class="${cls} v">${pct(o.a.p)}%</text>`;
+  });
+  g += `<path d="M0,196 L420,212" stroke="var(--fg)" stroke-width="1.5" stroke-dasharray="6 4" opacity=".55" fill="none" pointer-events="none"/>`;
+  g += `<text x="414" y="226" text-anchor="end" style="font-size:10px">vías del ferrocarril</text>`;
+  const el = $("#ch-map");
+  el.innerHTML = `<div class="map ${state.barrio !== "all" ? "has-sel" : ""}">${svgEl(420, 312, g, "Mapa de aprobación por barrio")}</div>`;
+  el.querySelectorAll("polygon").forEach(p => {
+    const act = () => { const id = p.dataset.b; state.barrio = state.barrio === id ? "all" : id; $("#f-barrio").value = state.barrio; hideTip(); renderResults(); };
+    p.addEventListener("click", act);
+    p.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); act(); } });
+  });
+}
+
+function renderProb(rows, W) {
+  const list = PROB.map((p, i) => ({ name: p, ...est(rows, W, r => r.pr === i) })).sort((a, b) => b.p - a.p);
+  const Wd = 560, L = 150, R = 70, rh = 18, gap = 12;
+  const max = Math.min(1, Math.ceil((list[0].p + list[0].moe) * 10) / 10);
+  const sx = v => L + (v / max) * (Wd - L - R);
+  let g = "";
+  for (let t = 0; t <= max + 1e-9; t += .1) g += `<line x1="${sx(t)}" x2="${sx(t)}" y1="0" y2="${list.length * (rh + gap)}" class="grid-l"/><text x="${sx(t)}" y="${list.length * (rh + gap) + 14}" text-anchor="middle" style="font-size:10.5px">${Math.round(t * 100)}%</text>`;
+  list.forEach((d, i) => {
+    const y = i * (rh + gap) + 4;
+    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 ? "t-strong" : ""}">${d.name}</text>`;
+    g += `<rect x="${L}" y="${y}" width="${Math.max(1, sx(d.p) - L)}" height="${rh}" rx="3" fill="var(--s1)" ${tipAttr(d.name, `${pct(d.p, 1)}% de menciones`, `Intervalo: ${pct(Math.max(0, d.p - d.moe), 1)}% a ${pct(d.p + d.moe, 1)}%`)} />`;
+    const x0 = sx(Math.max(0, d.p - d.moe)), x1 = sx(d.p + d.moe), cy = y + rh / 2;
+    g += `<line x1="${x0}" x2="${x1}" y1="${cy}" y2="${cy}" stroke="var(--fg)" stroke-width="1.5" pointer-events="none"/><line x1="${x0}" x2="${x0}" y1="${cy - 4}" y2="${cy + 4}" stroke="var(--fg)" stroke-width="1.5"/><line x1="${x1}" x2="${x1}" y1="${cy - 4}" y2="${cy + 4}" stroke="var(--fg)" stroke-width="1.5"/>`;
+    g += `<text x="${x1 + 8}" y="${cy + 4}" class="t-strong">${pct(d.p)}%</text>`;
+  });
+  $("#ch-prob").innerHTML = svgEl(Wd, list.length * (rh + gap) + 20, g, "Principal problema");
+}
+
+function renderEvo() {
+  const series = WAVES.map((w, wi) => { const rr = select({ wave: wi }), ww = weigh(rr, state.weighted); return { a: est(rr, ww, appr), i: est(rr, ww, r => r.im === "pos"), n: rr.length }; });
+  const Wd = 560, H = 230, L = 40, R = 18, T = 14, B = 28;
+  const vals = series.flatMap(s => [s.a.p, s.i.p]);
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - .05) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...vals) + .05) * 10) / 10);
+  const sx = i => L + i * (Wd - L - R) / (WAVES.length - 1), sy = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let g = "";
+  for (let t = lo; t <= hi + 1e-9; t += .1) g += `<line x1="${L}" x2="${Wd - R}" y1="${sy(t)}" y2="${sy(t)}" class="grid-l"/><text x="${L - 8}" y="${sy(t) + 4}" text-anchor="end" style="font-size:10.5px">${Math.round(t * 100)}%</text>`;
+  WAVES.forEach((w, i) => g += `<text x="${sx(i)}" y="${H - 8}" text-anchor="middle" class="${i === state.wave ? "t-strong" : ""}">${w.short}</text>`);
+  // banda de margen de error de la aprobación
+  const band = series.map((s, i) => `${sx(i)},${sy(Math.min(1, s.a.p + s.a.moe))}`).join(" ") + " " + series.slice().reverse().map((s, j) => `${sx(series.length - 1 - j)},${sy(Math.max(0, s.a.p - s.a.moe))}`).join(" ");
+  g += `<polygon points="${band}" fill="var(--s1)" opacity=".12"/>`;
+  [["a", "--s1"], ["i", "--s2"]].forEach(([k, c]) => {
+    g += `<polyline points="${series.map((s, i) => `${sx(i)},${sy(s[k].p)}`).join(" ")}" fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round"/>`;
+    series.forEach((s, i) => g += `<circle cx="${sx(i)}" cy="${sy(s[k].p)}" r="${i === state.wave ? 5.5 : 4}" fill="var(${c})" stroke="var(--surface)" stroke-width="2"/>`);
+  });
+  const last = series[series.length - 1];
+  g += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>`;
+  const colW = (Wd - L - R) / (WAVES.length - 1);
+  series.forEach((s, i) => g += `<rect class="hit col" data-x="${sx(i)}" x="${sx(i) - colW / 2}" y="${T}" width="${colW}" height="${H - T - B}" ${tipAttr(WAVES[i].label + " 2026", `Aprobación ${pct(s.a.p)}% ±${pts(s.a.moe)}`, `Imagen positiva ${pct(s.i.p)}%`, `n = ${fmt(s.n)}`)} />`);
+  const el = $("#ch-evo");
+  el.innerHTML = svgEl(Wd, H, g, "Evolución mensual");
+  const xh = el.querySelector("#xh");
+  el.querySelectorAll(".col").forEach(c => {
+    c.addEventListener("mouseenter", () => { xh.setAttribute("x1", c.dataset.x); xh.setAttribute("x2", c.dataset.x); xh.setAttribute("visibility", "visible"); });
+    c.addEventListener("mouseleave", () => xh.setAttribute("visibility", "hidden"));
+  });
+}
+
+function renderServ(rows, W) {
+  const list = SERV.map((s, k) => ({ name: s, m: mean(rows, W, r => r.sv[k]) })).sort((a, b) => b.m - a.m);
+  const Wd = 560, L = 170, R = 52, rh = 30;
+  const sx = v => L + (v - 1) / 4 * (Wd - L - R);
+  let g = "";
+  [1, 2, 3, 4, 5].forEach(t => g += `<line x1="${sx(t)}" x2="${sx(t)}" y1="0" y2="${list.length * rh}" class="grid-l"/><text x="${sx(t)}" y="${list.length * rh + 14}" text-anchor="middle" style="font-size:10.5px">${t}</text>`);
+  list.forEach((d, i) => {
+    const y = i * rh + rh / 2;
+    const st = d.m >= 3.2 ? "" : d.m < 2.6 ? " · crítico" : "";
+    g += `<text x="${L - 10}" y="${y + 4}" text-anchor="end" class="${d.m < 2.6 ? "t-strong" : ""}">${d.name}</text>`;
+    g += `<line x1="${sx(1)}" x2="${sx(d.m)}" y1="${y}" y2="${y}" stroke="var(--s1)" stroke-width="2" opacity=".45"/>`;
+    g += `<circle cx="${sx(d.m)}" cy="${y}" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" ${tipAttr(d.name, `Promedio ${d.m.toFixed(2).replace(".", ",")} sobre 5${st}`)} />`;
+    g += `<text x="${Wd - R + 10}" y="${y + 4}" class="t-strong">${d.m.toFixed(1).replace(".", ",")}</text>`;
+  });
+  $("#ch-serv").innerHTML = svgEl(Wd, list.length * rh + 20, g, "Calificación de servicios");
+}
+
+function renderCruce() {
+  const rows = select({ edad: "all", sexo: "all" }), W = weigh(rows, state.weighted);
+  const cell = (fe, fs) => { const idx = []; rows.forEach((r, i) => { if ((fe === "all" || r.ed === fe) && (fs === "all" || r.sx === fs)) idx.push(i); }); return est(idx.map(i => rows[i]), idx.map(i => W[i]), appr); };
+  const td = e => { if (e.n < 15) return `<td class="h" style="color:var(--faint)">n/d</td>`; const bin = binOf(e.p); return `<td class="h" style="background:var(--q${bin});color:var(${bin >= 4 ? "--on-strong" : "--on-weak"})" ${tipAttr("Aprobación " + pct(e.p) + "%", `±${pts(e.moe)} pts`, `n = ${fmt(e.n)}`)}>${pct(e.p)}%</td>`; };
+  let h = `<table class="heat"><thead><tr><th>Edad</th>${SEXOS.map(s => `<th style="text-align:center">${s.id}</th>`).join("")}<th style="text-align:center">Total</th></tr></thead><tbody>`;
+  EDADES.forEach(e => h += `<tr><td>${e.id} años</td>${SEXOS.map(s => td(cell(e.id, s.id))).join("")}${td(cell(e.id, "all"))}</tr>`);
+  h += `<tr><td><b>Total</b></td>${SEXOS.map(s => td(cell("all", s.id))).join("")}${td(cell("all", "all"))}</tr></tbody></table>`;
+  $("#ch-cruce").innerHTML = h;
+}
+
+// ---------- Campo y cuotas ----------
+const ICON_OK = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+function renderCampo() {
+  const all = DATA.filter(r => r.w === CUR), ok = all.filter(r => !r.flag);
+  let full = 0, behind = 0;
+  let h = `<table><thead><tr><th>Barrio</th>${EDADES.map(e => `<th>${e.id}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>`;
+  BARRIOS.forEach(b => {
+    let tObj = 0, tGot = 0;
+    h += `<tr><td><b>${b.name}</b></td>`;
+    EDADES.forEach(e => {
+      const obj = Math.round(TARGET * b.pop * e.pop), got = ok.filter(r => r.b === b.id && r.ed === e.id).length;
+      tObj += obj; tGot += got;
+      const r = got / obj;
+      const st = r >= 1 ? `<span class="st good">${ICON_OK}Completa</span>` : r < .7 ? `<span class="st warn">▲ Atrasada</span>` : `<span class="st mid">En curso</span>`;
+      if (r >= 1) full++; else if (r < .7) behind++;
+      h += `<td><div class="quota"><div class="row"><span>${got}/${obj}</span>${st}</div><div class="bar"><i style="width:${Math.min(100, r * 100)}%;${r >= 1 ? "background:var(--good)" : r < .7 ? "background:var(--warn)" : ""}"></i></div></div></td>`;
+    });
+    h += `<td class="n">${tGot}/${tObj}</td></tr>`;
+  });
+  h += `</tbody></table>`;
+  $("#quotas").innerHTML = h;
+
+  const cells = BARRIOS.length * EDADES.length;
+  $("#ck1").innerHTML = `<div class="label">Casos válidos</div><div class="big">${fmt(ok.length)}<small> / ${fmt(TARGET)}</small></div><div class="split"><i style="width:${Math.min(100, ok.length / TARGET * 100)}%;background:var(--s1)"></i><i style="flex:1;background:var(--line)"></i></div><div class="foot">${pct(Math.min(1, ok.length / TARGET))}% del objetivo</div>`;
+  $("#ck2").innerHTML = `<div class="label">Cuotas completas</div><div class="big">${full}<small> / ${cells}</small></div><div class="foot"><span class="st warn">▲ ${behind} atrasadas</span><span>sobre todo mayores de 65</span></div>`;
+  $("#ck3").innerHTML = `<div class="label">Casos descartados</div><div class="big">${fmt(all.length - ok.length)}</div><div class="foot">${pct((all.length - ok.length) / all.length, 1)}% del total recibido</div>`;
+  const mrg = est(ok, weigh(ok, true), appr).moe;
+  $("#ck4").innerHTML = `<div class="label">Margen de error actual</div><div class="big">±${pts(mrg)}<small> pts</small></div><div class="foot">Con la muestra completa: ±${pts(1.96 * Math.sqrt(.25 / (TARGET * .8)))} pts</div>`;
+
+  // Encuestadores
+  const pres = all.filter(r => r.ch === "Presencial");
+  let e = `<table><thead><tr><th>Encuestador</th><th>Zona</th><th class="n">Casos</th><th class="n">Duración mediana</th><th class="n">Con GPS</th><th>Estado</th></tr></thead><tbody>`;
+  ENCS.forEach(([id, zona]) => {
+    const rr = pres.filter(r => r.enc === id);
+    const d = rr.map(r => r.dur).sort((a, b) => a - b), med = d[Math.floor(d.length / 2)] || 0;
+    const fast = rr.filter(r => r.dur < 120).length, gps = rr.filter(r => r.gps).length / (rr.length || 1);
+    const alert = fast >= 5 || gps < .9;
+    e += `<tr><td><b>${id}</b></td><td>${zona}</td><td class="n">${rr.length}</td><td class="n">${Math.floor(med / 60)} min ${String(Math.round(med % 60)).padStart(2, "0")} s</td><td class="n">${pct(gps)}%</td><td>${alert ? `<span class="chip warn" ${tipAttr("Revisar encuestador", `${fast} encuestas de menos de 2 minutos`, `GPS en el ${pct(gps)}% de los casos`)}>▲ Revisar</span>` : `<span class="chip ok">${ICON_OK.replace("<svg", '<svg width="11" height="11"')}Normal</span>`}</td></tr>`;
+  });
+  $("#encs").innerHTML = e + `</tbody></table>`;
+
+  // Canales
+  const chs = [["Online", "--s1"], ["Presencial", "--s2"], ["Telefónica (IVR)", "--s3"]].map(([c, v]) => ({ c, v, n: ok.filter(r => r.ch === c).length }));
+  $("#canales").innerHTML = `<div class="split" style="height:22px;border-radius:5px">${chs.map(c => `<i style="width:${c.n / ok.length * 100}%;background:var(${c.v})" ${tipAttr(c.c, `${fmt(c.n)} casos (${pct(c.n / ok.length)}%)`)}></i>`).join("")}</div>
+    <div class="legend" style="margin-top:10px">${chs.map(c => `<span><i style="background:var(${c.v})"></i>${c.c}: <b style="color:var(--fg)">${fmt(c.n)}</b> (${pct(c.n / ok.length)}%)</span>`).join("")}</div>`;
+
+  const rs = {}; all.filter(r => r.flag).forEach(r => rs[r.flag] = (rs[r.flag] || 0) + 1);
+  $("#reasons").innerHTML = Object.entries(rs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li><span>${k}</span><b class="num">${v}</b></li>`).join("");
+}
+
+// ---------- Encuesta (vista del vecino) ----------
+const sv = { step: 0, a: {} };
+const radios = (name, opts, col) => `<div class="opts${col ? " col" : ""}">${opts.map((o, i) => `<label><input type="radio" name="${name}" id="${name}-${i}" value="${i}" ${sv.a[name] == i ? "checked" : ""}>${o}</label>`).join("")}</div>`;
+const STEPS = [
+  { title: "Sobre vos", html: () => `
+    <div class="q"><label class="ql" for="sv-b">¿En qué barrio vivís?</label><select id="sv-b"><option value="">Elegí tu barrio</option>${BARRIOS.map((b, i) => `<option value="${i}" ${sv.a["sv-b"] == i ? "selected" : ""}>${b.name}</option>`).join("")}</select></div>
+    <fieldset class="q"><legend>Sexo</legend>${radios("sv-s", SEXOS.map(s => s.id))}</fieldset>
+    <fieldset class="q"><legend>Edad</legend>${radios("sv-e", EDADES.map(e => e.id + " años"))}</fieldset>`, req: ["sv-b", "sv-s", "sv-e"] },
+  { title: "La gestión", html: () => `
+    <fieldset class="q"><legend>¿Cómo calificarías la gestión del gobierno municipal?</legend>${radios("sv-ev", EVAL)}</fieldset>
+    <fieldset class="q"><legend>¿Qué imagen tenés del intendente?</legend>${radios("sv-im", ["Positiva", "Negativa", "No sé"])}</fieldset>
+    <fieldset class="q"><legend>¿Cuál es el principal problema de tu barrio?</legend>${radios("sv-pr", PROB, true)}</fieldset>`, req: ["sv-ev", "sv-im", "sv-pr"] },
+  { title: "Servicios y futuro", html: () => `
+    <div class="q"><span class="ql">Calificá cada servicio de 1 (muy malo) a 5 (muy bueno)</span><div class="scale">${SERV.map((s, k) => `<span>${s}</span>${radios("sv-s" + k, ["1", "2", "3", "4", "5"])}`).join("")}</div></div>
+    <fieldset class="q"><legend>En 2027, ¿preferís que continúe esta gestión o un cambio?</legend>${radios("sv-co", CONT)}</fieldset>`, req: ["sv-s0", "sv-s1", "sv-s2", "sv-s3", "sv-s4", "sv-co"] },
+];
+function readStep() {
+  const root = $("#survey");
+  root.querySelectorAll("input:checked").forEach(i => sv.a[i.name] = i.value);
+  const s = root.querySelector("#sv-b"); if (s) sv.a["sv-b"] = s.value;
+}
+function renderSurvey(doneN) {
+  const root = $("#survey");
+  if (doneN) {
+    root.innerHTML = `<div class="done">${ICON_OK.replace("<svg", '<svg width="44" height="44" style="color:var(--good)"')}<h2>¡Gracias por responder!</h2><p style="color:var(--muted)">Tu respuesta es anónima. En esta demo ya se sumó a la ola de diciembre (n = ${fmt(doneN)}).</p><a class="btn primary" style="margin:0;text-decoration:none" href="#resultados">Ver el panel de resultados</a><button class="btn" type="button" id="sv-again">Responder de nuevo</button></div>`;
+    $("#sv-again").addEventListener("click", () => { sv.step = 0; sv.a = {}; renderSurvey(); });
+    return;
+  }
+  const st = STEPS[sv.step];
+  root.innerHTML = `<div class="sv-head"><small>Encuesta vecinal · paso ${sv.step + 1} de ${STEPS.length}</small><h2>${st.title}</h2></div>
+    <div class="steps">${STEPS.map((_, i) => `<i class="${i <= sv.step ? "on" : ""}"></i>`).join("")}</div>
+    <form id="sv-form" novalidate style="display:contents">${st.html()}
+    <div class="err" id="sv-err" role="alert"></div>
+    <div class="sv-nav">${sv.step > 0 ? `<button class="btn" type="button" id="sv-back">Atrás</button>` : ""}<button class="btn primary" type="submit">${sv.step === STEPS.length - 1 ? "Enviar respuestas" : "Siguiente"}</button></div></form>`;
+  $("#sv-back")?.addEventListener("click", () => { readStep(); sv.step--; renderSurvey(); });
+  $("#sv-form").addEventListener("submit", ev => {
+    ev.preventDefault(); readStep();
+    const missing = st.req.filter(k => sv.a[k] === undefined || sv.a[k] === "");
+    if (missing.length) { $("#sv-err").textContent = "Respondé todas las preguntas para continuar."; return; }
+    if (sv.step < STEPS.length - 1) { sv.step++; renderSurvey(); root.scrollIntoView({ block: "nearest" }); return; }
+    const imMap = ["pos", "neg", "ns"];
+    DATA.push({ w: CUR, b: BARRIOS[+sv.a["sv-b"]].id, sx: SEXOS[+sv.a["sv-s"]].id, ed: EDADES[+sv.a["sv-e"]].id, ch: "Online",
+      ev: +sv.a["sv-ev"], im: imMap[+sv.a["sv-im"]], pr: +sv.a["sv-pr"], co: +sv.a["sv-co"], sv: [0, 1, 2, 3, 4].map(k => +sv.a["sv-s" + k] + 1),
+      flag: null, gps: true, enc: null, dur: 190 });
+    const n = valid().filter(r => r.w === CUR).length;
+    renderResults(); renderCampo();
+    renderSurvey(n);
+    toast(`Respuesta registrada. La ola de diciembre ahora tiene ${fmt(n)} casos válidos.`);
+  });
+}
+
+// ---------- Tooltip y aviso ----------
+const tip = $("#tip");
+function showTip(e, t) {
+  const parts = t.split("|");
+  tip.innerHTML = ""; const b = document.createElement("b"); b.textContent = parts[0]; tip.appendChild(b);
+  parts.slice(1).forEach(l => { const d = document.createElement("div"); d.textContent = l; tip.appendChild(d); });
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+function hideTip() { tip.hidden = true; }
+document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"); t ? showTip(e, t.getAttribute("data-tip")) : hideTip(); });
+document.addEventListener("scroll", hideTip, { passive: true });
+let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 4000); }
+
+// ---------- Navegación ----------
+const VIEWS = ["resultados", "campo", "encuesta"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "resultados";
+  VIEWS.forEach(x => $("#v-" + x).hidden = x !== v);
+  document.querySelectorAll("nav.tabs a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  hideTip();
+}
+addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
+
+renderResults(); renderCampo(); renderSurvey(); route();
+})();
+</script>

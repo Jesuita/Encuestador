@@ -1,0 +1,161 @@
+# Plan de trabajo: plataforma de encuestas políticas y de gestión municipal
+
+> Documento vivo. Se actualiza en cada sesión de trabajo: estado, decisiones y próximos pasos.
+> Nombre provisorio del producto: **Pulso** (a definir).
+
+**Última actualización:** 2026-12-02
+**Estado general:** Fase 0 (definición) completa · Fase 1 (prototipo) terminado, pendiente de mostrar a clientes
+
+---
+
+## 1. Visión
+
+Una plataforma para medir la opinión de los vecinos sobre la gestión municipal y la intención de voto. Se diferencia de Google Forms por la **metodología**: muestras con cuotas, resultados ponderados con margen de error, control de calidad del trabajo de campo y reportes listos para quien toma decisiones.
+
+**Frase de venta (borrador):** "Sabé qué piensa tu ciudad, barrio por barrio, con números que podés defender."
+
+## 2. Clientes objetivo
+
+| Segmento | Qué necesita | Cómo compra |
+|---|---|---|
+| Municipios (intendencia, comunicación, gabinete) | Medir la gestión, detectar problemas por barrio, seguir la imagen del intendente y de las áreas | Contratación directa o por licitación chica; suscripción mensual |
+| Candidatos, partidos, concejales | Intención de voto, conocimiento e imagen, temas de campaña | Por medición, concentrado en año electoral |
+| Consultoras chicas y medianas | Herramienta lista (campo + panel) para no armar todo a mano | Licencia mensual por usuario o por volumen |
+
+**Cliente piloto:** a definir (ver sección 10).
+
+## 3. Propuesta de valor
+
+1. **Representatividad:** cuotas por barrio, sexo y edad, más ponderación según el censo.
+2. **Confianza:** cada número sale con margen de error y ficha técnica.
+3. **Campo auditable:** GPS, hora y duración de cada encuesta presencial para detectar encuestas inventadas.
+4. **Territorio:** resultados en un mapa por barrio o circuito electoral.
+5. **Velocidad:** del cuestionario al informe en días, no semanas.
+
+## 4. Alcance del MVP
+
+### Incluido
+- [ ] Editor de cuestionarios: secciones, opción única, múltiple, escala, texto, preguntas obligatorias
+- [ ] Biblioteca de preguntas modelo (gestión, problemas, imagen, intención de voto)
+- [ ] Link de respuesta con código único y anti-duplicados
+- [ ] Definición de cuotas (barrio × sexo × edad) con avance en vivo y cierre automático
+- [ ] Ponderación por post-estratificación y cálculo de margen de error
+- [ ] Panel de resultados: indicadores, ranking de problemas, mapa por barrio, cruces, evolución
+- [ ] Exportación a Excel y PDF con ficha técnica
+- [ ] Varios clientes (multi-tenant) con usuarios y roles
+
+### Fuera del MVP (fases siguientes)
+- App de campo sin conexión (GPS, duración, audio opcional)
+- Encuestas telefónicas automáticas (IVR) y SMS
+- Panel propio de respondentes
+- Ponderación por raking con más variables (nivel educativo, voto anterior)
+
+## 5. Metodología (reglas del sistema)
+
+- **Universo:** población de 16 años o más del municipio (padrón o censo 2022).
+- **Cuotas:** barrio × sexo × franja de edad (16–29, 30–44, 45–64, 65+).
+- **Ponderación:** peso de cada caso = proporción poblacional de su celda / proporción en la muestra.
+- **Margen de error:** 1,96 × √(p(1−p)/n efectivo), con n efectivo = (Σw)² / Σw².
+- **Calidad:** descartar respuestas en menos de X segundos, con un mismo valor repetido o duplicadas por dispositivo o teléfono.
+- **Ficha técnica obligatoria** en cada informe: universo, n, fechas, método, margen de error, ponderación.
+
+## 6. Arquitectura y stack (propuesta)
+
+| Capa | Elección | Motivo |
+|---|---|---|
+| Front (panel + encuesta) | Next.js + TypeScript | Una sola base para panel y página pública, buen SEO y rendimiento en el celular |
+| Backend y base de datos | Supabase (Postgres + Auth + Storage) | Rápido para un MVP, seguridad por fila para separar clientes |
+| Cálculos (ponderación) | Funciones SQL o servicio en Python | Ponderación y cruces cerca de los datos |
+| Mapas | GeoJSON de barrios o circuitos + MapLibre | Sin costo de licencia |
+| Mensajería | API oficial de WhatsApp (Meta) + Resend para mail | Envíos legales y medibles |
+| App de campo (fase 2) | PWA sin conexión o React Native | Funciona sin señal y sincroniza después |
+| Cobro | Mercado Pago (suscripciones) | Mercado local |
+
+### Modelo de datos (borrador)
+- `organizaciones`, `usuarios`, `roles`
+- `encuestas` (estado, fechas, universo), `secciones`, `preguntas`, `opciones`
+- `cuotas` (encuesta, celda, objetivo)
+- `invitaciones` (código, canal, respondió sí/no): **separada de las respuestas**
+- `respuestas_cabecera` (encuesta, barrio, sexo, edad, canal, duración, GPS si es campo, peso)
+- `respuestas_detalle` (cabecera, pregunta, valor)
+- `barrios` (geometría, población por sexo y edad)
+
+## 7. Legal y ética (a validar con abogado)
+
+- [ ] Ley 25.326 de datos personales: registrar las bases ante la AAIP; separar contacto de respuestas
+- [ ] Normativa electoral sobre **publicación** de encuestas en los días previos a una elección y registro de encuestadoras
+- [ ] Términos de uso que prohíban encuestas de "empuje" (push polling) y la manipulación de resultados
+- [ ] Consentimiento para contactos por WhatsApp o SMS; no usar bases compradas
+- [ ] Política de privacidad pública y ficha técnica en todo resultado publicado
+
+## 8. Modelo de negocio (hipótesis a validar)
+
+| Producto | Precio tentativo (USD) |
+|---|---|
+| Medición puntual municipal (online + informe) | 800 – 2.500 |
+| Seguimiento mensual (tracking) | 300 – 1.500 / mes |
+| Licencia para consultoras | 150 – 600 / mes según volumen |
+| Trabajo de campo presencial | Aparte, por caso completado |
+
+## 9. Plan por fases
+
+### Fase 0: Definición ✅
+- [x] Analizar referencia (encuestador.ar: Vue/Quasar + Laravel, link con código único, envío por secciones)
+- [x] Definir segmento: encuestas políticas y de gestión municipal
+- [x] Primer borrador de este plan
+
+### Fase 1: Prototipo de demostración (semanas 1–2)
+- [x] Prototipo navegable con datos de ejemplo: vista del vecino, cuotas y campo, panel de resultados
+  - Archivo: `prototipo/index.html` · publicado (privado): https://claude.ai/artifact/FTy7LGkiMsRNocAMgJbmEJ
+  - **Resultados:** ficha técnica, 4 indicadores con variación vs ola anterior, evaluación por barrio, mapa de aprobación (clic para filtrar), problemas con margen de error, evolución de 6 olas, servicios, cruce edad × sexo
+  - **Campo y cuotas:** 32 cuotas barrio × edad con estado, encuestadores con alerta por encuestas cortas o sin GPS, canales y casos descartados
+  - **Vista del vecino:** encuesta de 3 pasos que se suma en vivo al panel
+- [x] Ponderación (post-estratificación barrio × sexo × edad) y margen de error con n efectivo funcionando, con selector "Ponderado / Sin ponderar"
+- [ ] Mostrar el prototipo a 3–5 potenciales clientes y anotar su feedback aquí
+- [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, intención de voto por candidato con nombres cargables)
+
+#### Feedback de clientes
+| Fecha | Quién (rol) | Comentario | Acción |
+|---|---|---|---|
+| | | | |
+
+### Fase 2: MVP (semanas 3–8)
+- [x] Repositorio en GitHub: https://github.com/Jesuita/Encuestador (rama `main`)
+- [ ] Despliegue en Vercel conectado al repositorio (cada push a `main` publica)
+- [ ] CI y entornos separados (desarrollo / producción)
+- [ ] Autenticación y multi-tenant
+- [ ] Editor de cuestionarios
+- [ ] Página de respuesta con código único
+- [ ] Cuotas en vivo
+- [ ] Panel de resultados con ponderación
+- [ ] Exportación a Excel/PDF
+- [ ] Carga de barrios (GeoJSON) y datos censales del municipio piloto
+
+### Fase 3: Piloto (semanas 9–12)
+- [ ] Primera medición real con cliente piloto
+- [ ] Ajustes según uso real
+- [ ] Caso de éxito documentado
+
+### Fase 4: Escala
+- [ ] App de campo sin conexión con GPS
+- [ ] IVR y SMS
+- [ ] Suscripciones con Mercado Pago
+- [ ] Página comercial
+
+## 10. Decisiones pendientes
+- [ ] Nombre definitivo del producto y dominio
+- [ ] Municipio o cliente piloto
+- [ ] Stack final (Next.js + Supabase u otra opción como Laravel)
+- [ ] ¿Se ofrece trabajo de campo propio o solo la herramienta?
+
+## 11. Bitácora
+
+| Fecha | Cambio |
+|---|---|
+| 2026-12-02 | Análisis de encuestador.ar. Definición del segmento (político / gestión municipal). Primer borrador del plan. Inicio del prototipo. |
+| 2026-12-02 | Prototipo v1 terminado y publicado (resultados, campo y cuotas, vista del vecino) con datos ficticios. Probado en navegador: filtros, mapa, ponderación y envío de encuesta funcionan. |
+| 2026-12-02 | Proyecto movido a la carpeta `E:\Dev_Encuestador` y versionado con git. Se agregaron README, .gitignore y vercel.json (Vercel publica `prototipo/`). HTML del prototipo completado con doctype y viewport para funcionar fuera de Claude. |
+
+## 12. Próximo paso
+1. Importar el repositorio en Vercel (vercel.com/new) y anotar aquí la URL pública.
+2. Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
