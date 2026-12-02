@@ -462,6 +462,7 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .mod-d { font-size: 12px; color: var(--muted); }
 .mod.off { opacity: .45; cursor: not-allowed; }
 .mod:has(input:checked) .mod-n::before { content: "✓ "; color: var(--accent); }
+.vres-aviso { margin: -4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -1090,6 +1091,7 @@ const INCENTIVO_TEXTO = {
   sorteo: "Entre quienes respondan se sortean 10 órdenes de compra en comercios locales. Tus datos de contacto se guardan aparte de tus respuestas.",
 };
 const normPart = p => ({ unaPorPantalla: false, resultados: false, ...(p || {}),
+  umbral: { total: 20, barrio: 20, ...((p && p.umbral) || {}) },
   meta: { on: false, porBarrio: 30, ...((p && p.meta) || {}) },
   incentivo: { tipo: "ninguno", texto: "", ...((p && p.incentivo) || {}) } });
 const esElectoral = s => ((s.modelos && s.modelos.contenido) || []).includes("electoral") || allQ(s).some(q => /\bvot(o|ar|ar[ií]as?|ar[ií]a)\b/i.test(q.texto || ""));
@@ -1295,35 +1297,46 @@ function barrioRespondido(s, A) {
 }
 // Las preguntas electorales no se muestran al vecino: pueden influir en quienes responden después.
 const esPreguntaElectoral = q => q.modelo === "continuidad" || /vot(o|ar|ar[ií]as?|ar[ií]a)|elecci[oó]n|candidat/i.test(q.texto || "");
-const MIN_RES_VECINO = 20;
+// Umbrales configurables: debajo de "total" no se muestran resultados; debajo de "barrio" se muestran los del municipio.
+const UMBRAL_MIN = 5;
+const umbrales = s => { const u = (s.config.participacion && s.config.participacion.umbral) || {}; return { total: Math.max(UMBRAL_MIN, +u.total || 20), barrio: Math.max(UMBRAL_MIN, +u.barrio || 20) }; };
 function resultadosVecino(s, A) {
-  const b = barrioRespondido(s, A), out = [];
+  const b = barrioRespondido(s, A), u = umbrales(s), preguntas = [];
+  let todas, delBarrio = null;
   if (s.dataset) {
-    let rows = valid().filter(r => r.w === CUR), ambito = "todo el municipio";
-    if (b) { const rb = rows.filter(r => r.b === b.id); if (rb.length >= 20) { rows = rb; ambito = b.name; } }
+    todas = valid().filter(r => r.w === CUR);
+    if (b) delBarrio = todas.filter(r => r.b === b.id);
     [["gestion", r => r.ev, EVAL], ["imagen", r => ["pos", "neg", "ns"].indexOf(r.im), ["Positiva", "Negativa", "No sé"]], ["problema", r => r.pr, PROB]].forEach(([m, f, ops]) => {
-      const q = allQ(s).find(x => x.modelo === m); if (!q || !rows.length) return;
-      const c = ops.map(() => 0); rows.forEach(r => { const i = f(r); if (i >= 0) c[i]++; });
-      out.push({ texto: q.texto, ops, pct: c.map(x => x / rows.length), n: rows.length, propia: A[q.id], ambito });
+      const q = allQ(s).find(x => x.modelo === m); if (q) preguntas.push({ q, ops, val: f });
     });
-    return out;
+  } else {
+    todas = s.respuestas;
+    const qb = allQ(s).find(q => q.perfil === "barrio");
+    if (b && qb) { const bi = qb.opciones.indexOf(b.name); delBarrio = todas.filter(r => r.a[qb.id] === bi); }
+    allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !esPreguntaElectoral(q)).slice(0, 3)
+      .forEach(q => preguntas.push({ q, ops: q.opciones, val: r => r.a[q.id] }));
   }
-  const qb = allQ(s).find(q => q.perfil === "barrio");
-  let R = s.respuestas, ambito = "todo el municipio";
-  if (b && qb) { const bi = qb.opciones.indexOf(b.name), rb = R.filter(r => r.a[qb.id] === bi); if (rb.length >= 10) { R = rb; ambito = b.name; } }
-  allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !esPreguntaElectoral(q)).slice(0, 3).forEach(q => {
-    const c = q.opciones.map(() => 0); let n = 0;
-    R.forEach(r => { const v = r.a[q.id]; if (typeof v === "number" && v < c.length) { c[v]++; n++; } });
-    if (n) out.push({ texto: q.texto, ops: q.opciones, pct: c.map(x => x / n), n, propia: A[q.id], ambito });
+  const nTotal = todas.length, nBarrio = delBarrio ? delBarrio.length : null;
+  const info = { nTotal, nBarrio, barrio: b, u, ambito: null, items: [] };
+  let rows = null;
+  if (delBarrio && nBarrio >= u.barrio) { rows = delBarrio; info.ambito = b.name; }
+  else if (nTotal >= u.total) { rows = todas; info.ambito = "todo el municipio"; }
+  if (!rows) return info;
+  preguntas.forEach(({ q, ops, val }) => {
+    const c = ops.map(() => 0); let n = 0;
+    rows.forEach(r => { const i = val(r); if (typeof i === "number" && i >= 0 && i < c.length) { c[i]++; n++; } });
+    if (n) info.items.push({ texto: q.texto, ops, pct: c.map(x => x / n), n, propia: A[q.id] });
   });
-  return out;
+  return info;
 }
 function extrasFinHTML(s, A) {
   const p = s.config.participacion || {}; let h = "";
   if (p.resultados) {
-    const res = resultadosVecino(s, A);
-    if (res.length && res[0].n < MIN_RES_VECINO) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint" style="margin:0">Todavía hay pocas respuestas. Los resultados se muestran a partir de ${MIN_RES_VECINO}, para cuidar el anonimato.</p></div>`;
-    else if (res.length) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint">En ${esc(res[0].ambito)} · ${fmt(res[0].n)} respuestas</p>${res.map(r => `<div class="vres-q"><div class="vres-t">${esc(r.texto)}</div>${r.ops.map((o, i) => `<div class="vres-o${r.propia === i ? " propia" : ""}"><span class="vres-l">${esc(o)}${r.propia === i ? " <em>(tu respuesta)</em>" : ""}</span><span class="vres-b"><i style="width:${(r.pct[i] * 100).toFixed(1)}%"></i></span><span class="vres-p">${pct(r.pct[i])}%</span></div>`).join("")}</div>`).join("")}</div>`;
+    const r = resultadosVecino(s, A), u = r.u;
+    const avisoBarrio = r.barrio && r.nBarrio !== null && r.nBarrio < u.barrio
+      ? `<p class="hint vres-aviso">Los resultados de ${esc(r.barrio.name)} se van a ver cuando haya ${fmt(u.barrio)} respuestas del barrio: faltan ${fmt(u.barrio - r.nBarrio)}.</p>` : "";
+    if (!r.ambito) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint" style="margin:0">Todavía hay pocas respuestas: los resultados se van a ver cuando haya ${fmt(u.total)} (faltan ${fmt(u.total - r.nTotal)}). Así se cuida el anonimato.</p>${avisoBarrio}</div>`;
+    else if (r.items.length) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint">En ${esc(r.ambito)} · ${fmt(r.items[0].n)} ${r.items[0].n === 1 ? "respuesta" : "respuestas"}</p>${avisoBarrio}${r.items.map(it => `<div class="vres-q"><div class="vres-t">${esc(it.texto)}</div>${it.ops.map((o, i) => `<div class="vres-o${it.propia === i ? " propia" : ""}"><span class="vres-l">${esc(o)}${it.propia === i ? " <em>(tu respuesta)</em>" : ""}</span><span class="vres-b"><i style="width:${(it.pct[i] * 100).toFixed(1)}%"></i></span><span class="vres-p">${pct(it.pct[i])}%</span></div>`).join("")}</div>`).join("")}</div>`;
   }
   const b = barrioRespondido(s, A), m = metaInfo(s, b && b.id);
   if (m && b && m.nb !== null) h += `<div class="sv-meta-col"><div class="row"><b>${esc(b.name)}: ${fmt(m.nb)} de ${fmt(m.meta)} respuestas</b><span>${m.nb >= m.meta ? "¡Meta cumplida!" : `faltan ${fmt(m.meta - m.nb)}`}</span></div><div class="bar"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div><p class="hint" style="margin:6px 0 0">Compartí la encuesta con tus vecinos para llegar a la meta.</p></div>`;
@@ -1531,6 +1544,9 @@ function participacionHTML(s) {
     <fieldset><legend>Formato</legend>
       ${chk("participacion.unaPorPantalla", p.unaPorPantalla, "Una pregunta por pantalla (avanza sola al responder)")}
       ${chk("participacion.resultados", p.resultados, "Al terminar, mostrar «Así respondieron tus vecinos»")}
+      ${p.resultados ? `<div class="cfg2"><label class="field">Mínimo para ver resultados del municipio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.total" value="${p.umbral.total}"></label>
+        <label class="field">Mínimo para ver resultados del barrio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.barrio" value="${p.umbral.barrio}"></label></div>
+      <div class="hint">Por debajo del mínimo del barrio, el vecino ve los resultados del municipio y cuántas respuestas faltan en su barrio. El mínimo posible es ${UMBRAL_MIN}.${Math.min(p.umbral.total, p.umbral.barrio) < 10 ? ` <span class="warn-text">▲ Con menos de 10 respuestas se puede deducir qué contestó alguien.</span>` : ""}</div>` : ""}
       <div class="hint">Para sumar una pregunta de mapa o de repartir $100, agregala desde Preguntas o desde la biblioteca.</div>
     </fieldset>
     <fieldset><legend>Meta colectiva</legend>
@@ -2120,6 +2136,7 @@ AD.addEventListener("change", e => {
   } else if (t.dataset.f === "obligatoria") { findQ(s, t.closest("[data-q]").dataset.q).q.obligatoria = t.checked; save(); schedulePreview(); }
   else if (t.dataset.cfg) {
     setCfg(s, t);
+    if (t.dataset.cfg.startsWith("participacion.umbral.")) { const u = s.config.participacion.umbral, k = t.dataset.cfg.split(".").pop(); u[k] = Math.max(UMBRAL_MIN, Math.round(+u[k] || 0)); }
     if (t.dataset.cfg === "participacion.incentivo.tipo") { const inc = s.config.participacion.incentivo; if (!inc.texto || Object.values(INCENTIVO_TEXTO).includes(inc.texto)) inc.texto = INCENTIVO_TEXTO[t.value] || ""; }
     save(); renderAdmin();
   }

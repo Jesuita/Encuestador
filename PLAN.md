@@ -135,7 +135,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
   - Regla: el sorteo no se combina con encuestas electorales (bloqueado en la pantalla y en el servidor)
   - Tipos de pregunta nuevos: mapa (marcar un lugar) y reparto ($100), con resultados y simulación
   - Pestaña «Participación» en el editor para activar estos formatos en cualquier encuesta
-  - «Así respondieron tus vecinos» no muestra preguntas electorales ni resultados con menos de 20 respuestas
+  - «Así respondieron tus vecinos» no muestra preguntas electorales. Umbrales configurables por encuesta: mínimo de respuestas para ver resultados del municipio y mínimo para ver los del barrio (por defecto 20 y 20, nunca menos de 5); debajo del mínimo del barrio se muestran los del municipio y cuántas respuestas faltan
 - [ ] Modelos propios por cliente (por ejemplo «Modelo Consultora X») guardados y reutilizables
 - [x] Pantalla **Configuración del municipio** (se guarda en el navegador)
   - Nombre y provincia; barrios o circuitos con población (carga manual o CSV `barrio,poblacion`)
@@ -199,6 +199,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Provincias y localidades precargadas (Georef) y barrios de Alta Gracia con mapa (OpenStreetMap, 37 barrios). Población por barrio estimada por superficie (total Censo 2022: 60.373). Probado: carga de la localidad, panel con mapa real y asistente IA con los barrios de Alta Gracia. |
 | 2026-12-02 | Asistente IA funcionando con la clave real. Rediseño de interfaces: formulario del vecino, página pública de la encuesta (`?r=CÓDIGO`), versión celular, lista con menú de acciones. Probado en celular y escritorio, modo claro y oscuro. |
 | 2026-12-02 | Modelos acumulables en el asistente IA (8 de contenido y 7 de participación) y formatos nuevos: una por pantalla, mapa, reparto de $100, meta colectiva, incentivos y resultados para el vecino. Probado el flujo completo en celular y escritorio. |
+| 2026-12-02 | Umbrales configurables para «Así respondieron tus vecinos»: mínimo para resultados del municipio y mínimo para los del barrio, con aviso de cuántas respuestas faltan. |
 
 ## 12. Próximo paso
 Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
