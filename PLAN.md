@@ -111,8 +111,16 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
   - **Campo y cuotas:** 32 cuotas barrio × edad con estado, encuestadores con alerta por encuestas cortas o sin GPS, canales y casos descartados
   - **Vista del vecino:** encuesta de 3 pasos que se suma en vivo al panel
 - [x] Ponderación (post-estratificación barrio × sexo × edad) y margen de error con n efectivo funcionando, con selector "Ponderado / Sin ponderar"
+- [x] Admin y generador de encuestas (demo, se guarda en el navegador con localStorage)
+  - **Lista de encuestas:** estado (borrador / en campo / cerrada), respuestas vs objetivo, fechas; acciones editar, resultados, link, responder, duplicar, eliminar
+  - **Editor:** secciones y preguntas (opción única, múltiple, lista, escala 1 a 5, texto libre), obligatoria, reordenar, duplicar; vista previa en el celular que sigue a la sección que se edita
+  - **Biblioteca de preguntas modelo:** perfil (barrio, sexo, edad), gestión, electoral y abierta
+  - **Muestra y configuración:** casos objetivo con margen de error estimado, fechas, canales, cuotas con cálculo de celdas y aviso de celdas chicas, ponderación, controles de calidad
+  - **Publicar:** genera el link con código, cerrar y reabrir encuesta
+  - **Resultados por encuesta:** gráficos por pregunta, sin ponderar, con botón para simular respuestas
+  - La vista del vecino ahora muestra cualquier encuesta; la de diciembre sigue alimentando el panel de Resultados
 - [ ] Mostrar el prototipo a 3–5 potenciales clientes y anotar su feedback aquí
-- [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, intención de voto por candidato con nombres cargables)
+- [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, ponderación en los resultados de cada encuesta, login y roles simulados)
 
 #### Feedback de clientes
 | Fecha | Quién (rol) | Comentario | Acción |
@@ -156,6 +164,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Prototipo v1 terminado y publicado (resultados, campo y cuotas, vista del vecino) con datos ficticios. Probado en navegador: filtros, mapa, ponderación y envío de encuesta funcionan. |
 | 2026-12-02 | Proyecto movido a la carpeta `E:\Dev_Encuestador` y versionado con git. Se agregaron README, .gitignore y vercel.json (Vercel publica `prototipo/`). HTML del prototipo completado con doctype y viewport para funcionar fuera de Claude. |
 | 2026-12-02 | Prototipo publicado en Vercel: https://encuestador-snowy.vercel.app (despliegue automático desde `main`). |
+| 2026-12-02 | Admin y generador de encuestas agregados al prototipo: lista, editor con biblioteca y vista previa, configuración de muestra y cuotas, publicación con link y resultados por encuesta. Probado el flujo completo (crear, publicar, responder, ver resultados) en escritorio y celular. |
 
 ## 12. Próximo paso
 Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
