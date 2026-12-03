@@ -158,6 +158,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 ### Fase 2: MVP (semanas 3–8)
 - [x] Repositorio en GitHub: https://github.com/Jesuita/Encuestador (rama `main`)
 - [x] Despliegue en Vercel conectado al repositorio (cada push a `main` publica): https://encuestador-snowy.vercel.app
+- [x] Dominio propio: https://www.pulso.uno (pulso.uno redirige a www; DNS en DonWeb, correo de DonWeb sin cambios)
 - [ ] CI y entornos separados (desarrollo / producción)
 - [ ] Autenticación y multi-tenant
 - [ ] Editor de cuestionarios
@@ -180,7 +181,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 
 ## 10. Decisiones pendientes
 - [ ] Límite de gasto mensual para la API de Anthropic
-- [ ] Nombre definitivo del producto y dominio
+- [ ] Nombre definitivo del producto (dominio elegido: pulso.uno)
 - [ ] Municipio o cliente piloto
 - [ ] Stack final (Next.js + Supabase u otra opción como Laravel)
 - [ ] ¿Se ofrece trabajo de campo propio o solo la herramienta?
@@ -200,6 +201,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Asistente IA funcionando con la clave real. Rediseño de interfaces: formulario del vecino, página pública de la encuesta (`?r=CÓDIGO`), versión celular, lista con menú de acciones. Probado en celular y escritorio, modo claro y oscuro. |
 | 2026-12-02 | Modelos acumulables en el asistente IA (8 de contenido y 7 de participación) y formatos nuevos: una por pantalla, mapa, reparto de $100, meta colectiva, incentivos y resultados para el vecino. Probado el flujo completo en celular y escritorio. |
 | 2026-12-02 | Umbrales configurables para «Así respondieron tus vecinos»: mínimo para resultados del municipio y mínimo para los del barrio, con aviso de cuántas respuestas faltan. |
+| 2026-12-03 | Dominio propio en Vercel: www.pulso.uno (pulso.uno redirige con 308). DNS cargados en DonWeb (A 216.198.79.1 y CNAME a cname.vercel-dns.com), sin tocar los registros de correo. |
 
 ## 12. Próximo paso
-Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
+Mostrar el prototipo, ya en https://www.pulso.uno, a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.

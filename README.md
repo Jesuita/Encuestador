@@ -28,7 +28,7 @@ y entrá a http://localhost:8765
 
 ## Despliegue
 
-El repositorio está conectado a Vercel: cada `git push` a `main` publica una nueva versión del prototipo.
+El repositorio está conectado a Vercel: cada `git push` a `main` publica una nueva versión del prototipo en https://www.pulso.uno (el dominio `pulso.uno` redirige a `www`). Los links públicos de las encuestas usan el dominio desde el que se abre el panel.
 
 ## Configuración del municipio
 
