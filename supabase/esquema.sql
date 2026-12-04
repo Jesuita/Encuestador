@@ -1,0 +1,35 @@
+-- Esquema de Pulso. Correrlo una vez en Supabase: SQL Editor → New query → pegar → Run.
+-- Todo el acceso pasa por las funciones de Vercel con la clave de servicio. La seguridad por fila
+-- queda activada sin políticas, así que la clave pública (anon) no puede leer ni escribir nada.
+
+create table if not exists public.encuestas (
+  id          text primary key,
+  codigo      text unique,
+  estado      text not null default 'borrador' check (estado in ('borrador', 'campo', 'cerrada')),
+  datos       jsonb not null,
+  creada      timestamptz not null default now(),
+  actualizada timestamptz not null default now()
+);
+
+create table if not exists public.respuestas (
+  id          uuid primary key default gen_random_uuid(),
+  encuesta_id text not null references public.encuestas (id) on delete cascade,
+  a           jsonb not null,
+  canal       text not null default 'Online',
+  origen      text not null default 'web' check (origen in ('web', 'prueba', 'simulada')),
+  huella      text,
+  creada      timestamptz not null default now()
+);
+create index if not exists respuestas_encuesta_idx on public.respuestas (encuesta_id, creada);
+create index if not exists respuestas_huella_idx on public.respuestas (encuesta_id, huella, creada);
+
+create table if not exists public.ajustes (
+  clave       text primary key,
+  valor       jsonb not null,
+  actualizada timestamptz not null default now()
+);
+
+alter table public.encuestas  enable row level security;
+alter table public.respuestas enable row level security;
+alter table public.ajustes    enable row level security;
+revoke all on public.encuestas, public.respuestas, public.ajustes from anon, authenticated;

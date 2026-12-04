@@ -21,3 +21,6 @@ dist/
 
 # Configuración local de Claude Code
 .claude/
+
+# Base local de desarrollo
+.datos-local.json

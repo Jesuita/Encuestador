@@ -9,22 +9,52 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 | Ruta | Qué es |
 |---|---|
 | `PLAN.md` | Plan de producto y de trabajo (documento vivo) |
-| `prototipo/index.html` | Prototipo navegable con datos ficticios: resultados, campo y cuotas, vista del vecino |
-| `vercel.json` | Le indica a Vercel que publique la carpeta `prototipo/` y el tiempo máximo de la función del asistente |
-| `api/generar-encuesta.js` | Asistente IA: función de Vercel que arma un borrador de encuesta con Claude |
+| `prototipo/index.html` | El sitio: página pública, encuesta, resultados publicados y panel del equipo |
+| `vercel.json` | Publica `prototipo/`, define las rutas del sitio y el tiempo máximo del asistente |
+| `api/publico.js` | Página pública: encuestas abiertas, encuesta para responder, envío de respuestas y resultados |
+| `api/admin.js` | Panel: carga y guarda encuestas, respuestas de prueba y configuración (requiere sesión) |
+| `api/sesion.js` | Entrada y salida del panel con la contraseña del equipo |
+| `api/generar-encuesta.js` | Asistente IA: arma un borrador de encuesta con Claude |
+| `lib/` | Acceso a la base, sesión y reglas de publicación de resultados |
+| `supabase/esquema.sql` | Tablas de la base (se corre una vez en Supabase) |
+| `scripts/dev.mjs` | Servidor local que imita a Vercel, con una base en un archivo |
 | `package.json` | Dependencia del SDK de Anthropic para la función |
 | `prototipo/data/` | Catálogo de provincias y localidades y barrios precargados (con mapa) |
 | `scripts/generar_datos.py` | Regenera esos datos desde Georef y OpenStreetMap |
 
-## Ver el prototipo en tu computadora
+## Páginas del sitio
 
-Es un solo archivo HTML sin dependencias de build. Abrilo directamente en el navegador o servilo con:
+| Dirección | Qué muestra | Quién entra |
+|---|---|---|
+| `/` | Encuestas abiertas y resultados publicados | Cualquiera |
+| `/e/CÓDIGO` | La encuesta para responder (es el link que se comparte) | Cualquiera, mientras está en campo |
+| `/r/CÓDIGO` | Resultados publicados de una encuesta | Cualquiera, si la encuesta los publica y llegó al mínimo de respuestas |
+| `/admin` | Panel del equipo: encuestas, resultados, campo, configuración | Con la contraseña del equipo |
+
+En el editor, la pestaña **Participación → Página pública** decide si la encuesta aparece en la portada y si se publican sus resultados. Se publican solo respuestas reales (no las de prueba ni las simuladas), sin ponderar, y nunca las preguntas de perfil, electorales, de texto libre ni de mapa. Cada dispositivo puede responder una vez, y el servidor limita los envíos repetidos desde una misma conexión.
+
+## Puesta en marcha de la base (una sola vez)
+
+Mientras falte este paso, el sitio funciona como antes: una demo que guarda todo en el navegador.
+
+1. En Vercel: proyecto → **Storage → Create Database → Supabase** (o **Marketplace → Supabase**) y conectarla al proyecto. Vercel carga solas las variables `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY`.
+2. En Supabase: **SQL Editor → New query**, pegar el contenido de `supabase/esquema.sql` y **Run**.
+3. En Vercel: **Settings → Environment Variables** → agregar `ADMIN_PASSWORD` con la contraseña del equipo (Production y Preview).
+4. **Deployments → … → Redeploy**. Entrar a `/admin` con esa contraseña: la primera vez se cargan las encuestas de ejemplo, que no aparecen en la página pública.
+
+Con la sesión del panel abierta, el asistente IA ya no pide el código de acceso.
+
+## Probar en tu computadora
+
+Con el sitio completo (página pública, panel y API), usando un archivo como base:
 
 ```powershell
-python -m http.server 8765 --directory prototipo
+node scripts/dev.mjs 3000
 ```
 
-y entrá a http://localhost:8765
+y entrá a http://localhost:3000 (panel en http://localhost:3000/admin, contraseña `local`). Los datos quedan en `.datos-local.json`.
+
+Solo la demo, sin base: `python -m http.server 8765 --directory prototipo` y entrá a http://localhost:8765
 
 ## Despliegue
 
@@ -32,7 +62,7 @@ El repositorio está conectado a Vercel: cada `git push` a `main` publica una nu
 
 ## Configuración del municipio
 
-En **Configuración** se cargan el nombre del municipio, los barrios (o circuitos) con su población, el mapa, la población por sexo y edad y los encuestadores. Se guarda en el navegador y, al aplicarla, el prototipo regenera los datos de ejemplo con esos barrios.
+En **Configuración** (dentro del panel) se cargan el nombre del municipio, los barrios (o circuitos) con su población, el mapa, la población por sexo y edad y los encuestadores. Con la base conectada se guarda en el sitio y la usan la página pública y todo el equipo; sin base, se guarda en el navegador. Al aplicarla se regeneran los datos de ejemplo del panel. Las encuestas ya publicadas conservan sus opciones de barrio para no mezclar las respuestas.
 
 - **Provincia y localidad:** se elige de un catálogo con las 24 provincias y 4.037 localidades (API Georef, datos.gob.ar). Si la localidad tiene barrios precargados, se cargan con su mapa. Hoy está precargada **Alta Gracia (Córdoba)**: 37 barrios de OpenStreetMap, con la población por barrio estimada por superficie a partir del total del Censo 2022.
 - **Sumar localidades:** agregar la localidad a `PRESETS` en `scripts/generar_datos.py` y correr `python scripts/generar_datos.py`. Los archivos quedan en `prototipo/data/`.
@@ -56,4 +86,4 @@ Modelo: Claude Opus 5.5 (`claude-opus-5-5`) con salida estructurada en JSON y re
 
 ## Aviso
 
-Todos los datos del prototipo son ficticios y se generan en el navegador. Municipio, barrios, respuestas y encuestadores son de ejemplo.
+Los paneles de Resultados y Campo usan datos ficticios generados en el navegador, y las encuestas de ejemplo traen respuestas simuladas. Con la base conectada, las respuestas que llegan por los links públicos son reales.

@@ -160,9 +160,13 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 - [x] Despliegue en Vercel conectado al repositorio (cada push a `main` publica): https://encuestador-snowy.vercel.app
 - [x] Dominio propio: https://www.pulso.uno (pulso.uno redirige a www; DNS en DonWeb, correo de DonWeb sin cambios)
 - [ ] CI y entornos separados (desarrollo / producción)
-- [ ] Autenticación y multi-tenant
+- [x] Base de datos compartida en Supabase: encuestas, respuestas y configuración del municipio (`supabase/esquema.sql`), con acceso solo desde las funciones de Vercel
+- [x] Sitio separado en página pública (`/`), encuesta con URL propia (`/e/CÓDIGO`), resultados publicados (`/r/CÓDIGO`) y panel del equipo (`/admin`)
+- [x] Acceso al panel con contraseña única (`ADMIN_PASSWORD`) y sesión firmada
+- [ ] Conectar Supabase en Vercel, correr el esquema y cargar `ADMIN_PASSWORD` (lo hace el dueño de la cuenta)
+- [ ] Usuarios individuales del equipo y multi-tenant (un espacio por cliente)
 - [ ] Editor de cuestionarios
-- [ ] Página de respuesta con código único
+- [ ] Página de respuesta con código único por persona (hoy: un link por encuesta y bloqueo por dispositivo)
 - [ ] Cuotas en vivo
 - [ ] Panel de resultados con ponderación
 - [ ] Exportación a Excel/PDF
@@ -201,7 +205,10 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Asistente IA funcionando con la clave real. Rediseño de interfaces: formulario del vecino, página pública de la encuesta (`?r=CÓDIGO`), versión celular, lista con menú de acciones. Probado en celular y escritorio, modo claro y oscuro. |
 | 2026-12-02 | Modelos acumulables en el asistente IA (8 de contenido y 7 de participación) y formatos nuevos: una por pantalla, mapa, reparto de $100, meta colectiva, incentivos y resultados para el vecino. Probado el flujo completo en celular y escritorio. |
 | 2026-12-02 | Umbrales configurables para «Así respondieron tus vecinos»: mínimo para resultados del municipio y mínimo para los del barrio, con aviso de cuántas respuestas faltan. |
-| 2026-12-03 | Dominio propio en Vercel: www.pulso.uno (pulso.uno redirige con 308). DNS cargados en DonWeb (A 216.198.79.1 y CNAME a cname.vercel-dns.com), sin tocar los registros de correo. |
+| 2026-12-03 | Dominio propio en Vercel: www.pulso.uno (pulso.uno redirige con 308). DNS cargados en DonWeb (A 216.150.1.1 y el CNAME propio que indica Vercel), sin tocar los registros de correo. |
+| 2026-12-04 | Sitio con base de datos (Supabase): página pública con encuestas abiertas y resultados publicados, URL propia por encuesta (`/e/CÓDIGO`, `/r/CÓDIGO`) y panel del equipo en `/admin` con contraseña. Resultados públicos solo con respuestas reales, por encima del mínimo, sin preguntas de perfil, electorales, de texto ni de mapa. Probado el circuito completo con un servidor local que imita a Vercel. |
 
 ## 12. Próximo paso
-Mostrar el prototipo, ya en https://www.pulso.uno, a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1. Con eso se decide el alcance final del MVP y el stack.
+1. Conectar Supabase desde Vercel (Storage → Supabase), correr `supabase/esquema.sql` en el SQL Editor y cargar `ADMIN_PASSWORD`. Hasta entonces, el sitio sigue funcionando como demo guardada en el navegador.
+2. Entrar a https://www.pulso.uno/admin, configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
+3. Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.

@@ -7,5 +7,19 @@
     "api/generar-encuesta.js": {
       "maxDuration": 120
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/"
+    },
+    {
+      "source": "/e/:codigo",
+      "destination": "/"
+    },
+    {
+      "source": "/r/:codigo",
+      "destination": "/"
+    }
+  ]
 }
