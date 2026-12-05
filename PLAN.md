@@ -27,9 +27,9 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 ## 3. Propuesta de valor
 
 1. **Representatividad:** cuotas por barrio, sexo y edad, más ponderación según el censo.
-2. **Confianza:** cada número sale con margen de error y ficha técnica.
-3. **Campo auditable:** GPS, hora y duración de cada encuesta presencial para detectar encuestas inventadas.
-4. **Territorio:** resultados en un mapa por barrio o circuito electoral.
+1. **Confianza:** cada número sale con margen de error y ficha técnica.
+2. **Campo auditable:** GPS, hora y duración de cada encuesta presencial para detectar encuestas inventadas.
+3. **Territorio:** resultados en un mapa por barrio o circuito electoral.
 5. **Velocidad:** del cuestionario al informe en días, no semanas.
 
 ## 4. Alcance del MVP
@@ -208,10 +208,9 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-03 | Dominio propio en Vercel: www.pulso.uno (pulso.uno redirige con 308). DNS cargados en DonWeb (A 216.150.1.1 y el CNAME propio que indica Vercel), sin tocar los registros de correo. |
 | 2026-12-04 | Sitio con base de datos (Supabase): página pública con encuestas abiertas y resultados publicados, URL propia por encuesta (`/e/CÓDIGO`, `/r/CÓDIGO`) y panel del equipo en `/admin` con contraseña. Resultados públicos solo con respuestas reales, por encima del mínimo, sin preguntas de perfil, electorales, de texto ni de mapa. Probado el circuito completo con un servidor local que imita a Vercel. |
 | 2026-12-05 | Base conectada en producción: Supabase y `ADMIN_PASSWORD` cargados en Vercel, tablas creadas y permisos dados a la clave de servicio (los proyectos nuevos de Supabase no los dan solos; quedó en el esquema). El sitio acepta `SUPABASE_URL` con `/rest/v1` al final y `/api/sesion` explica el error de conexión sin mostrar claves. Verificado: portada pública, login de `/admin`, contraseña incorrecta rechazada y API del panel cerrada sin sesión. |
-| 2026-12-05 | Landing comercial en `/`: Pulso presentado como encuestadora (gestión municipal, opinión política y estudios a medida), diseño oscuro siguiendo la guía de 20 señales y 6 pasos, sin datos inventados. Formulario «Pedir una propuesta» que guarda en la tabla `contactos` y pestaña Consultas en el panel. Las encuestas abiertas pasan a `/encuestas`; los links viejos `?r=` siguen funcionando. Probado en celular y escritorio. |
+| 2026-12-05 | Landing comercial en `/`: Pulso presentado como encuestadora (gestión municipal, opinión política y estudios a medida), diseño oscuro siguiendo la guía de 20 señales y 6 pasos, sin datos inventados. Formulario «Pedir una propuesta» que guarda en la tabla `contactos` y pestaña Consultas en el panel. Las encuestas abiertas pasan a `/encuestas`; los links viejos `?r=` siguen funcionando. Probado en celular y escritorio, y el formulario en producción con la tabla `contactos` ya creada. |
 
 ## 12. Próximo paso
-1. Correr en Supabase la parte nueva de `supabase/esquema.sql` (tabla `contactos`) para que funcione el formulario de la landing.
-2. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
-3. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
-4. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
+1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
+2. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
+3. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
