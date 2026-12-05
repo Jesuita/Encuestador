@@ -33,3 +33,6 @@ alter table public.encuestas  enable row level security;
 alter table public.respuestas enable row level security;
 alter table public.ajustes    enable row level security;
 revoke all on public.encuestas, public.respuestas, public.ajustes from anon, authenticated;
+-- Los proyectos nuevos de Supabase no dan permisos automáticos sobre tablas nuevas: se los damos solo a la clave de servicio.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.encuestas, public.respuestas, public.ajustes to service_role;
