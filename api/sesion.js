@@ -3,9 +3,15 @@ import * as db from "../lib/db.js";
 import { json, esJSON, esAdmin, adminConfigurado, passwordCorrecta, cookieSesion, cookieCierre } from "../lib/auth.js";
 
 export async function GET(request) {
-  let base = db.baseConfigurada() ? "ok" : "sin_configurar";
-  if (base === "ok") { try { await db.verificar(); } catch (e) { base = e.codigo === "sin_tablas" ? "sin_tablas" : "error"; } }
-  return json({ admin: esAdmin(request), password: adminConfigurado(), base });
+  let base = db.baseConfigurada() ? "ok" : "sin_configurar", detalle;
+  if (base === "ok") {
+    try { await db.verificar(); }
+    catch (e) {
+      base = e.codigo === "sin_tablas" ? "sin_tablas" : "error";
+      detalle = { ...db.diagnosticoConfig(), respuesta: e instanceof db.ErrorBase ? `${e.status || "?"} ${e.pgcode || ""}`.trim() : "sin conexión (revisá SUPABASE_URL)" };
+    }
+  }
+  return json({ admin: esAdmin(request), password: adminConfigurado(), base, ...(detalle ? { detalle } : {}) });
 }
 
 export async function POST(request) {
