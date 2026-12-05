@@ -1,0 +1,44 @@
+// Sirve la página de una encuesta (/e/CODIGO) con la vista previa para WhatsApp, Facebook y X:
+// toma app.html y cambia el bloque de etiquetas og por el nombre y la descripción de esa encuesta.
+import { readFile } from "node:fs/promises";
+import * as db from "../lib/db.js";
+
+const CODIGO = /^[A-Z0-9]{4,12}$/;
+const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+async function plantilla(request) {
+  for (const u of [new URL("../prototipo/app.html", import.meta.url), `${process.cwd()}/prototipo/app.html`]) {
+    try { return await readFile(u, "utf8"); } catch { /* probar la siguiente */ }
+  }
+  const r = await fetch(new URL("/app", request.url)); return r.text();
+}
+
+export async function GET(request) {
+  const url = new URL(request.url);
+  const codigo = (url.searchParams.get("c") || (/^\/e\/([^/]+)/.exec(url.pathname) || [])[1] || "").toUpperCase();
+  let html = await plantilla(request);
+  try {
+    const fila = CODIGO.test(codigo) && db.baseConfigurada() ? await db.encuestaPorCodigo(codigo) : null;
+    if (fila && fila.estado !== "borrador") {
+      const s = fila.datos || {}, muni = (await db.leerAjuste("municipio").catch(() => null)) || {};
+      const nq = (s.secciones || []).reduce((n, x) => n + (x.preguntas || []).length, 0), min = Math.max(1, Math.round(nq * .3));
+      const titulo = s.nombre || "Encuesta";
+      const desc = fila.estado === "cerrada" ? "Esta encuesta ya cerró."
+        : (s.descripcion || `Encuesta anónima${muni.municipio ? " de " + muni.municipio : ""}. Lleva unos ${min} ${min === 1 ? "minuto" : "minutos"}. Sumá tu opinión.`);
+      const enlace = `${url.origin}/e/${encodeURIComponent(fila.codigo)}`;
+      const og = `<!--og--><title>${escAttr(titulo)}</title>
+<meta name="description" content="${escAttr(desc)}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pulso">
+<meta property="og:title" content="${escAttr(titulo)}">
+<meta property="og:description" content="${escAttr(desc)}">
+<meta property="og:url" content="${escAttr(enlace)}">
+<meta property="og:image" content="${url.origin}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><!--/og-->`;
+      html = html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
+    }
+  } catch (e) { console.error(e); /* sin base: se sirve la página igual, con la vista previa genérica */ }
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" } });
+}

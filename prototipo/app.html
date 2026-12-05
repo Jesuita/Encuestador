@@ -2,7 +2,14 @@
 <html lang="es" class="cargando">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pulso Municipal</title>
+<!--og--><title>Pulso Municipal</title>
+<meta name="description" content="Encuestas abiertas de opinión. Son anónimas y llevan pocos minutos.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pulso">
+<meta property="og:title" content="Encuestas abiertas · Pulso">
+<meta property="og:description" content="Encuestas de opinión anónimas. Sumá tu opinión.">
+<meta property="og:image" content="https://www.pulso.uno/og.png">
+<meta name="twitter:card" content="summary_large_image"><!--/og-->
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -458,6 +465,14 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .vres-o.propia .vres-b i { background: var(--accent); }
 .vres-p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .done .vres, .done .sv-meta-col, .done .sv-incent { max-width: 520px; }
+.sv-part { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.sv-part b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.compartir { width: 100%; max-width: 520px; display: grid; gap: 10px; justify-items: center; padding: 16px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.compartir h3 { font-size: 15px; margin: 0; }
+.compartir .part-n { margin: 0; color: var(--muted); max-width: 44ch; }
+.compartir .part-n b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
+.share-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.share-btns .btn { display: inline-flex; align-items: center; }
 /* Modelos en el asistente */
 .modal-card.wide { width: min(780px, 100%); }
 .mod-group { display: grid; gap: 6px; }
@@ -1196,7 +1211,7 @@ const INCENTIVO_TEXTO = {
   colectivo: "Si tu barrio llega a la meta de respuestas, el municipio prioriza una mejora elegida por los vecinos.",
   sorteo: "Entre quienes respondan se sortean 10 órdenes de compra en comercios locales. Tus datos de contacto se guardan aparte de tus respuestas.",
 };
-const normPart = p => ({ unaPorPantalla: false, resultados: false, ...(p || {}),
+const normPart = p => ({ unaPorPantalla: false, resultados: false, contador: true, ...(p || {}),
   umbral: { total: 20, barrio: 20, ...((p && p.umbral) || {}) },
   meta: { on: false, porBarrio: 30, ...((p && p.meta) || {}) },
   incentivo: { tipo: "ninguno", texto: "", ...((p && p.incentivo) || {}) } });
@@ -1461,10 +1476,53 @@ function metaInfo(s, barrioId) {
   }
   return { total, n, nb, meta: p.meta.porBarrio || 0 };
 }
+// Participación: siempre el número real. Con pocas respuestas no se muestra un número chico: se invita a ser de los primeros.
+const PRIMEROS = 10;
+const nParticipantes = s => s._conteo ? s._conteo.total : respCount(s);
+const vecinosN = n => `${fmt(n)} ${n === 1 ? "vecino" : "vecinos"}`;
+function participoHTML(s) {
+  const n = nParticipantes(s);
+  return n >= PRIMEROS ? `<p class="sv-part"><b>${vecinosN(n)}</b> ya respondieron. Sumá tu opinión.</p>` : `<p class="sv-part">Sé de los primeros en dar tu opinión.</p>`;
+}
+function nDelBarrio(s, b) {
+  if (!b) return null;
+  if (s._conteo) return s._conteo.porBarrio[b.name] || 0;
+  if (s.dataset) return valid().filter(r => r.w === CUR && r.b === b.id).length;
+  const qb = allQ(s).find(q => q.perfil === "barrio"); if (!qb) return null;
+  const bi = qb.opciones.indexOf(b.name); return s.respuestas.filter(r => r.a[qb.id] === bi).length;
+}
+function textoCompartir(s) {
+  const min = Math.max(1, Math.round(countQ(s) * .3));
+  return `Ya respondí «${s.nombre}». Es anónima y lleva unos ${min} ${min === 1 ? "minuto" : "minutos"}. Sumá tu opinión: ${linkPublico(s)}`;
+}
+// Bloque para invitar a otros vecinos. A = respuestas propias (vacío si ya había respondido antes).
+function compartirHTML(s, A, respondioAhora) {
+  const p = s.config.participacion || {}, n = nParticipantes(s);
+  let linea = "";
+  if (p.contador !== false) {
+    const qb = allQ(s).find(q => q.perfil === "barrio"), bName = qb && typeof (A || {})[qb.id] === "number" ? qb.opciones[A[qb.id]] : null;
+    const b = bName ? (BARRIOS.find(x => x.name === bName) || { name: bName }) : null, nb = p.meta && p.meta.on ? null : nDelBarrio(s, b);
+    linea = n >= PRIMEROS
+      ? `<p class="part-n">${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.</p>`
+      : `<p class="part-n">${respondioAhora ? "Sos de los primeros en responder." : "Todavía son pocos los que respondieron."} Cuantos más vecinos participen, más clara queda la opinión de ${MUNI && MUNI.municipio ? esc(MUNI.municipio) : "la ciudad"}.</p>`;
+  }
+  const puedeCompartir = !!navigator.share;
+  return `<div class="compartir">${linea}<h3>Invitá a tus vecinos</h3>
+    <div class="share-btns"><a class="btn primary" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${puedeCompartir ? `<button class="btn" type="button" data-rs="share">Compartir</button>` : ""}<button class="btn" type="button" data-rs="copy">Copiar link</button></div></div>`;
+}
+function conectarCompartir(root, s) {
+  root.querySelector('[data-rs="share"]')?.addEventListener("click", () => navigator.share({ title: s.nombre, text: textoCompartir(s).replace(/: \S+$/, "."), url: linkPublico(s) }).catch(() => {}));
+  root.querySelector('[data-rs="copy"]')?.addEventListener("click", ev => {
+    const b = ev.currentTarget, ok = () => { b.textContent = "Link copiado"; };
+    try { navigator.clipboard.writeText(linkPublico(s)).then(ok, () => prompt("Copiá el link:", linkPublico(s))); } catch (e) { prompt("Copiá el link:", linkPublico(s)); }
+  });
+}
+const ICON_WA = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:6px;vertical-align:-3px"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>`;
 function introHTML(s) {
   const p = s.config.participacion || {}, nq = countQ(s), min = Math.max(1, Math.round(nq * .3));
   let h = `<div class="sv-intro"><span>Unos ${min} ${min === 1 ? "minuto" : "minutos"}</span><span>Anónima</span>${p.unaPorPantalla ? "<span>Una pregunta por pantalla</span>" : ""}</div>`;
   const m = metaInfo(s);
+  if (!m && p.contador !== false) h += participoHTML(s);
   if (m) h += `<div class="sv-meta-col"><div class="row"><b>Meta: ${fmt(m.meta)} respuestas por barrio</b><span>${fmt(Math.min(m.n, m.total))} de ${fmt(m.total)}</span></div><div class="bar"><i style="width:${Math.min(100, m.n / (m.total || 1) * 100)}%"></i></div></div>`;
   if (p.incentivo && p.incentivo.tipo !== "ninguno" && p.incentivo.texto) h += `<div class="sv-incent"><b>${p.incentivo.tipo === "sorteo" ? "Sorteo" : "Para tu barrio"}</b> ${esc(p.incentivo.texto)}</div>`;
   return h;
@@ -1532,10 +1590,11 @@ function renderRespondent(root, s, mode, st) {
     const extras = extrasFinHTML(s, st.a);
     root.innerHTML = mode === "preview"
       ? `<div class="done"><h2>Fin de la vista previa</h2><p>Así termina la encuesta para el vecino.</p>${extras}<button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
-      : `<div class="done"><div class="done-ic">${check}</div><h2>¡Gracias por responder!</h2><p>Tu respuesta es anónima y ya quedó registrada.${mode === "live" ? ` En esta demo se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).` : " Ya podés cerrar esta página."}</p>
-        ${extras}${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}${mode === "solo" && REMOTO ? `<a class="btn" href="/encuestas">Ver otras encuestas</a>` : `<button class="btn" type="button" data-rs="again">Responder de nuevo</button>`}</div>`;
+      : `<div class="done"><div class="done-ic">${check}</div><h2>¡Gracias por responder!</h2><p>Tu respuesta es anónima y ya quedó registrada.${mode === "live" ? ` En esta demo se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).` : ""}</p>
+        ${compartirHTML(s, st.a, true)}${extras}${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}${mode === "solo" && REMOTO ? `<a class="btn" href="/encuestas">Ver otras encuestas</a>` : `<button class="btn" type="button" data-rs="again">Responder de nuevo</button>`}</div>`;
     root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
+    conectarCompartir(root, s);
     return;
   }
   const pag = pags[st.step], last = st.step === pags.length - 1;
@@ -1694,12 +1753,14 @@ function linkModal(s, fresh) {
   const url = linkPublico(s);
   modal(`<h2>${fresh ? "Encuesta publicada" : "Link de la encuesta"}</h2><p>${esc(s.nombre)}</p>
     <div class="linkbox"><code id="lk-url">${url}</code><button class="btn sm" type="button" data-m="copy">Copiar</button></div>
-    <p class="hint">En el prototipo, este link abre la encuesta sin el menú del sistema, en este navegador (la de diciembre funciona en cualquiera). En el producto real, cada envío masivo por WhatsApp o SMS lleva un código distinto por persona y se puede descargar un código QR.</p>
+    <div class="share-btns" style="justify-content:flex-start;margin-top:10px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(`${s.nombre}. Encuesta anónima, sumá tu opinión: ${url}`)}" target="_blank" rel="noopener">${ICON_WA}Mandar por WhatsApp</a>${navigator.share ? `<button class="btn" type="button" data-m="share">Compartir</button>` : ""}</div>
+    <p class="hint">${REMOTO ? "Mandalo por WhatsApp, publicalo en redes o pegalo en un anuncio. Al pegarlo, WhatsApp y Facebook muestran el nombre de la encuesta. Cada dispositivo responde una vez y las respuestas son anónimas." : "En esta demo el link abre la encuesta en este navegador."}</p>
     <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button><a class="btn" href="${url}" target="_blank" rel="noopener">Abrir en pestaña nueva</a><button class="btn primary" type="button" data-m="open">Ver dentro del sistema</button></div>`, (a, b) => {
     if (a === "copy") {
       const fallback = () => { selectText($("#lk-url")); b.textContent = "Seleccionado"; };
       try { navigator.clipboard.writeText(url).then(() => { b.textContent = "Copiado"; }, fallback); } catch (e) { fallback(); }
     }
+    if (a === "share") navigator.share({ title: s.nombre, url }).catch(() => {});
     if (a === "open") { closeModal(); openVecino(s.id); }
   });
 }
@@ -1740,6 +1801,8 @@ function participacionHTML(s) {
     <fieldset><legend>Formato</legend>
       ${chk("participacion.unaPorPantalla", p.unaPorPantalla, "Una pregunta por pantalla (avanza sola al responder)")}
       ${chk("participacion.resultados", p.resultados, "Al terminar, mostrar «Así respondieron tus vecinos»")}
+      ${chk("participacion.contador", p.contador !== false, "Mostrar cuántos vecinos ya respondieron")}
+      <div class="hint">El número es siempre el real. Con menos de ${PRIMEROS} respuestas no se muestra: se invita a ser de los primeros. Al terminar, el vecino ve botones para compartir por WhatsApp o copiar el link.</div>
       ${p.resultados ? `<div class="cfg2"><label class="field">Mínimo para ver resultados del municipio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.total" value="${p.umbral.total}"></label>
         <label class="field">Mínimo para ver resultados del barrio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.barrio" value="${p.umbral.barrio}"></label></div>
       <div class="hint">Por debajo del mínimo del barrio, el vecino ve los resultados del municipio y cuántas respuestas faltan en su barrio. El mínimo posible es ${UMBRAL_MIN}.${Math.min(p.umbral.total, p.umbral.barrio) < 10 ? ` <span class="warn-text">▲ Con menos de 10 respuestas se puede deducir qué contestó alguien.</span>` : ""}</div>` : ""}
@@ -2531,11 +2594,11 @@ function renderEncuestaPublica() {
   marcoPublico(`<div id="solo"></div><p class="solo-foot">Encuesta anónima · ${esc(lugar())} · <a href="/encuestas">Ver otras encuestas</a></p>`);
   const root = $("#solo"), yaRespondio = s && (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })();
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="/encuestas">Ver encuestas abiertas</a></div>`; return; }
-  document.title = s.nombre;
+  document.title = s.nombre; s._conteo = BOOT.conteo || null;
   const resLink = s.config.portada.resultados ? `<a class="btn primary" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : "";
   if (s.estado === "cerrada") root.innerHTML = `<div class="done"><h2>Esta encuesta ya cerró</h2><p>Gracias por tu interés. La consulta terminó el ${fdate(s.config.fin)}.</p>${resLink}<a class="btn" href="/encuestas">Ver otras encuestas</a></div>`;
-  else if (yaRespondio && s.config.unico !== false) root.innerHTML = `<div class="done"><h2>Ya respondiste esta encuesta</h2><p>Recibimos tu respuesta desde este dispositivo. ¡Gracias por participar!</p>${resLink}<a class="btn" href="/encuestas">Ver otras encuestas</a></div>`;
-  else { s._conteo = BOOT.conteo || null; renderRespondent(root, s, "solo", newRS(s.id)); }
+  else if (yaRespondio && s.config.unico !== false) root.innerHTML = `<div class="done"><h2>Ya respondiste esta encuesta</h2><p>Recibimos tu respuesta desde este dispositivo. ¡Gracias por participar!</p>${compartirHTML(s, {}, false)}${resLink}<a class="btn" href="/encuestas">Ver otras encuestas</a></div>`, conectarCompartir(root, s);
+  else renderRespondent(root, s, "solo", newRS(s.id));
 }
 
 if (MODO === "portada") renderPortada(BOOT.portada || { activas: [], publicados: [], error: true });

@@ -15,7 +15,9 @@ const REESCRITAS = [/^\/admin\/?$/, /^\/encuestas\/?$/, /^\/app\/?$/, /^\/e\/[^/
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PUERTO}`);
   try {
-    const api = /^\/api\/([a-z-]+)$/.exec(url.pathname);
+    const enc = /^\/e\/([^/]+)\/?$/.exec(url.pathname); // igual que en vercel.json: /e/CODIGO pasa por api/vista
+    if (enc) url.searchParams.set("c", decodeURIComponent(enc[1]));
+    const api = enc ? [, "vista"] : /^\/api\/([a-z-]+)$/.exec(url.pathname);
     if (api) {
       const mod = await import(pathToFileURL(join(RAIZ, "api", api[1] + ".js")).href);
       const fn = mod[req.method];

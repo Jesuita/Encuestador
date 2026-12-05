@@ -6,6 +6,9 @@
   "functions": {
     "api/generar-encuesta.js": {
       "maxDuration": 120
+    },
+    "api/vista.js": {
+      "includeFiles": "prototipo/app.html"
     }
   },
   "rewrites": [
@@ -19,7 +22,7 @@
     },
     {
       "source": "/e/:codigo",
-      "destination": "/app"
+      "destination": "/api/vista?c=:codigo"
     },
     {
       "source": "/r/:codigo",
