@@ -163,7 +163,7 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 - [x] Base de datos compartida en Supabase: encuestas, respuestas y configuración del municipio (`supabase/esquema.sql`), con acceso solo desde las funciones de Vercel
 - [x] Sitio separado en página pública (`/`), encuesta con URL propia (`/e/CÓDIGO`), resultados publicados (`/r/CÓDIGO`) y panel del equipo (`/admin`)
 - [x] Acceso al panel con contraseña única (`ADMIN_PASSWORD`) y sesión firmada
-- [ ] Conectar Supabase en Vercel, correr el esquema y cargar `ADMIN_PASSWORD` (lo hace el dueño de la cuenta)
+- [x] Conectar Supabase en Vercel, correr el esquema y cargar `ADMIN_PASSWORD` (lo hace el dueño de la cuenta)
 - [ ] Usuarios individuales del equipo y multi-tenant (un espacio por cliente)
 - [ ] Editor de cuestionarios
 - [ ] Página de respuesta con código único por persona (hoy: un link por encuesta y bloqueo por dispositivo)
@@ -207,8 +207,9 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-02 | Umbrales configurables para «Así respondieron tus vecinos»: mínimo para resultados del municipio y mínimo para los del barrio, con aviso de cuántas respuestas faltan. |
 | 2026-12-03 | Dominio propio en Vercel: www.pulso.uno (pulso.uno redirige con 308). DNS cargados en DonWeb (A 216.150.1.1 y el CNAME propio que indica Vercel), sin tocar los registros de correo. |
 | 2026-12-04 | Sitio con base de datos (Supabase): página pública con encuestas abiertas y resultados publicados, URL propia por encuesta (`/e/CÓDIGO`, `/r/CÓDIGO`) y panel del equipo en `/admin` con contraseña. Resultados públicos solo con respuestas reales, por encima del mínimo, sin preguntas de perfil, electorales, de texto ni de mapa. Probado el circuito completo con un servidor local que imita a Vercel. |
+| 2026-12-05 | Base conectada en producción: Supabase y `ADMIN_PASSWORD` cargados en Vercel, tablas creadas y permisos dados a la clave de servicio (los proyectos nuevos de Supabase no los dan solos; quedó en el esquema). El sitio acepta `SUPABASE_URL` con `/rest/v1` al final y `/api/sesion` explica el error de conexión sin mostrar claves. Verificado: portada pública, login de `/admin`, contraseña incorrecta rechazada y API del panel cerrada sin sesión. |
 
 ## 12. Próximo paso
-1. Conectar Supabase desde Vercel (Storage → Supabase), correr `supabase/esquema.sql` en el SQL Editor y cargar `ADMIN_PASSWORD`. Hasta entonces, el sitio sigue funcionando como demo guardada en el navegador.
-2. Entrar a https://www.pulso.uno/admin, configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
+1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
+2. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
 3. Mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
