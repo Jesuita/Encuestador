@@ -27,9 +27,9 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 ## 3. Propuesta de valor
 
 1. **Representatividad:** cuotas por barrio, sexo y edad, más ponderación según el censo.
-1. **Confianza:** cada número sale con margen de error y ficha técnica.
-2. **Campo auditable:** GPS, hora y duración de cada encuesta presencial para detectar encuestas inventadas.
-3. **Territorio:** resultados en un mapa por barrio o circuito electoral.
+2. **Confianza:** cada número sale con margen de error y ficha técnica.
+3. **Campo auditable:** GPS, hora y duración de cada encuesta presencial para detectar encuestas inventadas.
+4. **Territorio:** resultados en un mapa por barrio o circuito electoral.
 5. **Velocidad:** del cuestionario al informe en días, no semanas.
 
 ## 4. Alcance del MVP
