@@ -428,7 +428,9 @@ details.more[open] > summary { border-color: var(--accent); }
 /* Página pública de la encuesta */
 body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none; }
 .solo-wrap { max-width: 600px; margin: 0 auto; padding-block: 28px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-.solo-foot { text-align: center; font-size: 12px; color: var(--faint); margin-top: 18px; }
+.solo-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 12px; color: var(--faint); margin-top: 18px; }
+#solo:has(.fin) + .solo-foot { justify-content: flex-start; max-width: 520px; margin: 28px auto 0; padding: 0 2px; }
+#solo:has(.fin) + .solo-foot a { display: none; }
 @media (max-width: 600px) {
   .solo-wrap { padding-block: 18px 24px; }
   .solo .sv-nav { position: sticky; bottom: 0; padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--bg) 72%, transparent); }
@@ -470,12 +472,33 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .vres-o.propia .vres-b i { background: var(--accent); }
 .vres-p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .done .vres, .done .sv-meta-col, .done .sv-incent { max-width: 520px; }
+/* Pantallas finales del vecino: tipografía grande, líneas finas y una sola acción fuerte (mismas pautas que la landing) */
+.fin { width: 100%; max-width: 520px; margin: 0 auto; box-sizing: border-box; padding: 44px 2px 8px; text-align: left; container-type: inline-size; }
+.fin-dato { font-family: var(--mono); font-size: 12px; color: var(--faint); margin: 0 0 16px; }
+.fin-titulo { font-family: var(--display); font-weight: 800; font-size: clamp(52px, 20cqi, 112px); line-height: .86; letter-spacing: -.045em; margin: 0; }
+.fin-bajada { font-size: 18px; line-height: 1.45; color: var(--muted); margin: 18px 0 0; max-width: 34ch; }
+.fin-bajada b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.fin-sec { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
+.fin-sec h3 { font-family: var(--display); font-size: 17px; margin: 0 0 6px; }
+.fin-sec > p { margin: 0; color: var(--muted); font-size: 15px; max-width: 46ch; }
+.fin-sec > .fin-mono { font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.fin-sec > .fin-nota { margin-top: 6px; font-size: 14px; }
+.fin-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 18px; }
+.btn.btn-wa { background: var(--fg); color: var(--bg); border-color: var(--fg); min-height: 48px; padding: 0 22px; font-size: 15px; border-radius: 10px; }
+.btn.btn-wa:hover { filter: brightness(1.15); }
+.fin-link { background: none; border: 0; padding: 4px 0; font: inherit; font-size: 15px; font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; cursor: pointer; }
+.fin-link:hover { text-decoration-color: currentColor; }
+.fin-pie { display: flex; flex-wrap: wrap; gap: 10px 24px; margin-top: 44px; }
+.fin .vres-q { margin-top: 20px; gap: 6px; }
+.fin .vres-o { font-size: 14px; }
+.fin .vres-b { height: 4px; background: var(--line); border-radius: 2px; }
+.fin .vres-b i { background: var(--faint); border-radius: 2px; }
+.fin .vres-o.propia .vres-b i { background: var(--fg); }
+.fin .vres-l em { color: var(--muted); font-weight: 400; font-size: 12px; font-family: var(--mono); margin-left: 4px; }
+.fin-barra { height: 4px; background: var(--line); border-radius: 2px; margin-top: 12px; overflow: hidden; }
+.fin-barra i { display: block; height: 100%; background: var(--fg); }
 .sv-part { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
 .sv-part b { color: var(--fg); font-variant-numeric: tabular-nums; }
-.compartir { width: 100%; max-width: 520px; display: grid; gap: 10px; justify-items: center; padding: 16px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
-.compartir h3 { font-size: 15px; margin: 0; }
-.compartir .part-n { margin: 0; color: var(--muted); max-width: 44ch; }
-.compartir .part-n b { color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 .share-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .share-btns .btn { display: inline-flex; align-items: center; }
 /* Modelos en el asistente */
@@ -1501,20 +1524,21 @@ function textoCompartir(s) {
   return `Ya respondí «${s.nombre}». Es anónima y lleva unos ${min} ${min === 1 ? "minuto" : "minutos"}. Sumá tu opinión: ${linkPublico(s)}`;
 }
 // Bloque para invitar a otros vecinos. A = respuestas propias (vacío si ya había respondido antes).
-function compartirHTML(s, A, respondioAhora) {
+// Frase de participación para la pantalla final (siempre con el número real).
+function lineaParticipacion(s, A, respondioAhora) {
   const p = s.config.participacion || {}, n = nParticipantes(s);
-  let linea = "";
-  if (p.contador !== false) {
-    const qb = allQ(s).find(q => q.perfil === "barrio"), bName = qb && typeof (A || {})[qb.id] === "number" ? qb.opciones[A[qb.id]] : null;
-    const b = bName ? (BARRIOS.find(x => x.name === bName) || { name: bName }) : null, nb = p.meta && p.meta.on ? null : nDelBarrio(s, b);
-    linea = n >= PRIMEROS
-      ? `<p class="part-n">${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.</p>`
-      : `<p class="part-n">${respondioAhora ? "Sos de los primeros en responder." : "Todavía son pocos los que respondieron."} Cuantos más vecinos participen, más clara queda la opinión de ${MUNI && MUNI.municipio ? esc(MUNI.municipio) : "la ciudad"}.</p>`;
-  }
-  const puedeCompartir = !!navigator.share;
-  return `<div class="compartir">${linea}<h3>Invitá a tus vecinos</h3>
-    <div class="share-btns"><a class="btn primary" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${puedeCompartir ? `<button class="btn" type="button" data-rs="share">Compartir</button>` : ""}<button class="btn" type="button" data-rs="copy">Copiar link</button></div></div>`;
+  if (p.contador === false) return "";
+  if (n < PRIMEROS) return respondioAhora ? "Sos de los primeros en responder." : "Todavía respondieron pocos vecinos.";
+  const qb = allQ(s).find(q => q.perfil === "barrio"), bName = qb && typeof (A || {})[qb.id] === "number" ? qb.opciones[A[qb.id]] : null;
+  const b = bName ? (BARRIOS.find(x => x.name === bName) || { name: bName }) : null, nb = p.meta && p.meta.on ? null : nDelBarrio(s, b);
+  return `${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.`;
 }
+function compartirHTML(s) {
+  return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
+    <div class="fin-acciones"><a class="btn btn-wa" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}Mandar por WhatsApp</a>${navigator.share ? `<button class="fin-link" type="button" data-rs="share">Compartir</button>` : ""}<button class="fin-link" type="button" data-rs="copy">Copiar link</button></div></section>`;
+}
+// Cabecera de las pantallas finales: dato chico, palabra grande y una frase.
+const finCabecera = (dato, titulo, bajada) => `<p class="fin-dato">${dato}</p><h2 class="fin-titulo">${titulo}</h2>${bajada ? `<p class="fin-bajada">${bajada}</p>` : ""}`;
 function conectarCompartir(root, s) {
   root.querySelector('[data-rs="share"]')?.addEventListener("click", () => navigator.share({ title: s.nombre, text: textoCompartir(s).replace(/: \S+$/, "."), url: linkPublico(s) }).catch(() => {}));
   root.querySelector('[data-rs="copy"]')?.addEventListener("click", ev => {
@@ -1575,14 +1599,16 @@ function extrasFinHTML(s, A) {
   const p = s.config.participacion || {}; let h = "";
   if (p.resultados) {
     const r = s._vres ? vresRemoto(s._vres, A) : resultadosVecino(s, A), u = r.u;
-    const avisoBarrio = r.barrio && r.nBarrio !== null && r.nBarrio < u.barrio
-      ? `<p class="hint vres-aviso">Los resultados de ${esc(r.barrio.name)} se van a ver cuando haya ${fmt(u.barrio)} respuestas del barrio: faltan ${fmt(u.barrio - r.nBarrio)}.</p>` : "";
-    if (!r.ambito) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint" style="margin:0">Todavía hay pocas respuestas: los resultados se van a ver cuando haya ${fmt(u.total)} (faltan ${fmt(u.total - r.nTotal)}). Así se cuida el anonimato.</p>${avisoBarrio}</div>`;
-    else if (r.items.length) h += `<div class="vres"><h3>Así respondieron tus vecinos</h3><p class="hint">En ${esc(r.ambito)} · ${fmt(r.items[0].n)} ${r.items[0].n === 1 ? "respuesta" : "respuestas"}</p>${avisoBarrio}${r.items.map(it => `<div class="vres-q"><div class="vres-t">${esc(it.texto)}</div>${it.ops.map((o, i) => `<div class="vres-o${it.propia === i ? " propia" : ""}"><span class="vres-l">${esc(o)}${it.propia === i ? " <em>(tu respuesta)</em>" : ""}</span><span class="vres-b"><i style="width:${(it.pct[i] * 100).toFixed(1)}%"></i></span><span class="vres-p">${pct(it.pct[i])}%</span></div>`).join("")}</div>`).join("")}</div>`;
+    if (!r.ambito) h += `<section class="fin-sec"><h3>Así respondieron tus vecinos</h3><p>Los resultados aparecen cuando haya ${fmt(u.total)} respuestas. Así nadie puede deducir qué contestó cada uno.</p></section>`;
+    else if (r.items.length) {
+      const avisoBarrio = r.barrio && r.nBarrio !== null && r.nBarrio < u.barrio ? ` Los de ${esc(r.barrio.name)} aparecen con ${fmt(u.barrio)} respuestas del barrio.` : "";
+      h += `<section class="fin-sec"><h3>Así respondieron tus vecinos</h3><p class="fin-mono">${esc(r.ambito.charAt(0).toUpperCase() + r.ambito.slice(1))}, ${fmt(r.items[0].n)} ${r.items[0].n === 1 ? "respuesta" : "respuestas"}</p>${avisoBarrio ? `<p class="fin-nota">${avisoBarrio.trim()}</p>` : ""}
+        ${r.items.map(it => `<div class="vres-q"><div class="vres-t">${esc(it.texto)}</div>${it.ops.map((o, i) => `<div class="vres-o${it.propia === i ? " propia" : ""}"><span class="vres-l">${esc(o)}${it.propia === i ? " <em>tu respuesta</em>" : ""}</span><span class="vres-b"><i style="width:${(it.pct[i] * 100).toFixed(1)}%"></i></span><span class="vres-p">${pct(it.pct[i])}%</span></div>`).join("")}</div>`).join("")}</section>`;
+    }
   }
   const b = barrioRespondido(s, A), m = metaInfo(s, b && b.id);
-  if (m && b && m.nb !== null) h += `<div class="sv-meta-col"><div class="row"><b>${esc(b.name)}: ${fmt(m.nb)} de ${fmt(m.meta)} respuestas</b><span>${m.nb >= m.meta ? "¡Meta cumplida!" : `faltan ${fmt(m.meta - m.nb)}`}</span></div><div class="bar"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div><p class="hint" style="margin:6px 0 0">Compartí la encuesta con tus vecinos para llegar a la meta.</p></div>`;
-  if (p.incentivo && p.incentivo.tipo === "sorteo") h += `<div class="sv-incent"><b>Sorteo</b> En el producto real, acá se pide un teléfono para el sorteo, que se guarda separado de tus respuestas.</div>`;
+  if (m && b && m.nb !== null) h += `<section class="fin-sec"><h3>Meta de ${esc(b.name)}</h3><p>${m.nb >= m.meta ? `Se cumplió: ya respondieron ${fmt(m.nb)} vecinos del barrio.` : `${fmt(m.nb)} de ${fmt(m.meta)} respuestas. Faltan ${fmt(m.meta - m.nb)}.`}</p><div class="fin-barra"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div></section>`;
+  if (p.incentivo && p.incentivo.tipo === "sorteo") h += `<section class="fin-sec"><h3>Sorteo</h3><p>En el producto real, acá se pide un teléfono para el sorteo, que se guarda separado de tus respuestas.</p></section>`;
   return h;
 }
 function renderRespondent(root, s, mode, st) {
@@ -1591,12 +1617,11 @@ function renderRespondent(root, s, mode, st) {
   if (st.step >= pags.length) st.step = pags.length - 1;
   const pfx = mode === "preview" ? "pv" : "rs";
   if (st.done) {
-    const check = ICON_OK.replace("<svg", '<svg width="28" height="28"');
     const extras = extrasFinHTML(s, st.a);
-    root.innerHTML = mode === "preview"
-      ? `<div class="done"><h2>Fin de la vista previa</h2><p>Así termina la encuesta para el vecino.</p>${extras}<button class="btn" type="button" data-rs="again">Volver a empezar</button></div>`
-      : `<div class="done"><div class="done-ic">${check}</div><h2>¡Gracias por responder!</h2><p>Tu respuesta es anónima y ya quedó registrada.${mode === "live" ? ` En esta demo se sumó a los resultados (${fmt(st.doneN)} ${st.doneN === 1 ? "respuesta" : "respuestas"}).` : ""}</p>
-        ${compartirHTML(s, st.a, true)}${extras}${mode === "live" ? `<button class="btn primary" type="button" data-rs="results">Ver resultados</button>` : ""}${mode === "solo" && REMOTO ? `<a class="btn" href="/encuestas">Ver otras encuestas</a>` : `<button class="btn" type="button" data-rs="again">Responder de nuevo</button>`}</div>`;
+    const dato = mode === "preview" ? "Vista previa: así termina la encuesta para el vecino" : mode === "live" ? `Demo: tu respuesta se sumó a los resultados (${fmt(st.doneN)})` : "Tu respuesta es anónima y ya quedó registrada";
+    const pie = mode === "live" ? `<button class="fin-link" type="button" data-rs="results">Ver resultados</button><button class="fin-link" type="button" data-rs="again">Responder de nuevo</button>`
+      : mode === "solo" && REMOTO ? `<a class="fin-link" href="/encuestas">Ver otras encuestas</a>` : `<button class="fin-link" type="button" data-rs="again">${mode === "preview" ? "Volver a empezar" : "Responder de nuevo"}</button>`;
+    root.innerHTML = `<div class="fin">${finCabecera(dato, "Gracias.", lineaParticipacion(s, st.a, true))}${compartirHTML(s)}${extras}<div class="fin-pie">${pie}</div></div>`;
     root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
     conectarCompartir(root, s);
@@ -2611,13 +2636,13 @@ function renderResultadosPublicos(d) {
 }
 function renderEncuestaPublica() {
   const s = SURVEYS[0];
-  marcoPublico(`<div id="solo"></div><p class="solo-foot">Encuesta anónima · ${esc(lugar())} · <a href="/encuestas">Ver otras encuestas</a></p>`);
+  marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>Encuesta anónima de ${esc(lugar())}</span><a href="/encuestas">Otras encuestas</a></p>`);
   const root = $("#solo"), yaRespondio = s && (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })();
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="/encuestas">Ver encuestas abiertas</a></div>`; return; }
   document.title = s.nombre; s._conteo = BOOT.conteo || null;
-  const resLink = s.config.portada.resultados ? `<a class="btn primary" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : "";
-  if (s.estado === "cerrada") root.innerHTML = `<div class="done"><h2>Esta encuesta ya cerró</h2><p>Gracias por tu interés. La consulta terminó el ${fdate(s.config.fin)}.</p>${resLink}<a class="btn" href="/encuestas">Ver otras encuestas</a></div>`;
-  else if (yaRespondio && s.config.unico !== false) root.innerHTML = `<div class="done"><h2>Ya respondiste esta encuesta</h2><p>Recibimos tu respuesta desde este dispositivo. ¡Gracias por participar!</p>${compartirHTML(s, {}, false)}${resLink}<a class="btn" href="/encuestas">Ver otras encuestas</a></div>`, conectarCompartir(root, s);
+  const pie = `<div class="fin-pie">${s.config.portada.resultados ? `<a class="fin-link" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : ""}<a class="fin-link" href="/encuestas">Ver otras encuestas</a></div>`;
+  if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pie}</div>`;
+  else if (yaRespondio && s.config.unico !== false) root.innerHTML = `<div class="fin">${finCabecera("Ya respondiste desde este dispositivo", "Gracias.", lineaParticipacion(s, {}, false))}${compartirHTML(s)}${pie}</div>`, conectarCompartir(root, s);
   else renderRespondent(root, s, "solo", newRS(s.id));
 }
 
