@@ -29,10 +29,24 @@ create table if not exists public.ajustes (
   actualizada timestamptz not null default now()
 );
 
+-- Consultas que llegan desde el formulario «Pedir una propuesta» de la landing.
+create table if not exists public.contactos (
+  id           uuid primary key default gen_random_uuid(),
+  nombre       text not null,
+  organizacion text,
+  contacto     text not null,
+  tipo         text,
+  mensaje      text,
+  huella       text,
+  creada       timestamptz not null default now()
+);
+create index if not exists contactos_creada_idx on public.contactos (creada);
+
 alter table public.encuestas  enable row level security;
 alter table public.respuestas enable row level security;
 alter table public.ajustes    enable row level security;
-revoke all on public.encuestas, public.respuestas, public.ajustes from anon, authenticated;
+alter table public.contactos  enable row level security;
+revoke all on public.encuestas, public.respuestas, public.ajustes, public.contactos from anon, authenticated;
 -- Los proyectos nuevos de Supabase no dan permisos automáticos sobre tablas nuevas: se los damos solo a la clave de servicio.
 grant usage on schema public to service_role;
-grant select, insert, update, delete on public.encuestas, public.respuestas, public.ajustes to service_role;
+grant select, insert, update, delete on public.encuestas, public.respuestas, public.ajustes, public.contactos to service_role;

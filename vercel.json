@@ -11,15 +11,19 @@
   "rewrites": [
     {
       "source": "/admin",
-      "destination": "/"
+      "destination": "/app"
+    },
+    {
+      "source": "/encuestas",
+      "destination": "/app"
     },
     {
       "source": "/e/:codigo",
-      "destination": "/"
+      "destination": "/app"
     },
     {
       "source": "/r/:codigo",
-      "destination": "/"
+      "destination": "/app"
     }
   ]
 }

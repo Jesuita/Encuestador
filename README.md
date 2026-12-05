@@ -9,11 +9,13 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 | Ruta | Qué es |
 |---|---|
 | `PLAN.md` | Plan de producto y de trabajo (documento vivo) |
-| `prototipo/index.html` | El sitio: página pública, encuesta, resultados publicados y panel del equipo |
+| `prototipo/index.html` | Landing comercial de Pulso, con el formulario «Pedir una propuesta» |
+| `prototipo/app.html` | La app: encuestas abiertas, encuesta, resultados publicados y panel del equipo |
 | `vercel.json` | Publica `prototipo/`, define las rutas del sitio y el tiempo máximo del asistente |
 | `api/publico.js` | Página pública: encuestas abiertas, encuesta para responder, envío de respuestas y resultados |
 | `api/admin.js` | Panel: carga y guarda encuestas, respuestas de prueba y configuración (requiere sesión) |
 | `api/sesion.js` | Entrada y salida del panel con la contraseña del equipo |
+| `api/contacto.js` | Guarda las consultas del formulario de la landing y las lista en el panel |
 | `api/generar-encuesta.js` | Asistente IA: arma un borrador de encuesta con Claude |
 | `lib/` | Acceso a la base, sesión y reglas de publicación de resultados |
 | `supabase/esquema.sql` | Tablas de la base (se corre una vez en Supabase) |
@@ -26,10 +28,11 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 
 | Dirección | Qué muestra | Quién entra |
 |---|---|---|
-| `/` | Encuestas abiertas y resultados publicados | Cualquiera |
+| `/` | Landing comercial: qué hace Pulso y formulario para pedir una propuesta | Cualquiera |
+| `/encuestas` | Encuestas abiertas y resultados publicados | Cualquiera |
 | `/e/CÓDIGO` | La encuesta para responder (es el link que se comparte) | Cualquiera, mientras está en campo |
 | `/r/CÓDIGO` | Resultados publicados de una encuesta | Cualquiera, si la encuesta los publica y llegó al mínimo de respuestas |
-| `/admin` | Panel del equipo: encuestas, resultados, campo, configuración | Con la contraseña del equipo |
+| `/admin` | Panel del equipo: encuestas, resultados, campo, configuración y consultas recibidas | Con la contraseña del equipo |
 
 En el editor, la pestaña **Participación → Página pública** decide si la encuesta aparece en la portada y si se publican sus resultados. Se publican solo respuestas reales (no las de prueba ni las simuladas), sin ponderar, y nunca las preguntas de perfil, electorales, de texto libre ni de mapa. Cada dispositivo puede responder una vez, y el servidor limita los envíos repetidos desde una misma conexión.
 
