@@ -121,6 +121,9 @@ svg .hit { fill: transparent; }
 
 table { border-collapse: collapse; width: 100%; }
 table.consultas td { vertical-align: top; white-space: normal; }
+table.consultas tr.nueva td { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+.tag-nueva { display: inline-block; font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+.nbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--crit); color: #fff; font-size: 11px; font-weight: 700; vertical-align: 1px; }
 table.consultas td:first-child { white-space: nowrap; }
 table.consultas td.msg { min-width: 240px; max-width: 520px; }
 .tablewrap { overflow-x: auto; }
@@ -320,6 +323,8 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
   .demo { font-size: 10px; padding: 1px 6px; }
   nav.tabs { margin-left: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
   nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); padding-right: 28px; }
+  .sesion { width: 100%; order: 2; } .sesion .sync { margin-right: auto; } nav.tabs { order: 3; }
   nav.tabs a { white-space: nowrap; flex: none; }
   main { padding-block: 16px 40px; }
   .pagehead h1 { font-size: 22px; }
@@ -504,12 +509,58 @@ html.cargando body { visibility: hidden; }
 .pub-q .vres-t { font-size: 15px; }
 .pub-q .vres-o { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 70px; font-size: 14px; }
 .pub-nota { margin: 0 0 14px; }
-.login { max-width: 380px; margin: 12vh auto 0; padding: 24px; display: grid; gap: 12px; }
-.login h1 { font-family: var(--display); font-size: 22px; margin: 0; }
+/* Acceso del equipo: marca a la izquierda (como la landing) y el formulario a la derecha */
+.acceso { min-height: 100vh; min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr); }
+.acceso-marca { background: #0a0a0b; color: #e4e3de; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 48px; isolation: isolate; }
+.acceso-marca::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(255, 255, 255, .12), transparent 75%); }
+.acceso-palabra { font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-weight: 900; font-size: min(15vw, 230px); line-height: .8; letter-spacing: -.045em; margin-left: -.04em; }
+.acceso-marca p { margin: 22px 0 0; font-family: var(--mono); font-size: 13px; color: #9a9a94; }
+.acceso-form { display: flex; align-items: center; justify-content: center; padding: 40px 24px; background: var(--surface); }
+.login { width: 100%; max-width: 380px; display: grid; gap: 14px; margin: 0; }
 .login p { margin: 0; }
+.login-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-family: var(--display); font-size: 20px; margin-bottom: 18px; justify-self: start; }
+.login h1 { font-family: var(--display); font-size: 30px; letter-spacing: -.02em; margin: 0; }
+.login-sub { color: var(--muted); font-size: 15px; margin-top: -6px !important; }
+.login-campo { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+.login-pass { position: relative; display: block; }
+.login-pass input { width: 100%; font-size: 16px; padding: 12px 84px 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
+.login-pass input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.login-pass input[aria-invalid="true"] { border-color: var(--crit); }
+.login-ver { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 13px; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.login-ver:hover { background: var(--accent-soft); }
+.login-mayus { color: var(--warn); font-size: 13px; font-weight: 600; }
+.login .err:empty { display: none; }
+.login .err { font-size: 13.5px; }
+.login-entrar { min-height: 48px; font-size: 16px; border-radius: 10px; }
+.login-salir { min-height: 44px; }
+.cargando-btn { cursor: progress; opacity: .85; }
+.login-nota { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.login-links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; }
+.login-links a { color: var(--accent); font-weight: 600; text-decoration: none; }
+.login-links a:hover { text-decoration: underline; }
+.login-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 12, 11, .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.login-modal .login { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
+.login-modal .login-logo { margin-bottom: 4px; }
+.login-modal h1 { font-size: 24px; }
+@media (max-width: 760px) {
+  .acceso { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .acceso-marca { padding: 26px 22px 22px; min-height: 0; }
+  .acceso-palabra { font-size: 22vw; }
+  .acceso-marca p { margin-top: 12px; }
+  .acceso-form { align-items: flex-start; padding: 30px 22px 40px; }
+  .acceso .login-logo { display: none; }
+}
 .sesion { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.sesion .hint { white-space: nowrap; }
-.sesion .hint.error { color: var(--crit); white-space: normal; }
+/* Con sesión: marca y estado arriba, pestañas en su propia fila */
+header.con-sesion nav.tabs { flex-basis: 100%; margin-left: -12px; padding-bottom: 6px; }
+header.con-sesion .wrap { row-gap: 4px; }
+.sync { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 5px 10px; border-radius: 99px; background: var(--bg); white-space: nowrap; }
+.sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+.sync[data-k="guardando"] i { background: var(--warn); }
+.sync[data-k="error"] { color: var(--crit); background: color-mix(in srgb, var(--crit) 10%, transparent); white-space: normal; }
+.sync[data-k="error"] i { background: var(--crit); }
+.sesion .salir { border-color: transparent; background: none; color: var(--muted); }
+.sesion .salir:hover { color: var(--fg); background: var(--bg); }
 .sv-send-err { margin: 0 0 10px; }
 @media (max-width: 640px) { .pub-hero { padding-top: 26px; } .pub-q .vres-o { grid-template-columns: minmax(0, 1fr) 70px; } .pub-q .vres-b { grid-column: 1 / -1; grid-row: 2; } }
 </style>
@@ -650,12 +701,12 @@ html.cargando body { visibility: hidden; }
       <div class="explain">
         <div class="card vecino-pick"><label for="v-sel">Encuesta que se muestra</label><select id="v-sel"></select><p class="hint" id="v-note"></p><a class="btn sm" id="v-open" href="#" target="_blank" rel="noopener">Abrir en pantalla completa, sin el menú</a></div>
         <h2>Así responde un vecino</h2>
-        <p>El vecino recibe un link con un código único, por ejemplo <code id="v-link">pulso.ar/r/K7Q2M9</code>, por WhatsApp, SMS o un anuncio segmentado por barrio. El código impide responder dos veces y permite saber qué cuotas faltan, sin vincular la persona con sus respuestas.</p>
+        <p id="v-como">El vecino recibe un link con un código único, por ejemplo <code id="v-link">pulso.ar/r/K7Q2M9</code>, por WhatsApp, SMS o un anuncio segmentado por barrio. El código impide responder dos veces y permite saber qué cuotas faltan, sin vincular la persona con sus respuestas.</p>
         <ul>
           <li>Tres pasos cortos que se completan en el celular en unos 3 minutos.</li>
           <li>Las preguntas de perfil (barrio, sexo, edad) alimentan las cuotas y la ponderación.</li>
           <li>Si el vecino responde demasiado rápido o marca lo mismo en todo, el caso se descarta automáticamente.</li>
-          <li>En esta demo, tu respuesta se suma a los resultados de la encuesta elegida.</li>
+          <li id="v-ultimo">En esta demo, tu respuesta se suma a los resultados de la encuesta elegida.</li>
         </ul>
       </div>
     </div>
@@ -1284,11 +1335,25 @@ function save() {
   if (!REMOTO) { try { localStorage.setItem(LS, JSON.stringify(SURVEYS)); } catch (e) { /* sin almacenamiento */ } return; }
   clearTimeout(SYNC_T); SYNC_T = setTimeout(() => { SYNC_T = null; sincronizar(); }, 500);
 }
-function estadoSync(k, msg) {
-  const el = $("#sync"); if (!el) return;
-  el.classList.toggle("error", k === "error");
-  el.textContent = k === "guardando" ? "Guardando…" : k === "ok" ? "Cambios guardados" : msg;
-  if (k === "error") toast(msg);
+// Estado de guardado en la cabecera: guardando, todo guardado o error con su acción (reintentar o volver a entrar).
+let SYNC_LOGIN = false;
+function estadoSync(k, msg, status) {
+  const el = $("#sync"), acc = $("#sync-accion"); if (!el) return;
+  el.dataset.k = k;
+  el.querySelector("span").textContent = k === "guardando" ? "Guardando…" : k === "ok" ? "Todo guardado" : msg;
+  if (k === "ok") el.title = "Último guardado: " + new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
+  if (acc) {
+    acc.hidden = k !== "error";
+    acc.textContent = status === 401 ? "Volver a entrar" : "Reintentar";
+    acc.onclick = () => status === 401 ? reentrar() : sincronizar();
+  }
+  if (k === "error" && status === 401) reentrar();
+  else if (k === "error") toast(msg);
+}
+function reentrar() {
+  if (SYNC_LOGIN || !window.pulsoLogin) return;
+  SYNC_LOGIN = true;
+  window.pulsoLogin({ modal: true, alEntrar: () => { SYNC_LOGIN = false; toast("Listo, guardando tus cambios."); sincronizar(); } });
 }
 async function sincronizar() {
   if (SYNC_ON) { SYNC_MAS = true; return; }
@@ -1312,10 +1377,10 @@ async function sincronizar() {
     estadoSync("ok");
   } catch (e) {
     envio.forEach(([, rs]) => rs.forEach(x => { delete x._env; }));
-    estadoSync("error", e.status === 401 ? "La sesión venció: volvé a entrar para guardar los cambios." : e instanceof TypeError ? "Sin conexión: los cambios no se guardaron." : `No se pudieron guardar los cambios: ${e.message}`);
+    estadoSync("error", e.status === 401 ? "Sesión vencida: cambios sin guardar" : e instanceof TypeError ? "Sin conexión: cambios sin guardar" : `No se pudo guardar: ${e.message}`, e.status);
   } finally { SYNC_ON = false; if (SYNC_MAS) { SYNC_MAS = false; sincronizar(); } }
 }
-const syncPendiente = () => REMOTO && !PUBLICO && (SYNC_T !== null || SYNC_ON || ($("#sync") && $("#sync").classList.contains("error")));
+const syncPendiente = () => REMOTO && !PUBLICO && (SYNC_T !== null || SYNC_ON || ($("#sync") && $("#sync").dataset.k === "error"));
 async function guardarConfigRemota(valor, aviso, out) {
   try {
     const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops: [{ op: "config", valor }] }) });
@@ -2362,9 +2427,15 @@ let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.hidde
 // ---------- Navegación ----------
 const VIEWS = ["encuestas", "resultados", "campo", "encuesta", "config", "consultas"];
 function route() {
-  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "resultados";
+  // Con la base conectada el equipo entra a la lista de encuestas; en la demo, al panel de resultados.
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : REMOTO ? "encuestas" : "resultados";
   VIEWS.forEach(x => $("#v-" + x).hidden = x !== v);
   document.querySelectorAll("nav.tabs a").forEach(a => a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  const activa = document.querySelector(`nav.tabs a[data-view="${v}"]`);
+  if (!PUBLICO && activa) {
+    document.title = `${activa.textContent.replace(/\d+$/, "").trim()} · Panel de Pulso`;
+    const nav = activa.parentElement; if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: activa.offsetLeft - nav.clientWidth / 2 + activa.offsetWidth / 2, behavior: "smooth" });
+  }
   if (v === "encuestas") renderAdmin();
   if (v === "encuesta") renderVecino();
   if (v === "config") { if (!DIRTY) DRAFT = null; renderConfig(); }
@@ -2374,6 +2445,20 @@ function route() {
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 
 // ---------- Consultas que llegan desde la landing ----------
+function marcarConsultas(n) {
+  const a = document.querySelector('nav.tabs a[data-view="consultas"]'); if (!a) return;
+  let b = a.querySelector(".nbadge");
+  if (!n) { if (b) b.remove(); a.removeAttribute("aria-label"); return; }
+  if (!b) { b = document.createElement("span"); b.className = "nbadge"; a.append(b); }
+  b.textContent = n > 9 ? "9+" : n; a.setAttribute("aria-label", `Consultas, ${n} ${n === 1 ? "nueva" : "nuevas"}`);
+}
+async function contarConsultasNuevas() {
+  try {
+    const r = await fetch("/api/contacto"); if (!r.ok) return;
+    const vistas = +(localStorage.getItem("pulso.consultasVistas") || 0), d = await r.json();
+    if (location.hash !== "#consultas") marcarConsultas((d.contactos || []).filter(c => Date.parse(c.creada) > vistas).length);
+  } catch (e) { /* sin conexión: sin aviso */ }
+}
 async function renderConsultas() {
   const root = $("#consultas-root");
   const cab = `<div class="pagehead"><div><h1>Consultas recibidas</h1><p>Pedidos de propuesta que llegan desde el formulario de pulso.uno. Respondé por el mail o teléfono que dejaron.</p></div></div>`;
@@ -2383,10 +2468,13 @@ async function renderConsultas() {
   try { const r = await fetch("/api/contacto"); ok = r.ok; d = await r.json(); } catch (e) { d = null; }
   if (!ok) { root.innerHTML = cab + `<p class="hint">${esc((d && d.mensaje) || "No se pudieron leer las consultas.")}</p>`; return; }
   const cs = d.contactos || [];
+  const vistas = +(localStorage.getItem("pulso.consultasVistas") || 0);
+  try { localStorage.setItem("pulso.consultasVistas", String(Date.now())); } catch (e) { /* sin almacenamiento */ }
+  marcarConsultas(0);
   if (!cs.length) { root.innerHTML = cab + `<p class="hint">Todavía no llegó ninguna consulta.</p>`; return; }
   const enlace = c => /@/.test(c) ? `<a href="mailto:${esc(c)}">${esc(c)}</a>` : `<a href="tel:${esc(c.replace(/[^\d+]/g, ""))}">${esc(c)}</a>`;
-  root.innerHTML = cab + `<div class="card tablewrap"><table class="consultas"><thead><tr><th>Fecha</th><th>Quién</th><th>Contacto</th><th>Tipo</th><th>Mensaje</th></tr></thead><tbody>${cs.map(c => `<tr>
-    <td>${esc(new Date(c.creada).toLocaleDateString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</td>
+  root.innerHTML = cab + `<p class="hint">${cs.length === 1 ? "1 consulta" : cs.length + " consultas"}${cs.some(c => Date.parse(c.creada) > vistas) ? ", las nuevas están marcadas" : ""}.</p><div class="card tablewrap"><table class="consultas"><thead><tr><th>Fecha</th><th>Quién</th><th>Contacto</th><th>Tipo</th><th>Mensaje</th></tr></thead><tbody>${cs.map(c => `<tr${Date.parse(c.creada) > vistas ? ' class="nueva"' : ""}>
+    <td>${Date.parse(c.creada) > vistas ? '<span class="tag-nueva">Nueva</span><br>' : ""}${esc(new Date(c.creada).toLocaleDateString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}</td>
     <td><b>${esc(c.nombre)}</b>${c.organizacion ? `<br><span class="hint">${esc(c.organizacion)}</span>` : ""}</td>
     <td>${enlace(c.contacto)}</td><td>${esc(c.tipo || "")}</td><td class="msg">${esc(c.mensaje || "")}</td></tr>`).join("")}</tbody></table></div>`;
 }
@@ -2474,12 +2562,22 @@ else {
   if (REMOTO) {
     (BOOT.encuestas || []).forEach(s => { SYNC_H[s.id] = JSON.stringify(docDe(s)); });
     if (!(BOOT.encuestas || []).length) save(); // primera vez: guarda las encuestas de ejemplo en el sitio
-    document.querySelector(".demo").textContent = "Prototipo";
+    document.querySelector(".demo").hidden = true;
+    document.querySelector(".brand span").textContent = `${lugar()} · Panel del equipo`;
     document.querySelector('nav.tabs a[data-view="consultas"]').hidden = false;
+    contarConsultasNuevas();
+    const pv = $("#v-como"); if (pv) pv.innerHTML = `Cada encuesta tiene su propio link, por ejemplo <code id="v-link">${esc(location.host)}/e/K7Q2M9</code>, para mandar por WhatsApp, redes o un anuncio segmentado por barrio. Cada dispositivo puede responder una vez y las respuestas no se vinculan con la persona.`;
+    const pu = $("#v-ultimo"); if (pu) pu.textContent = "Lo que respondas acá se guarda como respuesta de prueba: se ve en el panel pero no cuenta en la página pública.";
+    if (location.hash === "#encuesta") renderVecino();
     const barra = document.createElement("div"); barra.className = "sesion";
-    barra.innerHTML = `<span id="sync" class="hint" aria-live="polite"></span><a class="btn sm" href="/encuestas" target="_blank" rel="noopener">Página pública</a><button class="btn sm" type="button" id="salir">Salir</button>`;
+    barra.innerHTML = `<span id="sync" class="sync" data-k="ok" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Todo guardado</span></span><button class="btn sm" type="button" id="sync-accion" hidden></button>
+      <a class="btn sm" href="/encuestas" target="_blank" rel="noopener" title="Abre la página pública en otra pestaña">Ver sitio</a><button class="btn sm salir" type="button" id="salir">Salir</button>`;
     document.querySelector("header.top .wrap").insertBefore(barra, document.querySelector("nav.tabs"));
-    $("#salir").addEventListener("click", async () => { await fetch("/api/sesion", { method: "DELETE" }).catch(() => null); location.href = "/"; });
+    document.querySelector("header.top").classList.add("con-sesion");
+    $("#salir").addEventListener("click", async () => {
+      if (syncPendiente() && !confirm("Hay cambios que todavía no se guardaron. ¿Salir igual?")) return;
+      await fetch("/api/sesion", { method: "DELETE" }).catch(() => null); location.href = "/";
+    });
     addEventListener("beforeunload", e => { if (syncPendiente()) { sincronizar(); e.preventDefault(); e.returnValue = ""; } });
   } else if (BOOT.aviso) setTimeout(() => toast(BOOT.aviso), 600);
 }
@@ -2489,6 +2587,7 @@ document.documentElement.classList.remove("cargando");
 <script>
 // Arranque: decide qué página mostrar según la dirección y trae los datos del sitio.
 (async () => {
+  window.pulsoLogin = op => login(op);
   const ruta = location.pathname.replace(/\/+$/, "") || "/", m = /^\/(e|r)\/([^/]+)$/.exec(ruta), qp = new URLSearchParams(location.search);
   const modo = ruta === "/admin" ? "admin" : m ? (m[1] === "e" ? "encuesta" : "resultados") : "portada";
   const codigo = m ? decodeURIComponent(m[2]).toUpperCase() : null;
@@ -2527,24 +2626,47 @@ document.documentElement.classList.remove("cargando");
     }
   } catch (e) { error("Sin conexión", "No pudimos conectar con el sitio. Revisá internet y probá de nuevo."); }
 
-  function login() {
-    document.body.classList.add("solo"); document.title = "Acceso del equipo · Pulso";
-    const el = document.createElement("main"); el.className = "solo-wrap";
-    el.innerHTML = `<form class="card login" novalidate><h1>Panel de Pulso</h1><p class="hint">Ingresá la contraseña del equipo.</p>
-      <label class="field" for="lg-pass">Contraseña<input id="lg-pass" type="password" autocomplete="current-password" required></label>
-      <p class="err" id="lg-err" role="alert"></p><button class="btn primary" type="submit">Entrar</button><p class="hint"><a href="/encuestas">Ir a la página pública</a></p></form>`;
-    document.body.prepend(el); document.documentElement.classList.remove("cargando");
-    const f = el.querySelector("form"), inp = f.querySelector("input"), b = f.querySelector("button"), err = el.querySelector("#lg-err");
+  // Acceso del equipo. Con {modal:true} se muestra encima del panel (sesión vencida) y no recarga: así no se pierde nada.
+  function login(op = {}) {
+    const LOGO = `<svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0f5c56"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    const form = `<form class="login" novalidate>
+      <a class="login-logo" href="/">${LOGO}<b>Pulso</b></a>
+      <h1 id="lg-tit">${op.modal ? "Tu sesión venció" : "Entrá al panel"}</h1>
+      <p class="login-sub">${op.modal ? "Volvé a entrar para guardar los cambios. Lo que hiciste sigue en esta pantalla." : "Encuestas, campo, resultados y consultas del equipo."}</p>
+      <label class="login-campo" for="lg-pass">Contraseña del equipo
+        <span class="login-pass"><input id="lg-pass" type="password" autocomplete="current-password" required aria-describedby="lg-err lg-mayus">
+        <button type="button" class="login-ver" aria-pressed="false">Mostrar</button></span></label>
+      <p class="login-mayus" id="lg-mayus" hidden>Tenés las mayúsculas activadas.</p>
+      <p class="err" id="lg-err" role="alert"></p>
+      <button class="btn primary login-entrar" type="submit">Entrar</button>
+      ${op.modal ? `<button class="btn login-salir" type="button">Salir sin guardar</button>` : `<p class="login-nota">La sesión queda abierta 7 días en este dispositivo. Si no tenés la contraseña, pedísela a quien administra Pulso en tu equipo.</p>
+      <p class="login-links"><a href="/">Volver a pulso.uno</a><a href="/encuestas">Encuestas abiertas</a></p>`}</form>`;
+    const el = document.createElement(op.modal ? "div" : "main");
+    if (op.modal) { el.className = "login-modal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "lg-tit"); el.innerHTML = form; document.body.append(el); }
+    else {
+      document.body.classList.add("solo"); document.title = "Acceso del equipo · Pulso";
+      el.className = "acceso";
+      el.innerHTML = `<aside class="acceso-marca" aria-hidden="true"><span class="acceso-palabra">PULSO</span><p>Panel del equipo</p></aside><section class="acceso-form">${form}</section>`;
+      document.body.prepend(el); document.documentElement.classList.remove("cargando");
+    }
+    const f = el.querySelector("form"), inp = f.querySelector("#lg-pass"), b = f.querySelector(".login-entrar"), err = f.querySelector("#lg-err"), ver = f.querySelector(".login-ver"), may = f.querySelector("#lg-mayus");
     inp.focus();
+    ver.addEventListener("click", () => { const v = inp.type === "password"; inp.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar" : "Mostrar"; ver.setAttribute("aria-pressed", String(v)); inp.focus(); });
+    const mayus = ev => { if (ev.getModifierState) may.hidden = !ev.getModifierState("CapsLock"); };
+    inp.addEventListener("keydown", mayus); inp.addEventListener("keyup", mayus);
+    inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); err.textContent = ""; });
+    const salir = f.querySelector(".login-salir");
+    if (salir) salir.addEventListener("click", () => { location.href = "/"; });
     f.addEventListener("submit", async ev => {
-      ev.preventDefault(); if (!inp.value) { err.textContent = "Escribí la contraseña."; return; }
-      b.disabled = true; b.textContent = "Entrando…"; err.textContent = "";
+      ev.preventDefault();
+      if (!inp.value) { err.textContent = "Escribí la contraseña."; inp.setAttribute("aria-invalid", "true"); inp.focus(); return; }
+      b.disabled = true; b.classList.add("cargando-btn"); b.textContent = "Entrando…"; err.textContent = "";
       try {
         const r = await pedir("/api/sesion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: inp.value }) });
-        if (r.ok) { location.reload(); return; }
-        err.textContent = (r.d && r.d.mensaje) || "No se pudo entrar.";
-      } catch (e) { err.textContent = "No hay conexión."; }
-      b.disabled = false; b.textContent = "Entrar"; inp.select();
+        if (r.ok) { if (op.modal) { el.remove(); op.alEntrar && op.alEntrar(); } else location.reload(); return; }
+        err.textContent = (r.d && r.d.mensaje) || "No se pudo entrar."; inp.setAttribute("aria-invalid", "true");
+      } catch (e) { err.textContent = "No hay conexión. Revisá internet y probá de nuevo."; }
+      b.disabled = false; b.classList.remove("cargando-btn"); b.textContent = "Entrar"; inp.select();
     });
   }
 })();
