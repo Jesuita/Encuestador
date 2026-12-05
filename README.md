@@ -17,6 +17,7 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 | `api/sesion.js` | Entrada y salida del panel con la contraseña del equipo |
 | `api/contacto.js` | Guarda las consultas del formulario de la landing y las lista en el panel |
 | `api/vista.js` | Sirve `/e/CÓDIGO` con la vista previa de esa encuesta para WhatsApp y redes (imagen `og.png`) |
+| `prototipo/qr.js` | Genera el código QR del link de cada encuesta (sin librerías externas) |
 | `api/generar-encuesta.js` | Asistente IA: arma un borrador de encuesta con Claude |
 | `lib/` | Acceso a la base, sesión y reglas de publicación de resultados |
 | `supabase/esquema.sql` | Tablas de la base (se corre una vez en Supabase) |

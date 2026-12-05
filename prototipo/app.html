@@ -274,6 +274,11 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .m-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .m-actions .btn.primary { margin-left: 0; }
 .linkbox { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg); }
+.qrbox { display: flex; gap: 14px; align-items: center; margin-top: 14px; }
+.qrbox p { margin: 4px 0 8px; }
+.qr-img { flex: none; width: 112px; height: 112px; border-radius: 8px; overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.qr-img svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 480px) { .qrbox { flex-direction: column; align-items: flex-start; } }
 .linkbox code { flex: 1; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 .bib-group h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 4px 0 6px; font-family: var(--body); }
 .bib-item { display: flex; gap: 10px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
@@ -1748,12 +1753,20 @@ function selectText(el) { const r = document.createRange(); r.selectNodeContents
 function confirmModal(title, text, okLabel, onOk) {
   modal(`<h2>${title}</h2><p>${text}</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary danger-fill" type="button" data-m="ok">${okLabel}</button></div>`, a => { if (a === "ok") { closeModal(); onOk(); } });
 }
+// El generador de QR (qr.js) se carga solo cuando hace falta.
+let QR_CARGA = null;
+function cargarQR() {
+  if (window.pulsoQR) return Promise.resolve();
+  return QR_CARGA ||= new Promise((ok, mal) => { const sc = document.createElement("script"); sc.src = "/qr.js"; sc.onload = ok; sc.onerror = () => { QR_CARGA = null; mal(); }; document.head.appendChild(sc); });
+}
 function linkModal(s, fresh) {
   if (!s.codigo) { modal(`<h2>Todavía no hay link</h2><p>Publicá la encuesta para generar su link.</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button></div>`); return; }
   const url = linkPublico(s);
   modal(`<h2>${fresh ? "Encuesta publicada" : "Link de la encuesta"}</h2><p>${esc(s.nombre)}</p>
     <div class="linkbox"><code id="lk-url">${url}</code><button class="btn sm" type="button" data-m="copy">Copiar</button></div>
     <div class="share-btns" style="justify-content:flex-start;margin-top:10px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(`${s.nombre}. Encuesta anónima, sumá tu opinión: ${url}`)}" target="_blank" rel="noopener">${ICON_WA}Mandar por WhatsApp</a>${navigator.share ? `<button class="btn" type="button" data-m="share">Compartir</button>` : ""}</div>
+    <div class="qrbox"><div id="lk-qr" class="qr-img" aria-label="Código QR del link"></div><div><b>Código QR</b><p class="hint">Para carteles, volantes, la vidriera o la pantalla de un canal. Lleva al mismo link.</p>
+      <div class="share-btns" style="justify-content:flex-start"><button class="btn sm" type="button" data-m="qr-png">Descargar PNG</button><button class="btn sm" type="button" data-m="qr-svg">Descargar SVG (imprenta)</button></div></div></div>
     <p class="hint">${REMOTO ? "Mandalo por WhatsApp, publicalo en redes o pegalo en un anuncio. Al pegarlo, WhatsApp y Facebook muestran el nombre de la encuesta. Cada dispositivo responde una vez y las respuestas son anónimas." : "En esta demo el link abre la encuesta en este navegador."}</p>
     <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button><a class="btn" href="${url}" target="_blank" rel="noopener">Abrir en pestaña nueva</a><button class="btn primary" type="button" data-m="open">Ver dentro del sistema</button></div>`, (a, b) => {
     if (a === "copy") {
@@ -1761,8 +1774,15 @@ function linkModal(s, fresh) {
       try { navigator.clipboard.writeText(url).then(() => { b.textContent = "Copiado"; }, fallback); } catch (e) { fallback(); }
     }
     if (a === "share") navigator.share({ title: s.nombre, url }).catch(() => {});
+    if (a === "qr-png" || a === "qr-svg") cargarQR().then(() => {
+      const png = a === "qr-png", el = document.createElement("a");
+      el.href = png ? pulsoQR.png(url, 1200) : URL.createObjectURL(new Blob([pulsoQR.svg(url)], { type: "image/svg+xml" }));
+      el.download = `qr-encuesta-${s.codigo}.${png ? "png" : "svg"}`; document.body.appendChild(el); el.click(); el.remove();
+      if (!png) setTimeout(() => URL.revokeObjectURL(el.href), 1000);
+    }, () => toast("No se pudo generar el QR. Probá de nuevo."));
     if (a === "open") { closeModal(); openVecino(s.id); }
   });
+  cargarQR().then(() => { const el = $("#lk-qr"); if (el) el.innerHTML = pulsoQR.svg(url); }, () => {});
 }
 function biblioModal(s, secId) {
   modal(`<h2>Biblioteca de preguntas</h2><p>Preguntas modelo de mediciones de gestión y electorales. Después de agregarlas las podés editar.</p>
