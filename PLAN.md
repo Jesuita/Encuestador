@@ -38,6 +38,8 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 - [ ] Editor de cuestionarios: secciones, opción única, múltiple, escala, texto, preguntas obligatorias
 - [ ] Biblioteca de preguntas modelo (gestión, problemas, imagen, intención de voto)
 - [ ] Link de respuesta con código único y anti-duplicados
+  - [x] Link abierto: una respuesta por dispositivo (marca firmada por el servidor), máximo por día desde una misma conexión configurable y respuestas sospechosas que quedan para revisar en el panel
+  - [ ] Links personales de un solo uso, para campañas con lista de contactos
 - [ ] Definición de cuotas (barrio × sexo × edad) con avance en vivo y cierre automático
 - [ ] Ponderación por post-estratificación y cálculo de margen de error
 - [ ] Panel de resultados: indicadores, ranking de problemas, mapa por barrio, cruces, evolución
@@ -213,9 +215,11 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 | 2026-12-05 | Compartir y participación: al terminar, el vecino ve cuántos respondieron («Con vos ya somos 129 vecinos, 14 de tu barrio») y botones para invitar por WhatsApp, compartir o copiar el link; antes de empezar ve cuántos ya respondieron. Los números son siempre reales: con menos de 10 respuestas se invita a ser de los primeros en vez de mostrar un número chico o inventado (inventarlo sería engañar al vecino y sesgar la encuesta). Se puede apagar en Participación. Los links `/e/CÓDIGO` muestran en WhatsApp y Facebook el nombre de la encuesta con una imagen de Pulso, y el aviso del link del panel suma «Mandar por WhatsApp». |
 | 2026-12-05 | Código QR de cada encuesta en el aviso del link del panel, con descarga en PNG (1200 px, para redes y volantes) y SVG (para imprenta). Lo genera el propio sitio, sin librerías ni servicios externos; verificado con un lector de QR en 60 links de distinto largo y con los 8 patrones de máscara. |
 | 2026-12-05 | Pantallas finales del vecino rediseñadas con las pautas de la landing: sin tarjetas ni ícono de tilde, «Gracias.» grande, un dato chico en mono, la participación real en una frase, secciones separadas por líneas finas, una sola acción fuerte (WhatsApp) y el resto como links. Los tres avisos de «pocas respuestas» quedaron en una frase. Mismo estilo para «Ya respondiste» y «Encuesta cerrada». Probado en claro y oscuro, celular, escritorio y vista previa del panel. |
+| 2026-12-05 | Respuestas repetidas y sospechosas. El link es uno por encuesta (para poder compartirlo), así que no garantiza una respuesta por persona; se suman controles: el servidor deja una marca firmada en el navegador y no acepta una segunda respuesta desde ahí (aunque se borre la marca local), el máximo por día desde una misma conexión se configura por encuesta (30 por defecto, alto porque una casa o una red de celular comparten conexión) y quedan **para revisar** las respuestas muy rápidas, con el mismo puntaje en todas las escalas o que llegan de a varias desde la misma conexión. Las marcadas no cuentan en resultados ni en el contador público hasta que el equipo decide en Resultados («Cuenta» o «Descartar»). Nueva columna `revisar` en `respuestas`: hay que volver a correr `supabase/esquema.sql`; mientras tanto el sitio funciona igual, sin marcar. Probado en local: repetida rechazada, cookie falsa ignorada, límite, las tres señales y las decisiones del panel. |
 
 
 ## 12. Próximo paso
 1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
-2. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
-3. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
+2. En Supabase, **SQL Editor**: volver a correr `supabase/esquema.sql` (suma la columna `revisar`; no borra nada).
+3. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
+4. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.

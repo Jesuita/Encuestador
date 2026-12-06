@@ -4,7 +4,7 @@ import { json, esJSON, esAdmin } from "../lib/auth.js";
 import { limpiarRespuesta } from "../lib/encuestas.js";
 
 const ESTADOS = new Set(["borrador", "campo", "cerrada"]);
-const ID = /^[A-Za-z0-9_-]{1,64}$/, CODIGO = /^[A-Z0-9]{4,12}$/;
+const ID = /^[A-Za-z0-9_-]{1,64}$/, CODIGO = /^[A-Z0-9]{4,12}$/, UUID = /^[0-9a-f-]{36}$/i;
 
 function fallo(e) {
   if (e instanceof db.ErrorBase) {
@@ -20,9 +20,9 @@ export async function GET(request) {
     const [filas, resp, config] = await Promise.all([db.listarEncuestas(), db.todasLasRespuestas(), db.leerAjuste("municipio")]);
     const por = {};
     resp.forEach(r => (por[r.encuesta_id] ||= []).push({ id: r.id, ts: Date.parse(r.creada), canal: r.canal, a: r.a,
-      ...(r.origen === "simulada" ? { sim: true } : r.origen === "prueba" ? { prueba: true } : {}) }));
+      ...(r.origen === "simulada" ? { sim: true } : r.origen === "prueba" ? { prueba: true } : {}), ...(r.revisar ? { rev: r.revisar } : {}) }));
     const encuestas = filas.map(f => ({ ...f.datos, id: f.id, codigo: f.codigo, estado: f.estado, respuestas: por[f.id] || [] }));
-    return json({ encuestas, config });
+    return json({ encuestas, config, revisar: db.columnaRevisar() });
   } catch (e) { return fallo(e); }
 }
 
@@ -51,6 +51,11 @@ export async function POST(request) {
         const filas = op.respuestas.slice(0, 5000).map(r => ({ a: limpiarRespuesta(datos, r.a) || {}, canal: String(r.canal || "Online").slice(0, 30),
           origen: r.sim ? "simulada" : "prueba", creada: Number.isFinite(r.ts) ? new Date(r.ts).toISOString() : undefined }));
         ids[op.id] = await db.insertarRespuestas(op.id, filas);
+      } else if (op.op === "revisar") {
+        // El equipo decide sobre respuestas marcadas: «cuenta» (valor null) o «descartada»
+        if (!ID.test(op.id || "") || !Array.isArray(op.ids) || ![null, "descartada"].includes(op.valor)) return json({ error: "datos", mensaje: "Pedido de revisión inválido." }, 400);
+        if (!db.columnaRevisar()) return json({ error: "sin_columna", mensaje: "Falta actualizar la base: corré otra vez supabase/esquema.sql en Supabase." }, 409);
+        await db.marcarRevision(op.id, op.ids.filter(x => typeof x === "string" && UUID.test(x)).slice(0, 5000), op.valor);
       } else if (op.op === "config") {
         const v = op.valor;
         if (!v || !Array.isArray(v.barrios) || v.barrios.length < 2) return json({ error: "datos", mensaje: "Configuración inválida." }, 400);

@@ -20,7 +20,7 @@ Plataforma para medir la opinión de los vecinos sobre la gestión municipal y l
 | `prototipo/qr.js` | Genera el código QR del link de cada encuesta (sin librerías externas) |
 | `api/generar-encuesta.js` | Asistente IA: arma un borrador de encuesta con Claude |
 | `lib/` | Acceso a la base, sesión y reglas de publicación de resultados |
-| `supabase/esquema.sql` | Tablas de la base (se corre una vez en Supabase) |
+| `supabase/esquema.sql` | Tablas de la base. Se puede volver a correr cuando cambia: solo agrega lo que falta |
 | `scripts/dev.mjs` | Servidor local que imita a Vercel, con una base en un archivo |
 | `package.json` | Dependencia del SDK de Anthropic para la función |
 | `prototipo/data/` | Catálogo de provincias y localidades y barrios precargados (con mapa) |

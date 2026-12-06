@@ -1,9 +1,9 @@
 // API pública: página principal, encuesta para responder, envío de respuestas y resultados publicados.
 import * as db from "../lib/db.js";
-import { json, esJSON, huella } from "../lib/auth.js";
-import { encuestaPublica, conteo, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales } from "../lib/encuestas.js";
+import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
+import { encuestaPublica, conteo, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
+  limiteConexion, senalesSospecha, RAFAGA } from "../lib/encuestas.js";
 
-const LIMITE_DIARIO = 30; // envíos por encuesta desde una misma conexión en 24 horas
 const CODIGO = /^[A-Z0-9]{4,12}$/;
 
 async function configPublica() {
@@ -29,7 +29,7 @@ export async function GET(request) {
       const fila = CODIGO.test(codigo) ? await db.encuestaPorCodigo(codigo) : null;
       if (!fila || fila.estado === "borrador") return json({ error: "no_existe", config }, 404);
       const filas = await db.respuestasDe(fila.id);
-      if (c) return json({ config, encuesta: encuestaPublica(fila), conteo: conteo(fila.datos, filas) });
+      if (c) return json({ config, encuesta: encuestaPublica(fila), conteo: conteo(fila.datos, filas), yaRespondio: yaRespondio(request, fila.codigo) });
       const cnt = conteo(fila.datos, filas), disponible = resultadosDisponibles(fila.datos, cnt.total);
       return json({ config, encuesta: { codigo: fila.codigo, nombre: fila.datos.nombre, descripcion: fila.datos.descripcion || "", estado: fila.estado, fin: fila.datos.config && fila.datos.config.fin },
         disponible, publicados: portada(fila.datos).resultados, faltan: Math.max(0, umbrales(fila.datos).total - cnt.total),
@@ -54,12 +54,21 @@ export async function POST(request) {
     if (fila.estado !== "campo") return json({ error: "cerrada", mensaje: "Esta encuesta ya cerró y no acepta respuestas." }, 409);
     const a = limpiarRespuesta(fila.datos, body.a);
     if (!a) return json({ error: "vacia", mensaje: "La respuesta llegó vacía." }, 400);
-    const h = huella(request, fila.id);
-    const desde = new Date(Date.now() - 864e5).toISOString();
-    if (await db.contarHuella(fila.id, h, desde) >= LIMITE_DIARIO) return json({ error: "limite", mensaje: "Recibimos muchas respuestas desde esta conexión. Probá más tarde." }, 429);
-    await db.insertarRespuestas(fila.id, [{ a, canal: "Online", origen: "web", huella: h }]);
+    const cfg = fila.datos.config || {};
+    // Una respuesta por navegador: la marca firmada que dejó el servidor la última vez
+    if (cfg.unico !== false && yaRespondio(request, fila.codigo))
+      return json({ error: "repetida", mensaje: "Ya respondiste esta encuesta desde este dispositivo." }, 409);
+    const h = huella(request, fila.id), ahora = Date.now();
+    const [hoy, recientes] = await Promise.all([
+      db.contarHuella(fila.id, h, new Date(ahora - 864e5).toISOString()),
+      db.contarHuella(fila.id, h, new Date(ahora - RAFAGA.minutos * 6e4).toISOString()),
+    ]);
+    if (hoy >= limiteConexion(fila.datos)) return json({ error: "limite", mensaje: "Recibimos muchas respuestas desde esta conexión. Probá más tarde." }, 429);
+    const senales = senalesSospecha(fila.datos, a, { segundos: Number.isFinite(+body.t) ? +body.t : NaN, recientes });
+    await db.insertarRespuestas(fila.id, [{ a, canal: "Online", origen: "web", huella: h, revisar: senales.join(" ") || null }]);
     const filas = await db.respuestasDe(fila.id);
-    const part = (fila.datos.config && fila.datos.config.participacion) || {};
-    return json({ ok: true, conteo: conteo(fila.datos, filas), resultados: part.resultados ? resultadosVecino(fila.datos, filas, a) : null });
+    const part = cfg.participacion || {};
+    return json({ ok: true, conteo: conteo(fila.datos, filas), resultados: part.resultados ? resultadosVecino(fila.datos, filas, a) : null },
+      200, { "set-cookie": cookieRespondio(request, fila.codigo) });
   } catch (e) { return errorBase(e); }
 }

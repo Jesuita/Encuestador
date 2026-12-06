@@ -763,6 +763,7 @@ header.con-sesion .wrap { row-gap: 4px; }
 function pulso(BOOT) {
 "use strict";
 const MODO = BOOT.modo, REMOTO = !!BOOT.remoto, PUBLICO = ["portada", "encuesta", "resultados"].includes(BOOT.modo);
+const REVISAR_OK = BOOT.revisar !== false; // la base ya tiene la columna para marcar respuestas
 // ---------- Configuración del municipio (se carga antes de generar los datos) ----------
 const CFG_KEY = "pulso.config.v1";
 const hash01 = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -1275,7 +1276,7 @@ const TEXT_POOL = ["Más iluminación en las calles", "Arreglar los baches de mi
 
 function defaultConfig() {
   return { objetivo: 800, canales: { online: true, presencial: false, ivr: false }, inicio: "2026-12-07", fin: "2026-12-18",
-    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 60, straight: true, unico: true, participacion: normPart(), portada: { visible: true, resultados: false } };
+    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, participacion: normPart(), portada: { visible: true, resultados: false } };
 }
 function simulate(s, n) {
   const W = {};
@@ -1435,10 +1436,12 @@ async function guardarConfigRemota(valor, aviso, out) {
 }
 function saveExtra() { try { localStorage.setItem(LSX, JSON.stringify(EXTRA)); } catch (e) { /* sin almacenamiento */ } }
 function resetExtra() { EXTRA.forEach(r => { const i = DATA.indexOf(r); if (i >= 0) DATA.splice(i, 1); }); EXTRA = []; saveExtra(); renderResults(); renderCampo(); }
-const respCount = s => s.dataset ? valid().filter(r => r.w === CUR).length : s.respuestas.length;
+// Respuestas que cuentan: las marcadas para revisar (o descartadas) quedan afuera hasta que el equipo decida.
+const cuentan = s => s.respuestas.filter(r => !r.rev);
+const respCount = s => s.dataset ? valid().filter(r => r.w === CUR).length : cuentan(s).length;
 
 // ---------- Formulario del vecino (compartido: vista previa y respuesta real) ----------
-const newRS = sid => ({ sid, step: 0, a: {}, done: false, doneN: 0 });
+const newRS = sid => ({ sid, step: 0, a: {}, done: false, doneN: 0, t0: Date.now() });
 function answered(qq, v) {
   if (qq.tipo === "mapa") return !!(v && v.b);
   if (qq.tipo === "reparto") return Array.isArray(v) && v.reduce((a, b) => a + b, 0) === 100;
@@ -1575,7 +1578,7 @@ function resultadosVecino(s, A) {
       const q = allQ(s).find(x => x.modelo === m); if (q) preguntas.push({ q, ops, val: f });
     });
   } else {
-    todas = s.respuestas;
+    todas = cuentan(s);
     const qb = allQ(s).find(q => q.perfil === "barrio");
     if (b && qb) { const bi = qb.opciones.indexOf(b.name); delBarrio = todas.filter(r => r.a[qb.id] === bi); }
     allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !esPreguntaElectoral(q)).slice(0, 3)
@@ -1688,16 +1691,23 @@ async function enviarRespuesta(root, s, st, form) {
   form.querySelector(".sv-send-err")?.remove();
   btn.disabled = true; btn.textContent = "Enviando…";
   try {
-    const r = await fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: s.codigo, a: st.a }) });
+    const r = await fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: s.codigo, a: st.a, t: Math.round((Date.now() - (st.t0 || Date.now())) / 1000) }) });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
+    if (r.status === 409 && data && data.error === "repetida") { marcarRespondida(s); renderYaRespondio(root, s); arriba(root, "solo"); return; }
     if (!r.ok || !data || !data.ok) throw new Error((data && data.mensaje) || "No se pudo enviar la respuesta. Probá de nuevo.");
     s._vres = data.resultados; s._conteo = data.conteo;
-    try { localStorage.setItem("pulso.resp." + s.codigo, String(Date.now())); } catch (e) { /* sin almacenamiento */ }
+    marcarRespondida(s);
     st.done = true; renderRespondent(root, s, "solo", st); arriba(root, "solo");
   } catch (e) {
     btn.disabled = false; btn.textContent = "Enviar respuestas";
     nav.insertAdjacentHTML("beforebegin", `<p class="err sv-send-err" role="alert">${esc(e instanceof TypeError ? "No hay conexión. Revisá internet y probá de nuevo." : e.message)}</p>`);
   }
+}
+function marcarRespondida(s) { try { localStorage.setItem("pulso.resp." + s.codigo, String(Date.now())); } catch (e) { /* sin almacenamiento */ } }
+function pieFin(s) { return `<div class="fin-pie">${s.config.portada.resultados ? `<a class="fin-link" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : ""}<a class="fin-link" href="/encuestas">Ver otras encuestas</a></div>`; }
+function renderYaRespondio(root, s) {
+  root.innerHTML = `<div class="fin">${finCabecera("Ya respondiste desde este dispositivo", "Gracias.", lineaParticipacion(s, {}, false))}${compartirHTML(s)}${pieFin(s)}</div>`;
+  conectarCompartir(root, s);
 }
 function arriba(root, mode) {
   if (mode === "preview") { root.scrollTop = 0; return; }
@@ -2353,10 +2363,14 @@ function configHTML(s) {
       ${active.length && c.objetivo / cells < 10 ? `<div class="hint warn-text">▲ Menos de 10 casos por celda: conviene subir la muestra o usar menos cuotas.</div>` : ""}
       ${chk("ponderar", c.ponderar, "Ponderar resultados según el censo")}
     </fieldset>
-    <fieldset><legend>Control de calidad</legend>
-      <label class="field">Tiempo mínimo de respuesta (segundos)<input type="number" min="0" step="10" data-cfg="minSeg" value="${c.minSeg}"></label>
-      ${chk("straight", c.straight, "Descartar respuestas con el mismo valor en todas las preguntas")}
-      ${chk("unico", c.unico, "Un código único por persona (evita respuestas duplicadas)")}
+    <fieldset><legend>Respuestas repetidas y sospechosas</legend>
+      ${chk("unico", c.unico !== false, "Una respuesta por dispositivo")}
+      <div class="hint">Si ya respondió desde ese celular o computadora, se le avisa y no puede volver a enviar. Con una ventana de incógnito u otro dispositivo se puede esquivar: por eso también se marcan las sospechosas.</div>
+      <label class="field">Máximo de respuestas por día desde una misma conexión<input type="number" min="3" step="1" data-cfg="limiteConexion" value="${c.limiteConexion || 30}"></label>
+      <div class="hint">Una casa, una oficina o una red de celular pueden compartir conexión: no lo bajes demasiado.</div>
+      <label class="field">Tiempo mínimo para completarla (segundos)<input type="number" min="0" step="5" data-cfg="minSeg" value="${c.minSeg}"></label>
+      ${chk("straight", c.straight, "Marcar las que ponen el mismo puntaje en todas las escalas")}
+      <div class="hint">Quedan para revisar las que se completan en menos tiempo que el mínimo, las que ponen el mismo puntaje en todo y las que llegan de a varias seguidas desde la misma conexión (más de 2 en 10 minutos). No cuentan en los resultados ni en el contador público hasta que las revises en Resultados.</div>
     </fieldset></div>`;
 }
 function choiceChart(qq, R) {
@@ -2402,8 +2416,38 @@ function textList(qq, R) {
   if (!t.length) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
   return `<p class="sub">${fmt(t.length)} respuestas · las más recientes</p><ul class="textlist">${t.slice(0, 6).map(r => `<li>${esc(r.a[qq.id])}</li>`).join("")}</ul>`;
 }
+const SENAL = { rapida: "Muy rápida", plana: "Mismo puntaje en todo", rafaga: "Varias seguidas desde la misma conexión" };
+function revisarHTML(s) {
+  const pend = s.respuestas.filter(r => r.rev && r.rev !== "descartada").sort((a, b) => b.ts - a.ts), desc = s.respuestas.filter(r => r.rev === "descartada");
+  if (!pend.length && !desc.length) return "";
+  const hora = ts => new Date(ts).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const filas = pend.slice(0, 50).map(r => `<tr><td>${hora(r.ts)}</td><td>${r.rev.split(" ").map(k => esc(SENAL[k] || k)).join(", ")}</td>
+    <td class="n"><button class="btn sm" type="button" data-act="rev-ok" data-rid="${esc(r.id)}">Cuenta</button> <button class="btn sm" type="button" data-act="rev-no" data-rid="${esc(r.id)}">Descartar</button></td></tr>`).join("");
+  return `<div class="card" style="margin-bottom:12px"><h2>Para revisar${pend.length ? `: ${fmt(pend.length)}` : ""}</h2>
+    <p class="sub">Estas respuestas no cuentan en los resultados ni en el contador público hasta que decidas. Muchas marcadas juntas a la misma hora suelen ser alguien respondiendo varias veces.</p>
+    ${pend.length ? `<div class="tablewrap"><table><thead><tr><th>Llegó</th><th>Por qué</th><th></th></tr></thead><tbody>${filas}</tbody></table></div>
+    ${pend.length > 50 ? `<p class="hint">Se muestran las 50 más recientes.</p>` : ""}
+    <div class="addrow"><button class="btn sm" type="button" data-act="rev-ok-todas">Contar todas</button><button class="btn sm" type="button" data-act="rev-no-todas">Descartar todas</button></div>` : ""}
+    ${desc.length ? `<p class="hint">${fmt(desc.length)} ${desc.length === 1 ? "descartada" : "descartadas"}. <button class="btn sm" type="button" data-act="rev-recuperar">Volver a contarlas</button></p>` : ""}
+    ${REVISAR_OK ? "" : `<div class="banner">Para poder marcar respuestas, falta actualizar la base: corré otra vez <code>supabase/esquema.sql</code> en Supabase.</div>`}</div>`;
+}
+async function decidirRevision(s, ids, valor) {
+  if (!ids.length) return;
+  const rs = s.respuestas.filter(r => ids.includes(r.id)), antes = rs.map(r => r.rev);
+  rs.forEach(r => { if (valor) r.rev = valor; else delete r.rev; }); renderAdmin();
+  if (!REMOTO) { save(); return; }
+  try {
+    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops: [{ op: "revisar", id: s.id, ids, valor }] }) });
+    let data = null; try { data = await r.json(); } catch (e) { data = null; }
+    if (!r.ok) throw Object.assign(new Error((data && data.mensaje) || `error ${r.status}`), { status: r.status });
+    toast(valor ? `${ids.length === 1 ? "Respuesta descartada" : fmt(ids.length) + " respuestas descartadas"}.` : `${ids.length === 1 ? "La respuesta cuenta" : fmt(ids.length) + " respuestas cuentan"} en los resultados.`);
+  } catch (e) {
+    rs.forEach((r, i) => { if (antes[i]) r.rev = antes[i]; else delete r.rev; }); renderAdmin();
+    if (e.status === 401) reentrar(); else toast(`No se pudo guardar: ${e instanceof TypeError ? "sin conexión" : e.message}.`);
+  }
+}
 function resultsHTML(s) {
-  const R = s.respuestas, n = R.length, obj = s.config.objetivo || 1;
+  const R = cuentan(s), n = R.length, obj = s.config.objetivo || 1;
   const lastTs = n ? Math.max(...R.map(r => r.ts)) : 0;
   const moe = n ? 1.96 * Math.sqrt(.25 / n) : 0;
   const head = `<div class="ed-top"><button class="btn ghost" type="button" data-act="back">← Encuestas</button><span class="pill ${s.estado}">${ESTADOS[s.estado]}</span><span class="spacer"></span>
@@ -2414,9 +2458,10 @@ function resultsHTML(s) {
       <div class="card kpi c4"><div class="label">Margen de error actual</div><div class="big">${n ? "±" + pts(moe) : "—"}<small>${n ? " pts" : ""}</small></div><div class="foot">95% de confianza, caso más desfavorable</div></div>
       <div class="card kpi c4"><div class="label">Última respuesta</div><div class="big" style="font-size:24px;margin-top:10px">${n ? new Date(lastTs).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</div><div class="foot">${s.estado === "campo" ? "Recibiendo respuestas" : s.estado === "cerrada" ? "Encuesta cerrada" : "Borrador: todavía no se publicó"}</div></div>
     </div>`;
-  if (!n) return head + `<div class="card empty">Todavía no hay respuestas. Respondé con «Abrir como vecino» o simulá respuestas para ver cómo se arma el informe.</div>`;
+  const rev = revisarHTML(s);
+  if (!n) return head + rev + `<div class="card empty">Todavía no hay respuestas. Respondé con «Abrir como vecino» o simulá respuestas para ver cómo se arma el informe.</div>`;
   let k = 0;
-  return head + `<div class="grid">${allQ(s).map(qq => { k++; return `<div class="card c6"><div class="side-label">P${k} · ${TIPOS[qq.tipo]}</div><h2 style="margin-top:4px">${esc(qq.texto || "Pregunta sin texto")}</h2>${qq.tipo === "escala" ? scaleChart(qq, R) : qq.tipo === "texto" ? textList(qq, R) : qq.tipo === "mapa" ? mapaChart(qq, R) : qq.tipo === "reparto" ? repartoChart(qq, R) : choiceChart(qq, R)}</div>`; }).join("")}</div>`;
+  return head + rev + `<div class="grid">${allQ(s).map(qq => { k++; return `<div class="card c6"><div class="side-label">P${k} · ${TIPOS[qq.tipo]}</div><h2 style="margin-top:4px">${esc(qq.texto || "Pregunta sin texto")}</h2>${qq.tipo === "escala" ? scaleChart(qq, R) : qq.tipo === "texto" ? textList(qq, R) : qq.tipo === "mapa" ? mapaChart(qq, R) : qq.tipo === "reparto" ? repartoChart(qq, R) : choiceChart(qq, R)}</div>`; }).join("")}</div>`;
 }
 
 // ---------- Admin: eventos ----------
@@ -2492,6 +2537,9 @@ AD.addEventListener("click", e => {
     case "close-s": s.estado = "cerrada"; done(); toast("Encuesta cerrada: ya no acepta respuestas."); break;
     case "reopen": s.estado = "campo"; done(); toast("Encuesta reabierta."); break;
     case "simular": simulate(s, 50); done(); toast("Se agregaron 50 respuestas simuladas."); break;
+    case "rev-ok": case "rev-no": decidirRevision(s, [b.dataset.rid], act === "rev-no" ? "descartada" : null); break;
+    case "rev-ok-todas": case "rev-no-todas": decidirRevision(s, s.respuestas.filter(r => r.rev && r.rev !== "descartada").map(r => r.id), act === "rev-no-todas" ? "descartada" : null); break;
+    case "rev-recuperar": decidirRevision(s, s.respuestas.filter(r => r.rev === "descartada").map(r => r.id), null); break;
     case "add-sec": s.secciones.push({ id: uid(), titulo: `Sección ${s.secciones.length + 1}`, preguntas: [] }); done(); break;
     case "sec-up": case "sec-down": { const i = s.secciones.indexOf(sec); swap(s.secciones, i, act === "sec-up" ? i - 1 : i + 1); done(); break; }
     case "sec-del": {
@@ -2637,12 +2685,12 @@ function renderResultadosPublicos(d) {
 function renderEncuestaPublica() {
   const s = SURVEYS[0];
   marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>Encuesta anónima de ${esc(lugar())}</span><a href="/encuestas">Otras encuestas</a></p>`);
-  const root = $("#solo"), yaRespondio = s && (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })();
+  // Ya respondió: marca de este navegador o la cookie firmada que dejó el servidor (sobrevive si se borra la otra)
+  const root = $("#solo"), yaRespondio = s && (BOOT.yaRespondio || (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })());
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="/encuestas">Ver encuestas abiertas</a></div>`; return; }
   document.title = s.nombre; s._conteo = BOOT.conteo || null;
-  const pie = `<div class="fin-pie">${s.config.portada.resultados ? `<a class="fin-link" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : ""}<a class="fin-link" href="/encuestas">Ver otras encuestas</a></div>`;
-  if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pie}</div>`;
-  else if (yaRespondio && s.config.unico !== false) root.innerHTML = `<div class="fin">${finCabecera("Ya respondiste desde este dispositivo", "Gracias.", lineaParticipacion(s, {}, false))}${compartirHTML(s)}${pie}</div>`, conectarCompartir(root, s);
+  if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pieFin(s)}</div>`;
+  else if (yaRespondio && s.config.unico !== false) renderYaRespondio(root, s);
   else renderRespondent(root, s, "solo", newRS(s.id));
 }
 
@@ -2721,10 +2769,10 @@ document.documentElement.classList.remove("cargando");
       const r = await pedir("/api/admin");
       if (r.status === 401) { login(); return; }
       if (!r.ok) { error("No se pudo abrir el panel", (r.d && r.d.mensaje) || "Probá de nuevo en unos minutos."); return; }
-      pulso({ modo, remoto: true, encuestas: r.d.encuestas, config: r.d.config });
+      pulso({ modo, remoto: true, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar });
     } else if (modo === "encuesta") {
       const r = await pedir("/api/publico?c=" + encodeURIComponent(codigo));
-      pulso({ modo, remoto: true, config: r.d && r.d.config, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null });
+      pulso({ modo, remoto: true, config: r.d && r.d.config, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });
     } else if (modo === "resultados") {
       const r = await pedir("/api/publico?r=" + encodeURIComponent(codigo));
       pulso({ modo, remoto: true, config: r.d && r.d.config, datos: r.ok ? r.d : null });

@@ -20,6 +20,9 @@ create table if not exists public.respuestas (
   huella      text,
   creada      timestamptz not null default now()
 );
+-- Respuestas sospechosas (muy rápidas, mismo puntaje en todo, ráfaga desde una conexión): quedan fuera de los
+-- resultados hasta que el equipo decida. null = cuenta; "rapida plana rafaga" = para revisar; "descartada".
+alter table public.respuestas add column if not exists revisar text;
 create index if not exists respuestas_encuesta_idx on public.respuestas (encuesta_id, creada);
 create index if not exists respuestas_huella_idx on public.respuestas (encuesta_id, huella, creada);
 
