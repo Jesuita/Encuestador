@@ -187,7 +187,7 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - **Rol dentro de cada organización**: *dueño* (todo, incluido invitar y quitar gente), *editor* (arma encuestas, ve resultados y revisa respuestas), *lector* (solo resultados).
 - **Sin registro abierto** (decidido el 2026-12-07): el equipo de Pulso crea las organizaciones y las cuentas, y arma y publica las encuestas. Los clientes entran solo por invitación. Nadie puede inscribirse por su cuenta.
 - **Equipo de Pulso** (superadministrador): ve y da soporte a todas las organizaciones, verifica las que son quienes dicen ser, puede suspender una y ve las consultas de la landing.
-- **Cuentas con Supabase Auth** (ya usamos Supabase, es gratis hasta 50.000 usuarios activos por mes y trae registro, verificación de email, recuperar contraseña y Google). Las funciones de Vercel siguen siendo la única puerta a los datos: verifican quién es el usuario y qué rol tiene en esa organización antes de leer o escribir.
+- **Cuentas propias en nuestra base** (decidido el 2026-12-07, en lugar de Supabase Auth): tablas `usuarios`, `tokens_usuario` e `intentos` en Supabase, contraseñas con scrypt y sesiones con cookie firmada, todo dentro de las funciones de Vercel. Así se prueba entero en la computadora, los correos salen con nuestra marca y no dependemos de la configuración de Supabase Auth. Las funciones siguen siendo la única puerta a los datos: verifican quién es la persona y qué puede hacer antes de leer o escribir.
 - Los links de encuesta (`/e/CÓDIGO`) y de resultados (`/r/CÓDIGO`) no cambian: el código ya es único en toda la plataforma.
 
 **Etapa 1. Organizaciones (multi-cliente)**
@@ -201,14 +201,16 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - Se puede usar sola: alcanza para atender a varios clientes si solo entra el equipo de Pulso.
 
 **Etapa 2. Cuentas con email y contraseña**
-- [ ] Registro con email y contraseña (mínimo 10 caracteres, se rechazan contraseñas filtradas conocidas)
-- [ ] Verificación del email: la cuenta no entra al panel hasta confirmar desde el correo
-- [ ] Ingreso, salida, «Olvidé mi contraseña» (link por email que vence en 1 hora) y cambiar contraseña desde el perfil
-- [ ] Sesión en cookie firmada que la página no puede leer, como hoy; se cierra sola por inactividad
-- [ ] Límite de intentos de ingreso y de pedidos de recuperación por email y por conexión
-- [ ] Correos en castellano con la marca de Pulso, enviados desde `pulso.uno` (proveedor de envío con registros SPF y DKIM en DonWeb, sin tocar el correo actual)
-- [ ] El equipo de Pulso pasa a cuentas propias; se retira `ADMIN_PASSWORD`
-- [ ] Sin botón «Crear cuenta»: las cuentas se crean por invitación (Etapa 4)
+- [x] Cuentas con email y contraseña (mínimo 10 caracteres; se rechazan las que aparecen en filtraciones conocidas, consultando Have I Been Pwned sin mandar la contraseña)
+- [x] Verificación del email: la cuenta se crea sin contraseña y se activa eligiéndola desde el link del correo (vence en 7 días)
+- [x] Ingreso, salida, «¿Olvidaste tu contraseña?» (link por email que vence en 1 hora) y cambiar contraseña desde «Mi cuenta»
+- [x] Sesión en cookie firmada que la página no puede leer; se cierra sola tras 3 días sin uso (30 días como máximo). Cambiar la contraseña cierra las demás sesiones
+- [x] Límite de intentos: 5 ingresos fallidos por email o 30 por conexión cada 15 minutos; 3 pedidos de recuperación por email o 10 por conexión por hora
+- [x] Correos en castellano con la marca de Pulso (Resend). Mientras no esté configurado, el panel muestra el link para copiarlo y mandarlo a mano
+- [ ] Configurar Resend y los registros DNS de `pulso.uno` en DonWeb (lo hace el dueño de las cuentas)
+- [x] «Mi cuenta» en el panel: nombre, cambiar contraseña y equipo de Pulso (agregar personas, reenviar link, desactivar)
+- [ ] El equipo de Pulso pasa a cuentas propias; se retira `ADMIN_PASSWORD` (lo hace el dueño, cuando todos entren con su cuenta)
+- [x] Sin botón «Crear cuenta»: solo el equipo de Pulso crea cuentas desde el panel
 
 **Etapa 2 bis. Registro abierto sin abuso**: descartada al decidir que no hay registro abierto. Si algún día se abre, recuperar de la bitácora del 2026-12-07: anti-robots, límites del plan gratuito, organizaciones verificadas, direcciones reservadas, denuncias y suspensión.
 
@@ -232,9 +234,11 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 **Cómo se prueba cada etapa:** en local con usuarios de prueba (dueño, editor y lector de dos organizaciones distintas), comprobando que nadie ve ni toca lo de otra organización, tanto desde las pantallas como llamando directo a la API. Después, en producción con cuentas reales del equipo.
 
 **Lo que tiene que hacer el dueño de las cuentas** (no lo puedo hacer yo)
-- Supabase → Authentication: dirección del sitio y direcciones de retorno permitidas, y activar el proveedor de email
-- Cuenta en un proveedor de envío de correos (propuesta: Resend, 3.000 por mes gratis) y cargar sus registros DNS en DonWeb; la clave va directo a Vercel
-- Para Google: crear el cliente OAuth en Google Cloud Console y pegar sus datos en Supabase
+- Correr otra vez `supabase/esquema.sql` en Supabase (crea `usuarios`, `tokens_usuario` e `intentos`)
+- Cuenta en Resend (3.000 correos por mes gratis): agregar el dominio `pulso.uno`, cargar en DonWeb los registros DNS que indica (SPF y DKIM, sin tocar el correo actual) y poner la clave en Vercel como `RESEND_API_KEY`. Opcional: `CORREO_REMITENTE` (por defecto «Pulso <no-responder@pulso.uno>»)
+- Opcional: `SESSION_SECRET` en Vercel, un texto largo al azar, para firmar las sesiones
+- Cuando cada persona del equipo entre con su cuenta: borrar `ADMIN_PASSWORD` de Vercel
+- Para Google (Etapa 3): crear el cliente OAuth en Google Cloud Console y cargar sus datos en Vercel
 
 ### Fase 3: Piloto (semanas 9–12)
 - [ ] Primera medición real con cliente piloto
@@ -290,10 +294,11 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 | 2026-12-07 | Rediseño de la encuesta que ve el vecino, con el mismo lenguaje de la pantalla final: el nombre de la encuesta en letra grande, los datos reales en letra mono chica (sin pastillitas), las preguntas sin tarjetas y separadas por una línea, opciones más grandes y una sola barra de vidrio abajo con el botón para seguir. Probado en celular y escritorio, claro y oscuro, y en la vista previa del editor. |
 | 2026-12-07 | El panel real ya no muestra números inventados: Resultados y Campo y cuotas se arman con las respuestas de las encuestas de la organización. Se elige la encuesta arriba; las tarjetas aparecen solo si la encuesta tiene la pregunta correspondiente (gestión, imagen, principal problema, servicios, continuidad; barrio, sexo y edad para ponderar y filtrar). Barrios con menos de 10 casos quedan en gris. La evolución compara encuestas de gestión. La ficha avisa cuántas respuestas son de prueba o simuladas y cuántas no se pudieron ponderar. Cuotas: objetivo de la encuesta repartido por población de barrio y edad. Sin encuestas o sin respuestas, un aviso en vez del tablero. El modo demostración sigue igual. Probado en local con 300 respuestas simuladas. |
 | 2026-12-07 | Fotos de candidatos en las opciones (preguntas de opción única o múltiple): en el editor, «+ Fotos de candidatos» agrega un círculo para subir la foto de cada opción. El navegador la recorta al cuadrado (un poco hacia arriba, donde suele estar la cara) y la achica a 256 × 256 (unos 2 a 25 KB); se guarda dentro de la encuesta, sin cambios en la base. Se recomienda subir 400 × 400 o más; si es más chica avisa. «Otro», «En blanco», «No sé» y parecidas van sin foto, y el editor avisa si a algún candidato le falta foto, para no favorecer a nadie. El vecino ve la foto en un círculo de 52 px al lado del nombre; Resultados la muestra al lado de cada barra. El servidor solo acepta imágenes chicas embebidas. Probado en local. |
+| 2026-12-07 | Etapa 2 de cuentas: cada persona del equipo entra con su email y su contraseña. Cuentas propias en nuestra base (no Supabase Auth): contraseñas con scrypt, rechazo de contraseñas filtradas, sesión firmada que se cierra sola tras 3 días sin uso, límite de intentos, «¿Olvidaste tu contraseña?» y links de un solo uso por correo (Resend; sin configurar, el panel muestra el link para copiarlo). «Mi cuenta» en el panel con nombre, cambiar contraseña y equipo de Pulso. La contraseña del equipo sigue funcionando hasta borrar `ADMIN_PASSWORD`. Probado en local: alta, link usado dos veces, contraseña filtrada y corta, recuperar, cambiar contraseña cerrando la otra sesión y bloqueo tras 5 intentos. Requiere correr `supabase/esquema.sql`. |
 
 ## 12. Próximo paso
 1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
 2. Abrir el panel una vez para que se cree la organización con lo existente; revisar en Configuración su nombre y su dirección pública.
 3. Configurar Alta Gracia, publicar una encuesta real (con «¿Vivís en Alta Gracia?» activado) y probarla desde varios celulares; mirar en Resultados de qué provincias llegan las respuestas.
-4. Definir qué ve el cliente cuando entra (propuesta: solo resultados y avance de sus encuestas) y arrancar la Etapa 2 (cuentas con email y contraseña, por invitación).
+4. Cuentas (Etapa 2): correr `supabase/esquema.sql`, entrar con la contraseña del equipo y en «Crear mi cuenta» crear la tuya (sin Resend, el link aparece en pantalla para copiarlo). Después configurar Resend y, cuando todos tengan cuenta, borrar `ADMIN_PASSWORD` de Vercel. Luego, Etapa 4: definir qué ve el cliente (propuesta: solo resultados y avance de sus encuestas) e invitaciones con roles.
 5. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.

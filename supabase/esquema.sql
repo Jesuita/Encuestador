@@ -90,3 +90,40 @@ revoke all on public.organizaciones, public.encuestas, public.respuestas, public
 -- Los proyectos nuevos de Supabase no dan permisos automáticos sobre tablas nuevas: se los damos solo a la clave de servicio.
 grant usage on schema public to service_role;
 grant select, insert, update, delete on public.organizaciones, public.encuestas, public.respuestas, public.ajustes, public.contactos to service_role;
+
+-- ---------- Cuentas del equipo (Etapa 2) ----------
+-- Cada persona entra con su email y su contraseña. La contraseña se guarda solo como hash (scrypt, en las funciones).
+create table if not exists public.usuarios (
+  id             uuid primary key default gen_random_uuid(),
+  email          text unique not null check (email = lower(email)),
+  nombre         text,
+  hash           text,                         -- null hasta que la persona elige su contraseña desde el link del correo
+  verificado     timestamptz,                  -- cuándo confirmó el email (al usar el link)
+  superadmin     boolean not null default false, -- equipo de Pulso: ve todas las organizaciones
+  activo         boolean not null default true,
+  version        integer not null default 1,   -- sube al cambiar la contraseña: cierra las demás sesiones
+  creado         timestamptz not null default now(),
+  ultimo_ingreso timestamptz
+);
+-- Links de un solo uso: alta de cuenta (7 días) y recuperar contraseña (1 hora). Se guarda el hash del token.
+create table if not exists public.tokens_usuario (
+  id         text primary key,
+  usuario_id uuid not null references public.usuarios (id) on delete cascade,
+  tipo       text not null check (tipo in ('alta', 'recuperar')),
+  vence      timestamptz not null,
+  usado      timestamptz,
+  creado     timestamptz not null default now()
+);
+create index if not exists tokens_usuario_idx on public.tokens_usuario (usuario_id);
+-- Intentos de ingreso fallidos y pedidos de recuperación, para frenar ataques. Se pueden borrar cuando se quiera.
+create table if not exists public.intentos (
+  clave  text not null,
+  creada timestamptz not null default now()
+);
+create index if not exists intentos_idx on public.intentos (clave, creada);
+
+alter table public.usuarios       enable row level security;
+alter table public.tokens_usuario enable row level security;
+alter table public.intentos       enable row level security;
+revoke all on public.usuarios, public.tokens_usuario, public.intentos from anon, authenticated;
+grant select, insert, update, delete on public.usuarios, public.tokens_usuario, public.intentos to service_role;

@@ -288,6 +288,24 @@ span.ch-foto { background: none; }
 .cfg fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin: 0; display: grid; gap: 10px; align-content: start; background: var(--surface); min-width: 0; }
 .cfg legend { font-family: var(--display); font-weight: 700; font-size: 14px; padding: 0 4px; }
 .cfg2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.linkbtn.danger { color: var(--crit); }
+.cta { display: grid; gap: 12px; }
+.cta-mail { font-family: var(--mono); font-size: 13.5px; color: var(--fg) !important; margin-top: -6px !important; }
+.cta-sec { display: grid; gap: 8px; }
+.cta-fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cta-clave summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: 14px; }
+.cta-clave form { display: grid; gap: 8px; margin-top: 10px; }
+.cta-h { font-size: 15px; margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.cta-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.cta-tabla td { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.cta-tabla small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+.cta-acc { text-align: right; }
+.cta-acc .linkbtn { display: block; margin-left: auto; font-size: 12.5px; text-align: right; }
+.cta-alta { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 8px; align-items: end; }
+@media (max-width: 560px) { .cta-alta { grid-template-columns: 1fr; } .cta-tabla td { display: block; padding: 4px 0; border: 0; } .cta-tabla tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } .cta-acc { text-align: left; } .cta-acc .linkbtn { margin-left: 0; text-align: left; } }
+.cta-ok { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; color: var(--fg) !important; display: grid; gap: 8px; }
+.cta-ok p { color: var(--fg); }
+.btn.cta-crear { border-color: var(--warn); color: var(--warn); }
 .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .field input { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); color: var(--fg); font-weight: 500; min-width: 0; }
 .hint { font-size: 12px; color: var(--muted); }
@@ -650,6 +668,11 @@ html.cargando body { visibility: hidden; }
 .login-salir { min-height: 44px; }
 .cargando-btn { cursor: progress; opacity: .85; }
 .login-nota { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.login-in { width: 100%; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font-weight: 400; }
+.login-in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.login-in[aria-invalid="true"] { border-color: var(--crit); }
+.login-ok { color: var(--fg); background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.login-cuenta { font-family: var(--mono); font-size: 14px; color: var(--fg); margin-top: -4px !important; }
 .login-links { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; }
 .login-links a { color: var(--accent); font-weight: 600; text-decoration: none; }
 .login-links a:hover { text-decoration: underline; }
@@ -2050,6 +2073,103 @@ M.addEventListener("click", e => {
 addEventListener("keydown", e => { if (e.key === "Escape" && !M.hidden) closeModal(); if (e.key === "Escape") document.querySelectorAll("details.more[open]").forEach(d => d.removeAttribute("open")); });
 document.addEventListener("click", e => document.querySelectorAll("details.more[open]").forEach(d => { if (!d.contains(e.target)) d.removeAttribute("open"); }));
 function selectText(el) { const r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+// ---------- Mi cuenta y equipo de Pulso ----------
+async function cuentaPost(datos) {
+  const r = await fetch("/api/cuenta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(datos) });
+  let d = null; try { d = await r.json(); } catch (e) { d = null; }
+  if (r.status === 401) reentrar();
+  return { ok: r.ok, status: r.status, d: d || {} };
+}
+const fechaCorta = iso => iso ? new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }) : "";
+function etiquetaCuenta() { const u = BOOT.usuario; return u ? (u.nombre || u.email.split("@")[0]) : "Crear mi cuenta"; }
+function cuentaModal() {
+  const u = BOOT.usuario;
+  const perfil = u ? `<h2>Mi cuenta</h2><p class="cta-mail">${esc(u.email)}</p>
+    <div class="cta-sec"><label class="field">Nombre<input id="cta-nombre" value="${esc(u.nombre || "")}" maxlength="80" autocomplete="name"></label>
+      <div class="cta-fila"><button class="btn sm" type="button" data-m="nombre">Guardar nombre</button><span class="hint" id="cta-nombre-ok" role="status"></span></div></div>
+    <details class="cta-sec cta-clave"><summary>Cambiar contraseña</summary>
+      <form id="cta-clave" onsubmit="return false"><input type="email" autocomplete="username" value="${esc(u.email)}" hidden readonly>
+      <label class="field">Contraseña actual<input id="cta-actual" type="password" autocomplete="current-password"></label>
+      <label class="field">Contraseña nueva<input id="cta-nueva" type="password" autocomplete="new-password" minlength="10"></label>
+      <label class="field">Repetila<input id="cta-nueva2" type="password" autocomplete="new-password"></label>
+      <p class="hint">Al menos 10 caracteres. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
+      <div class="cta-fila"><button class="btn sm primary" type="button" data-m="clave">Cambiar contraseña</button><span class="hint" id="cta-clave-ok" role="status"></span></div></form></details>`
+    : `<h2>Cuentas del equipo</h2><p>Entraste con la contraseña del equipo. Creá tu cuenta con tu email: te llega un link para elegir tu contraseña. Cuando todo el equipo tenga la suya, sacá <code>ADMIN_PASSWORD</code> de Vercel y esa contraseña deja de funcionar.</p>`;
+  modal(`<div class="cta">${perfil}
+    <h3 class="cta-h">Equipo de Pulso</h3>
+    <p class="hint">Ven y administran todas las organizaciones. Las cuentas de los clientes llegan más adelante, con invitaciones y roles.${BOOT.correo ? "" : " <b>El envío de correos todavía no está configurado:</b> los links aparecen acá para copiarlos y mandarlos a mano."}</p>
+    <div id="cta-equipo" class="cta-equipo"><p class="hint">Cargando…</p></div>
+    <div class="cta-alta"><label class="field">Email<input id="cta-email" type="email" autocomplete="off" spellcheck="false" placeholder="nombre@ejemplo.com"></label>
+      <label class="field">Nombre<input id="cta-alta-nombre" maxlength="80" autocomplete="off" placeholder="Opcional"></label>
+      <button class="btn sm primary" type="button" data-m="alta">${u ? "Agregar persona" : "Crear cuenta"}</button></div>
+    <p class="err" id="cta-err" role="alert"></p>
+    <div id="cta-link"></div>
+    <div class="m-actions">${u ? `<button class="btn" type="button" data-m="salir">Salir de la cuenta</button>` : ""}<button class="btn primary" type="button" data-m="cancel">Cerrar</button></div></div>`, async (a, b) => {
+    const err = $("#cta-err"); err.textContent = "";
+    const ocupado = async fn => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
+    if (a === "nombre") await ocupado(async () => {
+      const r = await cuentaPost({ op: "perfil", nombre: $("#cta-nombre").value });
+      if (!r.ok) { err.textContent = r.d.mensaje || "No se pudo guardar."; return; }
+      BOOT.usuario = r.d.usuario; $("#cuenta").textContent = etiquetaCuenta(); $("#cta-nombre-ok").textContent = "Guardado."; cargarEquipo();
+    });
+    else if (a === "clave") await ocupado(async () => {
+      const act = $("#cta-actual"), n1 = $("#cta-nueva"), n2 = $("#cta-nueva2"), ok = $("#cta-clave-ok"); ok.textContent = "";
+      if (!act.value) { err.textContent = "Escribí tu contraseña actual."; act.focus(); return; }
+      if (n1.value.length < 10) { err.textContent = "La contraseña nueva tiene que tener al menos 10 caracteres."; n1.focus(); return; }
+      if (n1.value !== n2.value) { err.textContent = "Las dos contraseñas nuevas no coinciden."; n2.focus(); return; }
+      const r = await cuentaPost({ op: "cambiar-clave", actual: act.value, nueva: n1.value });
+      if (!r.ok) { err.textContent = r.d.mensaje || "No se pudo cambiar."; return; }
+      act.value = n1.value = n2.value = ""; ok.textContent = r.d.mensaje;
+    });
+    else if (a === "alta") await ocupado(async () => {
+      const em = $("#cta-email"), email = em.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err.textContent = "Revisá el email."; em.focus(); return; }
+      const r = await cuentaPost({ op: "equipo-alta", email, nombre: $("#cta-alta-nombre").value });
+      if (!r.ok) { err.textContent = r.d.mensaje || "No se pudo crear la cuenta."; return; }
+      em.value = $("#cta-alta-nombre").value = "";
+      mostrarLink(r.d, email); cargarEquipo();
+    });
+    else if (a === "reenviar") await ocupado(async () => {
+      const r = await cuentaPost({ op: "equipo-reenviar", id: b.dataset.id });
+      if (!r.ok) { err.textContent = r.d.mensaje || "No se pudo mandar."; return; }
+      mostrarLink(r.d, b.dataset.email);
+    });
+    else if (a === "activo") await ocupado(async () => {
+      const r = await cuentaPost({ op: "equipo-activo", id: b.dataset.id, activo: b.dataset.v === "1" });
+      if (!r.ok) { err.textContent = r.d.mensaje || "No se pudo cambiar."; return; }
+      cargarEquipo();
+    });
+    else if (a === "copiar") {
+      const c = $("#cta-link code"); try { await navigator.clipboard.writeText(c.textContent); b.textContent = "Copiado"; } catch (e) { selectText(c); b.textContent = "Seleccionado"; }
+    }
+    else if (a === "salir") {
+      if (syncPendiente() && !confirm("Hay cambios que todavía no se guardaron. ¿Salir igual?")) return;
+      await fetch("/api/sesion", { method: "DELETE" }).catch(() => null); location.href = "/admin";
+    }
+  });
+  cargarEquipo();
+  function mostrarLink(d, email) {
+    const box = $("#cta-link"); if (!box) return;
+    if (d.envio === "enviado") { box.innerHTML = `<p class="cta-ok">Listo: le mandamos el link a ${esc(email)}.</p>`; return; }
+    box.innerHTML = d.link ? `<div class="cta-ok"><p>${d.aviso ? esc(d.aviso) + " " : ""}Mandale este link a ${esc(email)} por un canal privado (sirve una sola vez):</p>
+      <div class="linkbox"><code>${esc(d.link)}</code><button class="btn sm" type="button" data-m="copiar">Copiar</button></div></div>` : "";
+  }
+  async function cargarEquipo() {
+    const box = $("#cta-equipo"); if (!box) return;
+    const r = await cuentaPost({ op: "equipo" });
+    if (!$("#cta-equipo")) return;
+    if (!r.ok) { box.innerHTML = `<p class="err">${esc(r.d.mensaje || "No se pudo cargar el equipo.")}</p>`; return; }
+    const us = r.d.usuarios || [];
+    box.innerHTML = us.length ? `<table class="cta-tabla"><tbody>${us.map(x => {
+      const estado = !x.activo ? `<span class="pill">Desactivada</span>` : !x.conClave ? `<span class="pill borrador">Falta que elija su contraseña</span>` : `<span class="pill campo">Activa</span>`;
+      const yo = x.id === r.d.yo;
+      return `<tr><td><b>${esc(x.nombre || x.email.split("@")[0])}${yo ? " <small>(vos)</small>" : ""}</b><small class="cta-m">${esc(x.email)}</small></td>
+        <td>${estado}<small>${x.ultimo_ingreso ? "Último ingreso: " + fechaCorta(x.ultimo_ingreso) : "Nunca entró"}</small></td>
+        <td class="cta-acc">${x.activo && !yo ? `<button class="linkbtn" type="button" data-m="reenviar" data-id="${x.id}" data-email="${esc(x.email)}">${x.conClave ? "Mandar link para cambiar contraseña" : "Reenviar link"}</button>` : ""}
+          ${yo ? "" : `<button class="linkbtn${x.activo ? " danger" : ""}" type="button" data-m="activo" data-id="${x.id}" data-v="${x.activo ? 0 : 1}">${x.activo ? "Desactivar" : "Reactivar"}</button>`}</td></tr>`;
+    }).join("")}</tbody></table>` : `<p class="hint">Todavía no hay cuentas. Creá la tuya con tu email.</p>`;
+  }
+}
 function confirmModal(title, text, okLabel, onOk) {
   modal(`<h2>${title}</h2><p>${text}</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary danger-fill" type="button" data-m="ok">${okLabel}</button></div>`, a => { if (a === "ok") { closeModal(); onOk(); } });
 }
@@ -3177,9 +3297,11 @@ else {
     if (location.hash === "#encuesta") renderVecino();
     const barra = document.createElement("div"); barra.className = "sesion";
     barra.innerHTML = `<span id="sync" class="sync" data-k="ok" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Todo guardado</span></span><button class="btn sm" type="button" id="sync-accion" hidden></button>
-      <a class="btn sm" href="/encuestas" target="_blank" rel="noopener" title="Abre la página pública en otra pestaña">Ver sitio</a><button class="btn sm salir" type="button" id="salir">Salir</button>`;
+      <a class="btn sm" href="/encuestas" target="_blank" rel="noopener" title="Abre la página pública en otra pestaña">Ver sitio</a><button class="btn sm${BOOT.legado ? " cta-crear" : ""}" type="button" id="cuenta" title="Tu cuenta y el equipo de Pulso">${esc(etiquetaCuenta())}</button><button class="btn sm salir" type="button" id="salir">Salir</button>`;
     document.querySelector("header.top .wrap").insertBefore(barra, document.querySelector("nav.tabs"));
     document.querySelector("header.top").classList.add("con-sesion");
+    $("#cuenta").addEventListener("click", () => cuentaModal());
+    if (BOOT.legado) setTimeout(() => toast("Entraste con la contraseña del equipo. Creá tu cuenta en «Crear mi cuenta»."), 700);
     $("#salir").addEventListener("click", async () => {
       if (syncPendiente() && !confirm("Hay cambios que todavía no se guardaron. ¿Salir igual?")) return;
       await fetch("/api/sesion", { method: "DELETE" }).catch(() => null); location.href = "/";
@@ -3206,19 +3328,21 @@ document.documentElement.classList.remove("cargando");
   setTimeout(() => document.documentElement.classList.remove("cargando"), 8000);
   let ses = null;
   try { const r = await pedir("/api/sesion"); if (r.d && "base" in r.d) ses = r.d; } catch (e) { ses = null; }
-  const remoto = !!(ses && ses.base === "ok" && ses.password);
+  const remoto = !!(ses && ses.base === "ok" && (ses.password || ses.cuentas));
   if (!remoto) {
     // Sin base conectada (o abierto desde la computadora): demo completa guardada en el navegador.
     if (modo === "encuesta") history.replaceState(null, "", "/encuestas?r=" + encodeURIComponent(codigo));
     else if (modo !== "portada") history.replaceState(null, "", "/encuestas" + location.hash);
     const aviso = !ses ? null : ses.base === "sin_configurar" ? "Modo demo: falta conectar Supabase en Vercel. Los datos se guardan solo en este navegador."
-      : ses.base === "sin_tablas" ? "Modo demo: falta crear las tablas en Supabase (supabase/esquema.sql)." : !ses.password ? "Modo demo: falta la variable ADMIN_PASSWORD en Vercel." : "Modo demo: no se pudo conectar con la base.";
+      : ses.base === "sin_tablas" ? "Modo demo: falta crear las tablas en Supabase (supabase/esquema.sql)." : !(ses.password || ses.cuentas) ? "Modo demo: faltan las tablas de cuentas en Supabase (supabase/esquema.sql)." : "Modo demo: no se pudo conectar con la base.";
     pulso({ modo: "local", remoto: false, aviso });
     return;
   }
   if (modo === "portada" && qp.get("r")) { location.replace("/e/" + encodeURIComponent(qp.get("r"))); return; }
   try {
     if (modo === "admin") {
+      const mc = /^#clave=([A-Za-z0-9_-]{20,100})$/.exec(location.hash);
+      if (mc) { elegirClave(mc[1]); return; }
       if (!ses.admin) { login(); return; }
       let orgId = qp.get("org"); try { orgId ||= localStorage.getItem("pulso.org"); } catch (e) { /* sin almacenamiento */ }
       const r = await pedir("/api/admin" + (orgId ? "?org=" + encodeURIComponent(orgId) : ""));
@@ -3226,7 +3350,7 @@ document.documentElement.classList.remove("cargando");
       if (!r.ok) { error("No se pudo abrir el panel", (r.d && r.d.mensaje) || "Probá de nuevo en unos minutos."); return; }
       try { localStorage.setItem("pulso.org", r.d.org.id); } catch (e) { /* sin almacenamiento */ }
       if (qp.get("org")) history.replaceState(null, "", "/admin" + location.hash);
-      pulso({ modo, remoto: true, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
+      pulso({ modo, remoto: true, usuario: ses.usuario, legado: ses.legado, correo: ses.correo, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
     } else if (modo === "encuesta") {
       const r = await pedir("/api/publico?c=" + encodeURIComponent(codigo));
       pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });
@@ -3241,46 +3365,135 @@ document.documentElement.classList.remove("cargando");
   } catch (e) { error("Sin conexión", "No pudimos conectar con el sitio. Revisá internet y probá de nuevo."); }
 
   // Acceso del equipo. Con {modal:true} se muestra encima del panel (sesión vencida) y no recarga: así no se pierde nada.
+  // Formas: «cuenta» (email y contraseña), «legado» (contraseña del equipo, mientras exista), «recuperar» (pedir link).
   function login(op = {}) {
     const LOGO = `<svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0f5c56"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    const form = `<form class="login" novalidate>
-      <a class="login-logo" href="/">${LOGO}<b>Pulso</b></a>
-      <h1 id="lg-tit">${op.modal ? "Tu sesión venció" : "Entrá al panel"}</h1>
-      <p class="login-sub">${op.modal ? "Volvé a entrar para guardar los cambios. Lo que hiciste sigue en esta pantalla." : "Encuestas, campo, resultados y consultas del equipo."}</p>
-      <label class="login-campo" for="lg-pass">Contraseña del equipo
-        <span class="login-pass"><input id="lg-pass" type="password" autocomplete="current-password" required aria-describedby="lg-err lg-mayus">
-        <button type="button" class="login-ver" aria-pressed="false">Mostrar</button></span></label>
-      <p class="login-mayus" id="lg-mayus" hidden>Tenés las mayúsculas activadas.</p>
-      <p class="err" id="lg-err" role="alert"></p>
-      <button class="btn primary login-entrar" type="submit">Entrar</button>
-      ${op.modal ? `<button class="btn login-salir" type="button">Salir sin guardar</button>` : `<p class="login-nota">La sesión queda abierta 7 días en este dispositivo. Si no tenés la contraseña, pedísela a quien administra Pulso en tu equipo.</p>
-      <p class="login-links"><a href="/">Volver a pulso.uno</a><a href="/encuestas">Encuestas abiertas</a></p>`}</form>`;
+    const hayLegado = !!(ses && ses.password), hayCuentas = !!(ses && ses.cuentas);
+    let forma = hayCuentas ? "cuenta" : "legado", emailRecordado = "";
+    try { emailRecordado = localStorage.getItem("pulso.email") || ""; } catch (e) { /* sin almacenamiento */ }
     const el = document.createElement(op.modal ? "div" : "main");
-    if (op.modal) { el.className = "login-modal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "lg-tit"); el.innerHTML = form; document.body.append(el); }
+    if (op.modal) { el.className = "login-modal"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "lg-tit"); document.body.append(el); }
     else {
       document.body.classList.add("solo"); document.title = "Acceso del equipo · Pulso";
       el.className = "acceso";
-      el.innerHTML = `<aside class="acceso-marca" aria-hidden="true"><span class="acceso-palabra">PULSO</span><p>Panel del equipo</p></aside><section class="acceso-form">${form}</section>`;
+      el.innerHTML = `<aside class="acceso-marca" aria-hidden="true"><span class="acceso-palabra">PULSO</span><p>Panel del equipo</p></aside><section class="acceso-form"></section>`;
       document.body.prepend(el); document.documentElement.classList.remove("cargando");
     }
-    const f = el.querySelector("form"), inp = f.querySelector("#lg-pass"), b = f.querySelector(".login-entrar"), err = f.querySelector("#lg-err"), ver = f.querySelector(".login-ver"), may = f.querySelector("#lg-mayus");
-    inp.focus();
-    ver.addEventListener("click", () => { const v = inp.type === "password"; inp.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar" : "Mostrar"; ver.setAttribute("aria-pressed", String(v)); inp.focus(); });
-    const mayus = ev => { if (ev.getModifierState) may.hidden = !ev.getModifierState("CapsLock"); };
-    inp.addEventListener("keydown", mayus); inp.addEventListener("keyup", mayus);
-    inp.addEventListener("input", () => { inp.removeAttribute("aria-invalid"); err.textContent = ""; });
-    const salir = f.querySelector(".login-salir");
-    if (salir) salir.addEventListener("click", () => { location.href = "/"; });
+    const caja = op.modal ? el : el.querySelector(".acceso-form");
+    const campoClave = (id, etiqueta, auto) => `<label class="login-campo" for="${id}">${etiqueta}
+        <span class="login-pass"><input id="${id}" type="password" autocomplete="${auto}" required aria-describedby="lg-err lg-mayus">
+        <button type="button" class="login-ver" aria-pressed="false" aria-controls="${id}">Mostrar</button></span></label>`;
+    const campoEmail = v => `<label class="login-campo" for="lg-email">Email<input id="lg-email" class="login-in" type="email" autocomplete="username" inputmode="email" spellcheck="false" required value="${String(v || "").replace(/[&"<>]/g, c => ({ "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;" }[c]))}" aria-describedby="lg-err"></label>`;
+    function pintar() {
+      const tit = op.modal ? "Tu sesión venció" : forma === "recuperar" ? "Recuperar la contraseña" : "Entrá al panel";
+      const sub = forma === "recuperar" ? "Escribí el email de tu cuenta y te mandamos un link para elegir una contraseña nueva."
+        : op.modal ? "Volvé a entrar para guardar los cambios. Lo que hiciste sigue en esta pantalla." : "Encuestas, campo, resultados y consultas del equipo.";
+      const cuerpo = forma === "cuenta" ? campoEmail(emailRecordado) + campoClave("lg-pass", "Contraseña", "current-password")
+        : forma === "legado" ? campoClave("lg-pass", "Contraseña del equipo", "current-password")
+        : campoEmail(emailRecordado);
+      const links = [
+        forma === "cuenta" ? `<a href="#" data-lg="recuperar">¿Olvidaste tu contraseña?</a>` : "",
+        forma !== "cuenta" && hayCuentas ? `<a href="#" data-lg="cuenta">${forma === "recuperar" ? "Volver a entrar" : "Entrar con mi email"}</a>` : "",
+        forma === "cuenta" && hayLegado ? `<a href="#" data-lg="legado">Entrar con la contraseña del equipo</a>` : "",
+      ].filter(Boolean).join("");
+      caja.innerHTML = `<form class="login" novalidate>
+        <a class="login-logo" href="/">${LOGO}<b>Pulso</b></a>
+        <h1 id="lg-tit">${tit}</h1>
+        <p class="login-sub">${sub}</p>
+        ${cuerpo}
+        <p class="login-mayus" id="lg-mayus" hidden>Tenés las mayúsculas activadas.</p>
+        <p class="err" id="lg-err" role="alert"></p>
+        <p class="login-ok" id="lg-ok" role="status" hidden></p>
+        <button class="btn primary login-entrar" type="submit">${forma === "recuperar" ? "Mandarme el link" : "Entrar"}</button>
+        ${links ? `<p class="login-links">${links}</p>` : ""}
+        ${op.modal ? `<button class="btn login-salir" type="button">Salir sin guardar</button>` : forma === "recuperar" ? "" : `<p class="login-nota">${forma === "legado" ? "La contraseña del equipo es transitoria: cuando cada persona tenga su cuenta, se da de baja." : "Las cuentas las crea el equipo de Pulso. La sesión se cierra sola después de 3 días sin usarla."}</p>
+        <p class="login-links"><a href="/">Volver a pulso.uno</a><a href="/encuestas">Encuestas abiertas</a></p>`}</form>`;
+      conectar();
+    }
+    function conectar() {
+      const f = caja.querySelector("form"), em = f.querySelector("#lg-email"), inp = f.querySelector("#lg-pass"), b = f.querySelector(".login-entrar"),
+        err = f.querySelector("#lg-err"), okEl = f.querySelector("#lg-ok"), may = f.querySelector("#lg-mayus");
+      (em && !em.value ? em : inp || em).focus();
+      f.querySelectorAll(".login-ver").forEach(ver => ver.addEventListener("click", () => { const i = f.querySelector("#" + ver.getAttribute("aria-controls")), v = i.type === "password"; i.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar" : "Mostrar"; ver.setAttribute("aria-pressed", String(v)); i.focus(); }));
+      const mayus = ev => { if (ev.getModifierState) may.hidden = !ev.getModifierState("CapsLock"); };
+      if (inp) { inp.addEventListener("keydown", mayus); inp.addEventListener("keyup", mayus); }
+      f.querySelectorAll("input").forEach(i => i.addEventListener("input", () => { i.removeAttribute("aria-invalid"); err.textContent = ""; }));
+      f.querySelectorAll("[data-lg]").forEach(a => a.addEventListener("click", ev => { ev.preventDefault(); if (em) emailRecordado = em.value; forma = a.dataset.lg; pintar(); }));
+      const salir = f.querySelector(".login-salir");
+      if (salir) salir.addEventListener("click", () => { location.href = "/"; });
+      const mal = (i, txt) => { err.textContent = txt; if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } };
+      f.addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const email = em ? em.value.trim() : "";
+        if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return mal(em, "Revisá el email.");
+        if (inp && !inp.value) return mal(inp, "Escribí la contraseña.");
+        const txt = b.textContent; b.disabled = true; b.classList.add("cargando-btn"); b.textContent = forma === "recuperar" ? "Mandando…" : "Entrando…"; err.textContent = "";
+        try {
+          if (forma === "recuperar") {
+            const r = await pedir("/api/cuenta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "recuperar", email }) });
+            if (r.ok) { okEl.hidden = false; okEl.textContent = r.d.mensaje; b.hidden = true; em.disabled = true; return; }
+            mal(null, (r.d && r.d.mensaje) || "No se pudo mandar el link.");
+          } else {
+            const r = await pedir("/api/sesion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(forma === "cuenta" ? { email, password: inp.value } : { password: inp.value }) });
+            if (r.ok) {
+              try { if (email) localStorage.setItem("pulso.email", email); } catch (e) { /* sin almacenamiento */ }
+              if (op.modal) { el.remove(); op.alEntrar && op.alEntrar(); } else location.reload();
+              return;
+            }
+            mal(r.status === 429 || r.status === 403 ? null : inp, (r.d && r.d.mensaje) || "No se pudo entrar.");
+            if (inp) inp.select();
+          }
+        } catch (e) { mal(null, "No hay conexión. Revisá internet y probá de nuevo."); }
+        b.disabled = false; b.classList.remove("cargando-btn"); b.textContent = txt;
+      });
+    }
+    pintar();
+  }
+
+  // Link del correo (/admin#clave=…): alta de cuenta o recuperación. Se elige la contraseña y queda la sesión abierta.
+  async function elegirClave(token) {
+    history.replaceState(null, "", "/admin"); // el token no queda en la barra ni en el historial
+    const LOGO = `<svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="7" fill="#0f5c56"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    document.body.classList.add("solo"); document.title = "Elegí tu contraseña · Pulso";
+    const el = document.createElement("main"); el.className = "acceso";
+    el.innerHTML = `<aside class="acceso-marca" aria-hidden="true"><span class="acceso-palabra">PULSO</span><p>Panel del equipo</p></aside><section class="acceso-form"></section>`;
+    document.body.prepend(el); document.documentElement.classList.remove("cargando");
+    const caja = el.querySelector(".acceso-form");
+    const r0 = await pedir("/api/cuenta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "ver-link", token }) }).catch(() => null);
+    if (!r0 || !r0.ok) {
+      caja.innerHTML = `<div class="login"><a class="login-logo" href="/">${LOGO}<b>Pulso</b></a><h1>El link no sirve</h1><p class="login-sub">${(r0 && r0.d && r0.d.mensaje) || "No pudimos revisar el link. Revisá internet y probá de nuevo."}</p><a class="btn primary login-entrar" href="/admin">Ir al ingreso</a></div>`;
+      return;
+    }
+    const alta = r0.d.tipo === "alta", e = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    caja.innerHTML = `<form class="login" novalidate>
+      <a class="login-logo" href="/">${LOGO}<b>Pulso</b></a>
+      <h1 id="lg-tit">${alta ? `Te damos la bienvenida${r0.d.nombre ? `, ${e(r0.d.nombre)}` : ""}` : "Elegí una contraseña nueva"}</h1>
+      <p class="login-sub">${alta ? "Elegí la contraseña para entrar al panel de Pulso." : "Después de guardarla, se cierran las sesiones abiertas en otros dispositivos."}</p>
+      <input type="email" autocomplete="username" value="${e(r0.d.email)}" hidden readonly>
+      <p class="login-cuenta">${e(r0.d.email)}</p>
+      <label class="login-campo" for="lg-n1">Contraseña nueva
+        <span class="login-pass"><input id="lg-n1" type="password" autocomplete="new-password" minlength="10" required aria-describedby="lg-reg lg-err">
+        <button type="button" class="login-ver" aria-pressed="false">Mostrar</button></span></label>
+      <p class="login-nota" id="lg-reg">Al menos 10 caracteres. Mejor una frase fácil de recordar para vos y difícil de adivinar. No uses una que ya uses en otro sitio.</p>
+      <label class="login-campo" for="lg-n2">Repetila<span class="login-pass"><input id="lg-n2" type="password" autocomplete="new-password" required aria-describedby="lg-err"></span></label>
+      <p class="err" id="lg-err" role="alert"></p>
+      <button class="btn primary login-entrar" type="submit">Guardar y entrar</button></form>`;
+    const f = caja.querySelector("form"), n1 = f.querySelector("#lg-n1"), n2 = f.querySelector("#lg-n2"), err = f.querySelector("#lg-err"), b = f.querySelector(".login-entrar"), ver = f.querySelector(".login-ver");
+    n1.focus();
+    ver.addEventListener("click", () => { const v = n1.type === "password"; n1.type = n2.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar" : "Mostrar"; ver.setAttribute("aria-pressed", String(v)); });
+    [n1, n2].forEach(i => i.addEventListener("input", () => { i.removeAttribute("aria-invalid"); err.textContent = ""; }));
+    const mal = (i, t) => { err.textContent = t; if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } };
     f.addEventListener("submit", async ev => {
       ev.preventDefault();
-      if (!inp.value) { err.textContent = "Escribí la contraseña."; inp.setAttribute("aria-invalid", "true"); inp.focus(); return; }
-      b.disabled = true; b.classList.add("cargando-btn"); b.textContent = "Entrando…"; err.textContent = "";
+      if (n1.value.length < 10) return mal(n1, "La contraseña tiene que tener al menos 10 caracteres.");
+      if (n1.value !== n2.value) return mal(n2, "Las dos contraseñas no coinciden.");
+      b.disabled = true; b.classList.add("cargando-btn"); b.textContent = "Guardando…";
       try {
-        const r = await pedir("/api/sesion", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: inp.value }) });
-        if (r.ok) { if (op.modal) { el.remove(); op.alEntrar && op.alEntrar(); } else location.reload(); return; }
-        err.textContent = (r.d && r.d.mensaje) || "No se pudo entrar."; inp.setAttribute("aria-invalid", "true");
-      } catch (e) { err.textContent = "No hay conexión. Revisá internet y probá de nuevo."; }
-      b.disabled = false; b.classList.remove("cargando-btn"); b.textContent = "Entrar"; inp.select();
+        const r = await pedir("/api/cuenta", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "elegir-clave", token, clave: n1.value }) });
+        if (r.ok) { try { localStorage.setItem("pulso.email", r0.d.email); } catch (x) { /* sin almacenamiento */ } location.replace("/admin"); return; }
+        mal(r.status === 410 ? null : n1, (r.d && r.d.mensaje) || "No se pudo guardar.");
+      } catch (x) { mal(null, "No hay conexión. Revisá internet y probá de nuevo."); }
+      b.disabled = false; b.classList.remove("cargando-btn"); b.textContent = "Guardar y entrar";
     });
   }
 })();

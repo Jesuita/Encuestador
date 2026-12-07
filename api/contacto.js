@@ -26,7 +26,7 @@ export async function POST(request) {
 }
 
 export async function GET(request) {
-  if (!esAdmin(request)) return json({ error: "sesion", mensaje: "Iniciá sesión." }, 401);
+  if (!(await esAdmin(request))) return json({ error: "sesion", mensaje: "Iniciá sesión." }, 401);
   try { return json({ contactos: await db.listarContactos() }); }
   catch (e) { return json({ error: e.codigo || "base", mensaje: e.codigo === "sin_tablas" ? "Falta crear la tabla de consultas en Supabase (supabase/esquema.sql)." : "No se pudieron leer las consultas." }, 503); }
 }

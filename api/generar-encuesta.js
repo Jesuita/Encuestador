@@ -1,7 +1,7 @@
 // Asistente IA: arma un borrador de encuesta a partir de lo que se quiere medir.
 // Función de Vercel (Node). Necesita la variable de entorno ANTHROPIC_API_KEY.
 // Opcional: ASISTENTE_TOKEN, un código que el admin debe ingresar para usar el asistente.
-import { esAdmin, adminConfigurado } from "../lib/auth.js";
+import { esAdmin } from "../lib/auth.js";
 import Anthropic from "@anthropic-ai/sdk";
 
 const TIPOS = ["unica", "multiple", "lista", "escala", "texto", "mapa", "reparto"];
@@ -109,11 +109,11 @@ export async function POST(request) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return json(503, { error: "sin_clave", mensaje: "El asistente todavía no está configurado: falta la variable ANTHROPIC_API_KEY en Vercel." });
   }
-  // Con ADMIN_PASSWORD, alcanza con la sesión del admin. Sin sesión, sigue valiendo el código ASISTENTE_TOKEN.
+  // Alcanza con la sesión del panel. Sin sesión, sigue valiendo el código ASISTENTE_TOKEN.
   const token = process.env.ASISTENTE_TOKEN;
   const conToken = token && request.headers.get("x-asistente-token") === token;
-  if (adminConfigurado() ? !(esAdmin(request) || conToken) : (token && !conToken)) {
-    return json(401, { error: "token", mensaje: adminConfigurado() ? "Iniciá sesión en el panel para usar el asistente." : "El código de acceso al asistente no es correcto." });
+  if (!conToken && !(await esAdmin(request))) {
+    return json(401, { error: "token", mensaje: "Iniciá sesión en el panel para usar el asistente." });
   }
 
   let body;

@@ -2,7 +2,7 @@
 // Toda operación se hace dentro de la organización indicada (body.org o ?org=): una encuesta de otra
 // organización no se puede leer, editar ni borrar desde acá.
 import * as db from "../lib/db.js";
-import { json, esJSON, esAdmin } from "../lib/auth.js";
+import { json, esJSON, sesion, puedePanel } from "../lib/auth.js";
 import { limpiarRespuesta } from "../lib/encuestas.js";
 import { asegurarOrganizaciones, orgPublica, slugDe, slugValido, nombreValido, nuevoIdOrg, TIPOS_ORG } from "../lib/organizaciones.js";
 
@@ -29,8 +29,19 @@ function fallo(e) {
 // Organización pedida, o la primera si no se indicó o ya no existe.
 const elegir = (orgs, id) => orgs.find(o => o.id === id) || orgs[0];
 
-export async function GET(request) {
-  if (!esAdmin(request)) return json({ error: "sesion", mensaje: "Iniciá sesión." }, 401);
+export async function GET(request) { return conSesion(request, leer); }
+export async function POST(request) { return conSesion(request, escribirOps); }
+
+// Solo el equipo con sesión abierta. Si la sesión se usó hace rato, renueva la cookie (se cierra sola por inactividad).
+async function conSesion(request, fn) {
+  const s = await sesion(request).catch(() => null);
+  if (!puedePanel(s)) return json({ error: "sesion", mensaje: "La sesión venció. Volvé a entrar." }, 401);
+  const r = await fn(request);
+  if (s.renovar) r.headers.append("set-cookie", s.renovar);
+  return r;
+}
+
+async function leer(request) {
   try {
     const orgs = await asegurarOrganizaciones();
     const org = elegir(orgs, new URL(request.url).searchParams.get("org"));
@@ -45,8 +56,7 @@ export async function GET(request) {
   } catch (e) { return fallo(e); }
 }
 
-export async function POST(request) {
-  if (!esAdmin(request)) return json({ error: "sesion", mensaje: "La sesión venció. Volvé a entrar." }, 401);
+async function escribirOps(request) {
   if (!esJSON(request)) return json({ error: "pedido", mensaje: "Pedido inválido." }, 415);
   let body; try { body = await request.json(); } catch { return json({ error: "pedido", mensaje: "El pedido llegó mal formado." }, 400); }
   const ops = Array.isArray(body.ops) ? body.ops : [];
