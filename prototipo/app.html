@@ -67,7 +67,8 @@ button, select, input { font: inherit; color: inherit; }
 .org-sel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .org-sel option { color: var(--fg); background: var(--surface); }
 .org-form { display: grid; gap: 12px; }
-.org-form-row { grid-template-columns: minmax(180px, 1.3fr) minmax(130px, .7fr) minmax(240px, 1.6fr) auto; align-items: end; }
+.org-form-row { grid-template-columns: minmax(180px, 1.3fr) minmax(130px, .8fr) minmax(240px, 1.6fr); align-items: end; }
+.org-estado { margin: 8px 0 0; }
 @media (max-width: 860px) { .org-form-row { grid-template-columns: 1fr; } }
 .pre-in { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .pre-in span { display: flex; align-items: center; padding: 0 2px 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
@@ -2136,7 +2137,7 @@ function actualizarLoc() {
 function renderConfig() {
   if (!DRAFT) { DRAFT = clonar(MUNI); DIRTY = false; GEO_TMP = null; }
   const d = DRAFT, tot = d.barrios.reduce((a, b) => a + (+b.pob || 0), 0), conForma = d.barrios.filter(b => b.path).length;
-  CR.innerHTML = `<div class="pagehead"><div><h1>Configuración del municipio</h1><p>Datos que usan las preguntas de perfil, las cuotas, la ponderación, el mapa y el asistente IA. ${REMOTO ? "Se guardan en el sitio y se usan en la página pública." : "Se guardan en este navegador."}</p></div>
+  CR.innerHTML = `<div class="pagehead"><div><h1>Configuración${ORG && ORG.tipo !== "municipio" ? "" : " del municipio"}</h1><p>Datos que usan las preguntas de perfil, las cuotas, la ponderación, el mapa y el asistente IA. ${REMOTO ? "Se guardan en el sitio y se usan en la página pública." : "Se guardan en este navegador."}</p></div>
       <div class="actions"><button class="btn" type="button" data-c="restore">Restaurar ejemplo</button></div></div>
     <div class="grid">
       ${orgCardHTML()}
@@ -2258,6 +2259,7 @@ CR.addEventListener("input", e => {
 });
 CR.addEventListener("change", e => {
   const t = e.target; if (!DRAFT) return;
+  if (t.dataset.of && t.closest("#co-form")) { guardarOrg(); return; }
   if (t.dataset.c === "csv") leerArchivo(t, txt => {
     const rows = parseCSV(txt);
     if (rows.length < 2) { toast("No encontré barrios en el archivo. Usá una línea por barrio: barrio,poblacion."); return; }
@@ -2283,17 +2285,6 @@ CR.addEventListener("click", e => {
   const i = b.closest("tr") ? +b.closest("tr").dataset.i : -1, d = DRAFT;
   const cambio = () => { DIRTY = true; renderConfig(); };
   switch (b.dataset.c) {
-    case "org-guardar": {
-      const v = leerCamposOrg(b.closest(".card")), out = $("#co-err");
-      if (v.nombre.length < 2) { out.textContent = "Escribí el nombre de la organización."; break; }
-      b.disabled = true;
-      opOrg({ op: "org-datos", ...v }, out).then(d => {
-        b.disabled = false; if (!d) return;
-        out.textContent = ""; Object.assign(ORG, v); const o = ORGS.find(x => x.id === ORG.id); if (o) Object.assign(o, v);
-        pintarSelectorOrg(); renderConfig(); toast("Datos de la organización guardados.");
-      });
-      break;
-    }
     case "add-b": d.barrios.push({ name: `Barrio ${d.barrios.length + 1}`, pob: 0 }); cambio(); { const ins = CR.querySelectorAll('[data-bf="name"]'); ins[ins.length - 1]?.select(); } break;
     case "del-b": if (d.barrios.length <= 2) { toast("Tiene que haber al menos 2 barrios."); break; } d.barrios.splice(i, 1); cambio(); break;
     case "add-e": d.edades.push({ id: "Nueva franja", pct: 0 }); cambio(); break;
@@ -2700,6 +2691,7 @@ document.addEventListener("scroll", hideTip, { passive: true });
 let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 4000); }
 
 // ---------- Navegación ----------
+let VISTA_ANT = null;
 const VIEWS = ["encuestas", "resultados", "campo", "encuesta", "config", "consultas"];
 function route() {
   // Con la base conectada el equipo entra a la lista de encuestas; en la demo, al panel de resultados.
@@ -2714,6 +2706,8 @@ function route() {
   if (v === "encuestas") renderAdmin();
   if (v === "encuesta") renderVecino();
   if (v === "config") { if (!DIRTY) DRAFT = null; renderConfig(); }
+  else if (DIRTY && VISTA_ANT === "config") toast("Quedaron cambios sin aplicar en Configuración. Volvé y tocá «Guardar y aplicar».");
+  VISTA_ANT = v;
   if (v === "consultas") renderConsultas();
   hideTip();
 }
@@ -2732,7 +2726,8 @@ function pintarSelectorOrg() {
     if (v === "__nueva") nuevaOrgModal(); else cambiarOrg(v);
   });
 }
-function cambiarOrg(id) {
+function cambiarOrg(id, forzar) {
+  if (DIRTY && !forzar) { confirmModal("Cambios sin aplicar", "En Configuración hay cambios que todavía no aplicaste. Si cambiás de organización, se pierden.", "Descartar y cambiar", () => cambiarOrg(id, true)); return; }
   if (syncPendiente()) { toast("Esperá a que se guarden los cambios y probá de nuevo."); if (!SYNC_ON) sincronizar(); return; }
   try { localStorage.setItem("pulso.org", id); } catch (e) { /* sin almacenamiento */ }
   location.href = "/admin?org=" + encodeURIComponent(id) + "#encuestas";
@@ -2776,7 +2771,25 @@ function orgCardHTML() {
   if (!REMOTO || !ORG) return "";
   return `<div class="card c12"><div class="cardhead"><h2>Organización</h2><a class="hint" href="/encuestas/${encodeURIComponent(ORG.slug)}" target="_blank" rel="noopener">Ver su página pública ↗</a></div>
     <p class="sub">El cliente al que pertenecen estas encuestas. Cada organización tiene sus propios barrios, encuestas y página pública; para cambiar de organización usá el selector de arriba.</p>
-    <div class="org-form org-form-row">${camposOrg(ORG, "co")}<button class="btn" type="button" data-c="org-guardar">Guardar</button></div><p class="err" id="co-err" role="alert"></p></div>`;
+    <div class="org-form org-form-row" id="co-form">${camposOrg(ORG, "co")}</div><p class="err" id="co-err" role="alert"></p><p class="hint org-estado" id="co-ok" aria-live="polite">Los cambios de esta tarjeta se guardan solos.</p></div>`;
+}
+// Nombre, tipo y dirección se guardan solos al cambiarlos (el tipo al elegirlo; los textos al salir del campo).
+let ORG_GUARDANDO = null;
+async function guardarOrg() {
+  const form = $("#co-form"); if (!form || !ORG) return;
+  const v = leerCamposOrg(form), out = $("#co-err"), ok = $("#co-ok");
+  if (v.nombre === ORG.nombre && v.tipo === ORG.tipo && v.slug === ORG.slug) return;
+  if (v.nombre.length < 2) { out.textContent = "Escribí el nombre de la organización."; return; }
+  out.textContent = ""; ok.textContent = "Guardando…";
+  const yo = ORG_GUARDANDO = {};
+  const d = await opOrg({ op: "org-datos", ...v }, out);
+  if (yo !== ORG_GUARDANDO) return; // llegó un cambio más nuevo
+  if (!d) { ok.textContent = "No se guardó. Corregí el dato y volvé a intentar."; return; }
+  Object.assign(ORG, v); const o = ORGS.find(x => x.id === ORG.id); if (o) Object.assign(o, v);
+  pintarSelectorOrg();
+  const ver = form.closest(".card").querySelector(".cardhead a"); if (ver) ver.href = "/encuestas/" + encodeURIComponent(ORG.slug);
+  const h = CR.querySelector(".pagehead h1"); if (h) h.textContent = ORG.tipo === "municipio" ? "Configuración del municipio" : "Configuración";
+  ok.textContent = "Guardado.";
 }
 
 // ---------- Consultas que llegan desde la landing ----------
@@ -2930,7 +2943,10 @@ else {
       if (syncPendiente() && !confirm("Hay cambios que todavía no se guardaron. ¿Salir igual?")) return;
       await fetch("/api/sesion", { method: "DELETE" }).catch(() => null); location.href = "/";
     });
-    addEventListener("beforeunload", e => { if (syncPendiente()) { sincronizar(); e.preventDefault(); e.returnValue = ""; } });
+    addEventListener("beforeunload", e => {
+      if (syncPendiente()) { sincronizar(); e.preventDefault(); e.returnValue = ""; }
+      else if (DIRTY) { e.preventDefault(); e.returnValue = ""; } // cambios de Configuración sin aplicar
+    });
   } else if (BOOT.aviso) setTimeout(() => toast(BOOT.aviso), 600);
 }
 document.documentElement.classList.remove("cargando");
