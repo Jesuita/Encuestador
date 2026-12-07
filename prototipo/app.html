@@ -72,6 +72,10 @@ button, select, input { font: inherit; color: inherit; }
 .pre-in { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .pre-in span { display: flex; align-items: center; padding: 0 2px 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .pre-in input { border: 0 !important; border-radius: 0 !important; min-width: 0; flex: 1; padding-left: 0 !important; }
+.q.filtro .q-t { font-size: 20px; font-weight: 700; margin-bottom: 14px; }
+.filtro-ops { display: flex; flex-wrap: wrap; gap: 10px; }
+.filtro-ops .btn { min-height: 48px; padding: 0 20px; font-size: 15px; }
+.origen { margin: -4px 0 12px; }
 .pub-org { display: inline-block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; text-decoration: none; }
 .pub-org:hover { text-decoration: underline; }
 nav.tabs { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
@@ -1292,7 +1296,7 @@ const TEXT_POOL = ["Más iluminación en las calles", "Arreglar los baches de mi
 
 function defaultConfig() {
   return { objetivo: 800, canales: { online: true, presencial: false, ivr: false }, inicio: "2026-12-07", fin: "2026-12-18",
-    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, participacion: normPart(), portada: { visible: true, resultados: false } };
+    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, residencia: true, participacion: normPart(), portada: { visible: true, resultados: false } };
 }
 function simulate(s, n) {
   const W = {};
@@ -1639,18 +1643,31 @@ function renderRespondent(root, s, mode, st) {
     const extras = extrasFinHTML(s, st.a);
     const dato = mode === "preview" ? "Vista previa: así termina la encuesta para el vecino" : mode === "live" ? `Demo: tu respuesta se sumó a los resultados (${fmt(st.doneN)})` : "Tu respuesta es anónima y ya quedó registrada";
     const pie = mode === "live" ? `<button class="fin-link" type="button" data-rs="results">Ver resultados</button><button class="fin-link" type="button" data-rs="again">Responder de nuevo</button>`
-      : mode === "solo" && REMOTO ? `<a class="fin-link" href="/encuestas">Ver otras encuestas</a>` : `<button class="fin-link" type="button" data-rs="again">${mode === "preview" ? "Volver a empezar" : "Responder de nuevo"}</button>`;
+      : mode === "solo" && REMOTO ? `<a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a>` : `<button class="fin-link" type="button" data-rs="again">${mode === "preview" ? "Volver a empezar" : "Responder de nuevo"}</button>`;
     root.innerHTML = `<div class="fin">${finCabecera(dato, "Gracias.", lineaParticipacion(s, st.a, true))}${compartirHTML(s)}${extras}<div class="fin-pie">${pie}</div></div>`;
     root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
     conectarCompartir(root, s);
     return;
   }
+  // Filtro inicial: «¿Vivís en …?». Quien dice que no, termina sin enviar nada.
+  if (s.config.residencia && (mode === "solo" || (mode === "preview" && st.step === 0)) && st.residente !== true) {
+    const muni = nombreMuni();
+    if (st.residente === false) {
+      root.innerHTML = `<div class="fin">${finCabecera(`Encuesta para vecinos de ${esc(muni)}`, "Gracias.", `Esta encuesta es solo para quienes viven en ${esc(muni)}, así que no hace falta que la respondas.`)}<div class="fin-pie">${mode === "preview" ? `<button class="fin-link" type="button" data-rs="again">Volver a empezar</button>` : `<a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a>`}</div></div>`;
+      root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
+      return;
+    }
+    root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(s.nombre)}</span></div></div>${introHTML(s)}
+      <div class="q filtro"><div class="q-t">¿Vivís en ${esc(muni)}?</div><div class="filtro-ops"><button class="btn primary" type="button" data-res="si">Sí, vivo en ${esc(muni)}</button><button class="btn" type="button" data-res="no">No</button></div></div>`;
+    root.querySelectorAll("[data-res]").forEach(b => b.addEventListener("click", () => { st.residente = b.dataset.res === "si"; if (st.residente) st.t0 = Date.now(); renderRespondent(root, s, mode, st); arriba(root, mode); }));
+    return;
+  }
   const pag = pags[st.step], last = st.step === pags.length - 1;
   root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(s.nombre)}</span><span class="sv-step">${pag.una ? "Pregunta" : "Paso"} ${st.step + 1} de ${pags.length}</span></div>
       <div class="steps${pags.length > 12 ? " fino" : ""}" aria-hidden="true">${pags.length > 12 ? `<i class="on" style="flex:none;width:${((st.step + 1) / pags.length * 100).toFixed(1)}%"></i><i></i>` : pags.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
       ${pag.una ? `<div class="sv-sec">${esc(pag.titulo || "")}</div>` : `<h2 class="sv-title">${esc(pag.titulo || "Sin título")}</h2>`}</div>
-    ${st.step === 0 ? introHTML(s) : ""}
+    ${st.step === 0 && !(s.config.residencia && (mode === "solo" || mode === "preview")) ? introHTML(s) : ""}
     <form novalidate class="sv-form">${pag.preguntas.map(qq => qHTML(qq, st.a, pfx)).join("")}
       <div class="sv-nav">${st.step > 0 ? `<button class="btn" type="button" data-rs="back">Atrás</button>` : ""}<button class="btn primary" type="submit">${last ? (mode === "preview" ? "Terminar vista previa" : "Enviar respuestas") : "Siguiente"}</button></div></form>`;
   const form = root.querySelector("form");
@@ -2393,6 +2410,8 @@ function configHTML(s) {
       ${chk("ponderar", c.ponderar, "Ponderar resultados según el censo")}
     </fieldset>
     <fieldset><legend>Respuestas repetidas y sospechosas</legend>
+      ${chk("residencia", !!c.residencia, `Preguntar al empezar si vive en ${esc(nombreMuni())}`)}
+      <div class="hint">Quien responde que no, termina ahí y no se guarda nada.</div>
       ${chk("unico", c.unico !== false, "Una respuesta por dispositivo")}
       <div class="hint">Si ya respondió desde ese celular o computadora, se le avisa y no puede volver a enviar. Con una ventana de incógnito u otro dispositivo se puede esquivar: por eso también se marcan las sospechosas.</div>
       <label class="field">Máximo de respuestas por día desde una misma conexión<input type="number" min="3" step="1" data-cfg="limiteConexion" value="${c.limiteConexion || 30}"></label>
@@ -2445,7 +2464,19 @@ function textList(qq, R) {
   if (!t.length) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
   return `<p class="sub">${fmt(t.length)} respuestas · las más recientes</p><ul class="textlist">${t.slice(0, 6).map(r => `<li>${esc(r.a[qq.id])}</li>`).join("")}</ul>`;
 }
-const SENAL = { rapida: "Muy rápida", plana: "Mismo puntaje en todo", rafaga: "Varias seguidas desde la misma conexión" };
+const SENAL = { rapida: "Muy rápida", plana: "Mismo puntaje en todo", rafaga: "Varias seguidas desde la misma conexión", exterior: "Desde fuera del país" };
+// Provincias argentinas por su código ISO 3166-2 (el que informa Vercel en la zona «AR-X»)
+const PROV_ISO = { A: "Salta", B: "Buenos Aires", C: "CABA", D: "San Luis", E: "Entre Ríos", F: "La Rioja", G: "Santiago del Estero", H: "Chaco", J: "San Juan", K: "Catamarca", L: "La Pampa", M: "Mendoza", N: "Misiones", P: "Formosa", Q: "Neuquén", R: "Río Negro", S: "Santa Fe", T: "Tucumán", U: "Chubut", V: "Tierra del Fuego", W: "Corrientes", X: "Córdoba", Y: "Jujuy", Z: "Santa Cruz" };
+const zonaTxt = z => !z ? "Sin dato" : !z.startsWith("AR") ? "Fuera del país" : PROV_ISO[z.slice(3)] || "Argentina, sin provincia";
+// De dónde llegaron las respuestas del link público, según la conexión (aproximado).
+function origenHTML(s) {
+  const web = s.respuestas.filter(r => !r.sim && !r.prueba && r.canal === "Online");
+  const conDato = web.filter(r => r.z);
+  if (!conDato.length) return "";
+  const c = {}; web.forEach(r => { const k = zonaTxt(r.z); c[k] = (c[k] || 0) + 1; });
+  const filas = Object.entries(c).sort((a, b) => b[1] - a[1]);
+  return `<p class="hint origen">Conexiones del link público: ${filas.map(([k, n]) => `${esc(k)} ${pct(n / web.length)}%`).join(", ")}. Es aproximado: los celulares suelen figurar en Córdoba capital o Buenos Aires aunque estén en otra ciudad.</p>`;
+}
 function revisarHTML(s) {
   const pend = s.respuestas.filter(r => r.rev && r.rev !== "descartada").sort((a, b) => b.ts - a.ts), desc = s.respuestas.filter(r => r.rev === "descartada");
   if (!pend.length && !desc.length) return "";
@@ -2487,7 +2518,7 @@ function resultsHTML(s) {
       <div class="card kpi c4"><div class="label">Margen de error actual</div><div class="big">${n ? "±" + pts(moe) : "—"}<small>${n ? " pts" : ""}</small></div><div class="foot">95% de confianza, caso más desfavorable</div></div>
       <div class="card kpi c4"><div class="label">Última respuesta</div><div class="big" style="font-size:24px;margin-top:10px">${n ? new Date(lastTs).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</div><div class="foot">${s.estado === "campo" ? "Recibiendo respuestas" : s.estado === "cerrada" ? "Encuesta cerrada" : "Borrador: todavía no se publicó"}</div></div>
     </div>`;
-  const rev = revisarHTML(s);
+  const rev = revisarHTML(s) + origenHTML(s);
   if (!n) return head + rev + `<div class="card empty">Todavía no hay respuestas. Respondé con «Abrir como vecino» o simulá respuestas para ver cómo se arma el informe.</div>`;
   let k = 0;
   return head + rev + `<div class="grid">${allQ(s).map(qq => { k++; return `<div class="card c6"><div class="side-label">P${k} · ${TIPOS[qq.tipo]}</div><h2 style="margin-top:4px">${esc(qq.texto || "Pregunta sin texto")}</h2>${qq.tipo === "escala" ? scaleChart(qq, R) : qq.tipo === "texto" ? textList(qq, R) : qq.tipo === "mapa" ? mapaChart(qq, R) : qq.tipo === "reparto" ? repartoChart(qq, R) : choiceChart(qq, R)}</div>`; }).join("")}</div>`;
@@ -2727,6 +2758,7 @@ async function renderConsultas() {
 // ---------- Páginas públicas (con la base conectada) ----------
 // Sin localidad cargada, se muestra el nombre de la organización en vez del municipio de ejemplo.
 const lugar = () => !CFG && ORG ? ORG.nombre : `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""}`;
+const nombreMuni = () => CFG ? MUNI.municipio : ORG ? ORG.nombre : MUNI.municipio;
 const lugarPub = () => BOOT.global || (!ORG && !CFG) ? "Encuestas de opinión" : lugar(); // sin organización (página no encontrada): genérico
 const inicioPub = () => ORG && !BOOT.global ? "/encuestas/" + encodeURIComponent(ORG.slug) : "/encuestas";
 function marcoPublico(html, ancho) {

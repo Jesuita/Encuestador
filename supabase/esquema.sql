@@ -40,6 +40,9 @@ create table if not exists public.respuestas (
 -- Respuestas sospechosas (muy rápidas, mismo puntaje en todo, ráfaga desde una conexión): quedan fuera de los
 -- resultados hasta que el equipo decida. null = cuenta; "rapida plana rafaga" = para revisar; "descartada".
 alter table public.respuestas add column if not exists revisar text;
+-- País y provincia aproximados de la conexión («AR-X» = Córdoba), sin la IP ni la ciudad: para ver de dónde
+-- llegan las respuestas y marcar las del exterior.
+alter table public.respuestas add column if not exists zona text;
 create index if not exists respuestas_encuesta_idx on public.respuestas (encuesta_id, creada);
 create index if not exists respuestas_huella_idx on public.respuestas (encuesta_id, huella, creada);
 

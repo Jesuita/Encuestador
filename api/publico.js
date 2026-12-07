@@ -4,7 +4,7 @@ import * as db from "../lib/db.js";
 import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
 import { orgDeEncuesta, orgPublica, configPublica } from "../lib/organizaciones.js";
 import { encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
-  limiteConexion, senalesSospecha, RAFAGA } from "../lib/encuestas.js";
+  limiteConexion, senalesSospecha, zonaDe, RAFAGA } from "../lib/encuestas.js";
 
 const CODIGO = /^[A-Z0-9]{4,12}$/, SLUG = /^[a-z0-9-]{1,40}$/;
 
@@ -66,8 +66,9 @@ export async function POST(request) {
       db.contarHuella(fila.id, h, new Date(ahora - RAFAGA.minutos * 6e4).toISOString()),
     ]);
     if (hoy >= limiteConexion(fila.datos)) return json({ error: "limite", mensaje: "Recibimos muchas respuestas desde esta conexión. Probá más tarde." }, 429);
-    const senales = senalesSospecha(fila.datos, a, { segundos: Number.isFinite(+body.t) ? +body.t : NaN, recientes });
-    await db.insertarRespuestas(fila.id, [{ a, canal: "Online", origen: "web", huella: h, revisar: senales.join(" ") || null }]);
+    const zona = zonaDe(request);
+    const senales = senalesSospecha(fila.datos, a, { segundos: Number.isFinite(+body.t) ? +body.t : NaN, recientes, zona });
+    await db.insertarRespuestas(fila.id, [{ a, canal: "Online", origen: "web", huella: h, zona, revisar: senales.join(" ") || null }]);
     const part = cfg.participacion || {};
     // Los resultados para el vecino necesitan las respuestas; el contador solo, se calcula en la base.
     const filas = part.resultados ? await db.respuestasDe(fila.id) : null;

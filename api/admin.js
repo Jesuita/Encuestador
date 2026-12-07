@@ -31,7 +31,7 @@ export async function GET(request) {
     const resp = await db.respuestasDeEncuestas(filas.map(f => f.id));
     const por = {};
     resp.forEach(r => (por[r.encuesta_id] ||= []).push({ id: r.id, ts: Date.parse(r.creada), canal: r.canal, a: r.a,
-      ...(r.origen === "simulada" ? { sim: true } : r.origen === "prueba" ? { prueba: true } : {}), ...(r.revisar ? { rev: r.revisar } : {}) }));
+      ...(r.origen === "simulada" ? { sim: true } : r.origen === "prueba" ? { prueba: true } : {}), ...(r.revisar ? { rev: r.revisar } : {}), ...(r.zona ? { z: r.zona } : {}) }));
     const encuestas = filas.map(f => ({ ...f.datos, id: f.id, codigo: f.codigo, estado: f.estado, respuestas: por[f.id] || [] }));
     return json({ organizaciones: orgs.map(orgPublica), org: orgPublica(org), encuestas, config: org.config || null,
       revisar: db.columnaRevisar(), vacio: !todas });
