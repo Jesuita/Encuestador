@@ -2720,7 +2720,7 @@ function route() {
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 
 // ---------- Organizaciones (clientes) ----------
-const TIPO_ORG = { municipio: "Municipio", consultora: "Consultora", "campaña": "Campaña", otra: "Otra" };
+const TIPO_ORG = { municipio: "Municipio", consultora: "Consultora", "campaña": "Campaña o partido político", otra: "Otra" };
 const slugDe = txt => String(txt || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 // Selector arriba a la izquierda: cambia de organización recargando el panel con la elegida.
 function pintarSelectorOrg() {
@@ -2818,7 +2818,8 @@ async function renderConsultas() {
 // Sin localidad cargada, se muestra el nombre de la organización en vez del municipio de ejemplo.
 const lugar = () => !CFG && ORG ? ORG.nombre : `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""}`;
 const nombreMuni = () => CFG ? MUNI.municipio : ORG ? ORG.nombre : MUNI.municipio;
-const lugarPub = () => BOOT.global || (!ORG && !CFG) ? "Encuestas de opinión" : lugar(); // sin organización (página no encontrada): genérico
+// Cabecera pública: el lugar si es un municipio; si es una campaña, partido o consultora, quién hace la encuesta.
+const lugarPub = () => BOOT.global || (!ORG && !CFG) ? "Encuestas de opinión" : ORG && ORG.tipo !== "municipio" ? ORG.nombre : lugar(); // sin organización (página no encontrada): genérico
 const inicioPub = () => ORG && !BOOT.global ? "/encuestas/" + encodeURIComponent(ORG.slug) : "/encuestas";
 function marcoPublico(html, ancho) {
   document.body.classList.add("solo");
@@ -2833,7 +2834,12 @@ function renderPortada(d) {
     document.title = "Organización no encontrada";
     marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="/encuestas">← Todas las encuestas</a><h1>No encontramos esta página</h1><p>Revisá la dirección o mirá todas las encuestas abiertas.</p></section>${pieHTML()}`, true); return;
   }
-  const global = !!BOOT.global, nombre = global ? null : (CFG ? MUNI.municipio : ORG ? ORG.nombre : MUNI.municipio);
+  // Un municipio pregunta sobre sí mismo; una campaña, partido o consultora pregunta sobre una localidad.
+  const global = !!BOOT.global, esMuni = !ORG || ORG.tipo === "municipio", lugarOrg = CFG ? MUNI.municipio : null;
+  const nombre = global ? null : ORG ? ORG.nombre : MUNI.municipio;
+  const titulo = esMuni ? `Tu opinión sobre ${esc(lugarOrg || nombre)}` : lugarOrg ? `Tu opinión sobre ${esc(lugarOrg)}` : `Encuestas de ${esc(nombre)}`;
+  const bajada = esMuni ? "Encuestas cortas y anónimas sobre tu barrio y la gestión municipal."
+    : lugarOrg ? `Encuestas cortas y anónimas de ${esc(nombre)} sobre tu barrio y tu ciudad.` : "Encuestas cortas y anónimas sobre tu barrio y tu ciudad.";
   document.title = global ? "Encuestas abiertas · Pulso" : `Encuestas · ${nombre}`;
   const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
   const tarjeta = e => `<article class="card pub-card">${deOrg(e)}<h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
@@ -2842,7 +2848,7 @@ function renderPortada(d) {
   const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}${global && e.org ? ` <span class="hint">· ${esc(e.org.nombre)}</span>` : ""}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
   marcoPublico(`${cabeceraPublica()}
     <section class="pub-hero">${global ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
-      : `<h1>Tu opinión sobre ${esc(nombre)}</h1><p>Encuestas cortas y anónimas sobre tu barrio y la gestión municipal. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`}</section>
+      : `<h1>${titulo}</h1><p>${bajada} Cuando hay suficientes respuestas, los resultados se publican acá.</p>`}</section>
     ${d.error ? `<div class="card empty">No pudimos cargar las encuestas. Probá de nuevo en unos minutos.</div>` : ""}
     <section class="pub-sec"><h2>Encuestas abiertas</h2>${d.activas.length ? `<div class="pub-grid">${d.activas.map(tarjeta).join("")}</div>` : `<div class="card empty">No hay encuestas abiertas en este momento.</div>`}</section>
     <section class="pub-sec" id="resultados"><h2>Resultados publicados</h2>${d.publicados.length ? `<div class="pub-list">${d.publicados.map(fila).join("")}</div>` : `<div class="card empty">Todavía no hay resultados publicados.</div>`}</section>
