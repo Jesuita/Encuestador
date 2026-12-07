@@ -181,7 +181,8 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - **Organización** (el cliente): nombre, tipo (municipio, consultora, campaña), dirección pública (`pulso.uno/encuestas/altagracia`) y su propia configuración: barrios, población, mapa, sexo, edad y encuestadores. Cada encuesta pertenece a una organización.
 - **Usuario** (la persona): email verificado y contraseña, o cuenta de Google. Un usuario puede estar en varias organizaciones (por ejemplo, una consultora que trabaja para dos municipios).
 - **Rol dentro de cada organización**: *dueño* (todo, incluido invitar y quitar gente), *editor* (arma encuestas, ve resultados y revisa respuestas), *lector* (solo resultados).
-- **Equipo de Pulso** (superadministrador): ve y da soporte a todas las organizaciones, crea organizaciones nuevas y ve las consultas de la landing.
+- **Registro abierto**: cualquiera crea su cuenta y, al entrar por primera vez, su organización (queda como dueño). Como cualquiera puede armar encuestas públicas, hacen falta límites y controles contra el abuso (Etapa 2 bis).
+- **Equipo de Pulso** (superadministrador): ve y da soporte a todas las organizaciones, verifica las que son quienes dicen ser, puede suspender una y ve las consultas de la landing.
 - **Cuentas con Supabase Auth** (ya usamos Supabase, es gratis hasta 50.000 usuarios activos por mes y trae registro, verificación de email, recuperar contraseña y Google). Las funciones de Vercel siguen siendo la única puerta a los datos: verifican quién es el usuario y qué rol tiene en esa organización antes de leer o escribir.
 - Los links de encuesta (`/e/CÓDIGO`) y de resultados (`/r/CÓDIGO`) no cambian: el código ya es único en toda la plataforma.
 
@@ -202,6 +203,17 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - [ ] Límite de intentos de ingreso y de pedidos de recuperación por email y por conexión
 - [ ] Correos en castellano con la marca de Pulso, enviados desde `pulso.uno` (proveedor de envío con registros SPF y DKIM en DonWeb, sin tocar el correo actual)
 - [ ] El equipo de Pulso pasa a cuentas propias; se retira `ADMIN_PASSWORD`
+- [ ] Botón «Crear cuenta» en la landing y en el ingreso; al confirmar el email, un paso inicial pide nombre de la organización, tipo y localidad (carga sus barrios si están precargados) y deja todo listo para la primera encuesta
+
+**Etapa 2 bis. Registro abierto sin abuso**
+- [ ] Control anti-robots en el registro (Cloudflare Turnstile, gratis y sin desafíos molestos para personas)
+- [ ] Sin email confirmado no se puede publicar ninguna encuesta
+- [ ] Límites del plan gratuito por organización (encuestas abiertas a la vez, respuestas por mes, encuestas generadas con IA por mes), configurables por el equipo de Pulso; avisos al acercarse al límite
+- [ ] El asistente IA tiene tope diario por organización para que el gasto en la API no se dispare
+- [ ] Organización **verificada**: la marca la pone el equipo de Pulso tras comprobar que es quien dice ser. Sin verificar, la página de la encuesta dice «Encuesta creada por [organización], no verificada por Pulso»
+- [ ] Direcciones públicas reservadas (nombres de municipios y palabras como admin o pulso) hasta que se verifique la organización
+- [ ] Link «Denunciar esta encuesta» en cada encuesta pública y botón para suspender una organización desde el superadministrador
+- [ ] Aviso al armar una encuesta que pida datos sensibles (DNI, teléfono, dirección exacta, contraseñas)
 
 **Etapa 3. Ingreso con Google**
 - [ ] Botón «Entrar con Google» (el email ya viene verificado por Google)
@@ -225,6 +237,7 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 **Lo que tiene que hacer el dueño de las cuentas** (no lo puedo hacer yo)
 - Supabase → Authentication: dirección del sitio y direcciones de retorno permitidas, y activar el proveedor de email
 - Cuenta en un proveedor de envío de correos (propuesta: Resend, 3.000 por mes gratis) y cargar sus registros DNS en DonWeb; la clave va directo a Vercel
+- Para el control anti-robots: cuenta gratuita en Cloudflare Turnstile; la clave va directo a Vercel
 - Para Google: crear el cliente OAuth en Google Cloud Console y pegar sus datos en Supabase
 
 ### Fase 3: Piloto (semanas 9–12)
@@ -245,7 +258,7 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - [ ] Stack final (Next.js + Supabase u otra opción como Laravel)
 - [ ] ¿Se ofrece trabajo de campo propio o solo la herramienta?
 - [ ] Cuentas: Supabase Auth (propuesta) o un servicio aparte como Auth0 o Clerk
-- [ ] Registro: ¿cualquiera puede crear una cuenta y su organización, o las organizaciones las crea el equipo de Pulso y los clientes entran por invitación? (propuesta: por invitación hasta tener planes pagos)
+- [x] Registro: **abierto**. Cualquiera crea su cuenta y su organización (decidido el 2026-12-07)
 - [ ] Dirección pública de cada cliente: `pulso.uno/encuestas/altagracia` (propuesta) o subdominio `altagracia.pulso.uno`
 
 ## 11. Bitácora
@@ -273,10 +286,11 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 | 2026-12-05 | Pantallas finales del vecino rediseñadas con las pautas de la landing: sin tarjetas ni ícono de tilde, «Gracias.» grande, un dato chico en mono, la participación real en una frase, secciones separadas por líneas finas, una sola acción fuerte (WhatsApp) y el resto como links. Los tres avisos de «pocas respuestas» quedaron en una frase. Mismo estilo para «Ya respondiste» y «Encuesta cerrada». Probado en claro y oscuro, celular, escritorio y vista previa del panel. |
 | 2026-12-05 | Respuestas repetidas y sospechosas. El link es uno por encuesta (para poder compartirlo), así que no garantiza una respuesta por persona; se suman controles: el servidor deja una marca firmada en el navegador y no acepta una segunda respuesta desde ahí (aunque se borre la marca local), el máximo por día desde una misma conexión se configura por encuesta (30 por defecto, alto porque una casa o una red de celular comparten conexión) y quedan **para revisar** las respuestas muy rápidas, con el mismo puntaje en todas las escalas o que llegan de a varias desde la misma conexión. Las marcadas no cuentan en resultados ni en el contador público hasta que el equipo decide en Resultados («Cuenta» o «Descartar»). Nueva columna `revisar` en `respuestas` (esquema corrido en Supabase el 2026-12-06). Probado en local: repetida rechazada, cookie falsa ignorada, límite, las tres señales y las decisiones del panel. |
 | 2026-12-07 | Plan de trabajo para varios clientes a la vez y cuentas de usuario (email y contraseña con verificación, recuperar contraseña, Google, invitaciones y roles), en 5 etapas. Hoy la plataforma admite varias encuestas simultáneas pero un solo municipio, un solo panel y una contraseña compartida. |
+| 2026-12-07 | Decidido: registro abierto. El plan suma la creación de la organización al registrarse y una etapa contra el abuso: anti-robots, límites del plan gratuito y del asistente IA, organizaciones verificadas por Pulso, direcciones reservadas, denuncias y suspensión. |
 
 
 ## 12. Próximo paso
 1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
 2. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
-3. Decidir los tres puntos de cuentas y registro de «Decisiones pendientes» y arrancar la Etapa 1 del plan de clientes y cuentas (organizaciones).
+3. Confirmar Supabase Auth y la dirección pública de cada cliente (registro abierto ya decidido) y arrancar la Etapa 1 del plan de clientes y cuentas (organizaciones).
 4. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
