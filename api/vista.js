@@ -2,6 +2,7 @@
 // toma app.html y cambia el bloque de etiquetas og por el nombre y la descripción de esa encuesta.
 import { readFile } from "node:fs/promises";
 import * as db from "../lib/db.js";
+import { orgDeEncuesta } from "../lib/organizaciones.js";
 
 const CODIGO = /^[A-Z0-9]{4,12}$/;
 const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -20,11 +21,12 @@ export async function GET(request) {
   try {
     const fila = CODIGO.test(codigo) && db.baseConfigurada() ? await db.encuestaPorCodigo(codigo) : null;
     if (fila && fila.estado !== "borrador") {
-      const s = fila.datos || {}, muni = (await db.leerAjuste("municipio").catch(() => null)) || {};
+      const s = fila.datos || {}, o = await orgDeEncuesta(fila).catch(() => null);
+      const muni = { municipio: (o && o.config && o.config.municipio) || (o && o.nombre) || "" };
       const nq = (s.secciones || []).reduce((n, x) => n + (x.preguntas || []).length, 0), min = Math.max(1, Math.round(nq * .3));
       const titulo = s.nombre || "Encuesta";
       const desc = fila.estado === "cerrada" ? "Esta encuesta ya cerró."
-        : (s.descripcion || `Encuesta anónima${muni.municipio ? " de " + muni.municipio : ""}. Lleva unos ${min} ${min === 1 ? "minuto" : "minutos"}. Sumá tu opinión.`);
+        : (s.descripcion || `Encuesta anónima${muni.municipio ? " de " + muni.municipio : ""}. Lleva ${min === 1 ? "un minuto" : `unos ${min} minutos`}. Sumá tu opinión.`);
       const enlace = `${url.origin}/e/${encodeURIComponent(fila.codigo)}`;
       const og = `<!--og--><title>${escAttr(titulo)}</title>
 <meta name="description" content="${escAttr(desc)}">

@@ -10,7 +10,7 @@ const PUERTO = +(process.argv[2] || process.env.PORT || 3000);
 if (!process.env.SUPABASE_URL) process.env.PULSO_DB_ARCHIVO ||= join(RAIZ, ".datos-local.json");
 process.env.ADMIN_PASSWORD ||= "local";
 const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".css": "text/css" };
-const REESCRITAS = [/^\/admin\/?$/, /^\/encuestas\/?$/, /^\/app\/?$/, /^\/e\/[^/]+\/?$/, /^\/r\/[^/]+\/?$/];
+const REESCRITAS = [/^\/admin\/?$/, /^\/encuestas(\/[^/]+)?\/?$/, /^\/app\/?$/, /^\/e\/[^/]+\/?$/, /^\/r\/[^/]+\/?$/];
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PUERTO}`);

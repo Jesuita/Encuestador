@@ -187,12 +187,13 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 - Los links de encuesta (`/e/CÓDIGO`) y de resultados (`/r/CÓDIGO`) no cambian: el código ya es único en toda la plataforma.
 
 **Etapa 1. Organizaciones (multi-cliente)**
-- [ ] Tablas `organizaciones` y columna `org_id` en `encuestas`; la configuración del municipio pasa de `ajustes` a cada organización
-- [ ] Migración: lo que hay hoy queda en la organización «Alta Gracia», sin perder encuestas ni respuestas
-- [ ] Panel con selector de organización arriba; Configuración, encuestas, resultados y campo de la organización elegida
-- [ ] Página pública por organización (`/encuestas/altagracia`); la encuesta y la vista previa en WhatsApp muestran el nombre de su municipio
-- [ ] Rendimiento: el contador de una encuesta se calcula en la base (sin leer todas las respuestas) y el panel carga solo la organización elegida
-- [ ] Mientras tanto sigue la contraseña única del equipo
+- [x] Tablas `organizaciones` y columna `org_id` en `encuestas`; la configuración del municipio pasa de `ajustes` a cada organización
+- [x] Migración automática: la primera vez que se abre el panel, lo que hay queda en una organización con el nombre del municipio configurado, sin perder encuestas ni respuestas
+- [x] Panel con selector de organización arriba (y «+ Nueva organización»); encuestas, resultados, campo y configuración de la organización elegida; datos de la organización (nombre, tipo, dirección pública) en Configuración
+- [x] Página pública por organización (`/encuestas/dirección`); `/encuestas` muestra las de todas con el nombre de cada una (con una sola organización, la suya). La encuesta, sus resultados y la vista previa en WhatsApp muestran su organización
+- [x] Rendimiento: el contador de una encuesta y el de la página principal se calculan en la base (sin leer todas las respuestas) y el panel carga solo la organización elegida
+- [x] Una organización no puede leer, editar ni borrar encuestas de otra (verificado llamando directo a la API)
+- [x] Mientras tanto sigue la contraseña única del equipo
 - Se puede usar sola: alcanza para atender a varios clientes si solo entra el equipo de Pulso.
 
 **Etapa 2. Cuentas con email y contraseña**
@@ -287,10 +288,12 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 | 2026-12-05 | Respuestas repetidas y sospechosas. El link es uno por encuesta (para poder compartirlo), así que no garantiza una respuesta por persona; se suman controles: el servidor deja una marca firmada en el navegador y no acepta una segunda respuesta desde ahí (aunque se borre la marca local), el máximo por día desde una misma conexión se configura por encuesta (30 por defecto, alto porque una casa o una red de celular comparten conexión) y quedan **para revisar** las respuestas muy rápidas, con el mismo puntaje en todas las escalas o que llegan de a varias desde la misma conexión. Las marcadas no cuentan en resultados ni en el contador público hasta que el equipo decide en Resultados («Cuenta» o «Descartar»). Nueva columna `revisar` en `respuestas` (esquema corrido en Supabase el 2026-12-06). Probado en local: repetida rechazada, cookie falsa ignorada, límite, las tres señales y las decisiones del panel. |
 | 2026-12-07 | Plan de trabajo para varios clientes a la vez y cuentas de usuario (email y contraseña con verificación, recuperar contraseña, Google, invitaciones y roles), en 5 etapas. Hoy la plataforma admite varias encuestas simultáneas pero un solo municipio, un solo panel y una contraseña compartida. |
 | 2026-12-07 | Decidido: registro abierto. El plan suma la creación de la organización al registrarse y una etapa contra el abuso: anti-robots, límites del plan gratuito y del asistente IA, organizaciones verificadas por Pulso, direcciones reservadas, denuncias y suspensión. |
+| 2026-12-07 | Etapa 1 de clientes y cuentas: organizaciones. Cada cliente tiene su configuración (barrios, población, mapa), sus encuestas y su página pública (`/encuestas/dirección`); el panel cambia de organización con un selector y crea nuevas. Lo existente pasa solo a la primera organización. Los contadores se calculan en la base. Probado en local con tres organizaciones: aislamiento de encuestas y configuración (también llamando directo a la API), direcciones reservadas o repetidas, páginas públicas y vista previa. Requiere volver a correr `supabase/esquema.sql`. |
 
 
 ## 12. Próximo paso
 1. Entrar a https://www.pulso.uno/admin con la contraseña del equipo: la primera vez se cargan las encuestas de ejemplo en la base (no aparecen en la página pública).
-2. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
-3. Confirmar Supabase Auth y la dirección pública de cada cliente (registro abierto ya decidido) y arrancar la Etapa 1 del plan de clientes y cuentas (organizaciones).
-4. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.
+2. En Supabase, **SQL Editor**: volver a correr `supabase/esquema.sql` (crea las organizaciones y los conteos; no borra nada).
+3. Configurar Alta Gracia, publicar una encuesta real y probarla desde varios celulares.
+4. Confirmar Supabase Auth y la dirección pública de cada cliente (registro abierto ya decidido) y arrancar la Etapa 2 (cuentas con email y contraseña).
+5. Revisar los textos de la landing (servicios, canales de campo) y mostrar el prototipo a potenciales clientes (un municipio y una consultora) y cargar el feedback en la tabla de la Fase 1.

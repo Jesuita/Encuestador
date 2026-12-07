@@ -21,6 +21,10 @@
       "destination": "/app"
     },
     {
+      "source": "/encuestas/:org",
+      "destination": "/app"
+    },
+    {
       "source": "/e/:codigo",
       "destination": "/api/vista?c=:codigo"
     },

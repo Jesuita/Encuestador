@@ -61,6 +61,19 @@ button, select, input { font: inherit; color: inherit; }
 .brand svg { flex: none; }
 .brand b { font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
 .brand span { color: var(--muted); font-size: 12px; display: block; line-height: 1.2; }
+.org-sel { font: inherit; color: var(--fg); border: 0; padding: 0 15px 0 0; cursor: pointer; max-width: 240px; text-overflow: ellipsis; font-weight: 600;
+  field-sizing: content; appearance: none; -webkit-appearance: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 2px center; }
+.org-sel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.org-sel option { color: var(--fg); background: var(--surface); }
+.org-form { display: grid; gap: 12px; }
+.org-form-row { grid-template-columns: minmax(180px, 1.3fr) minmax(130px, .7fr) minmax(240px, 1.6fr) auto; align-items: end; }
+@media (max-width: 860px) { .org-form-row { grid-template-columns: 1fr; } }
+.pre-in { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.pre-in span { display: flex; align-items: center; padding: 0 2px 0 10px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.pre-in input { border: 0 !important; border-radius: 0 !important; min-width: 0; flex: 1; padding-left: 0 !important; }
+.pub-org { display: inline-block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; text-decoration: none; }
+.pub-org:hover { text-decoration: underline; }
 nav.tabs { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
 nav.tabs a { text-decoration: none; color: var(--muted); padding: 7px 12px; border-radius: 6px; font-weight: 600; font-size: 13px; }
 nav.tabs a:hover { background: var(--bg); color: var(--fg); }
@@ -764,6 +777,9 @@ function pulso(BOOT) {
 "use strict";
 const MODO = BOOT.modo, REMOTO = !!BOOT.remoto, PUBLICO = ["portada", "encuesta", "resultados"].includes(BOOT.modo);
 const REVISAR_OK = BOOT.revisar !== false; // la base ya tiene la columna para marcar respuestas
+// Organización (cliente) en uso: en el panel, la elegida arriba; en las páginas públicas, la de la encuesta.
+const ORG = BOOT.org || null, ORGS = BOOT.organizaciones || [];
+const cuerpoAdmin = ops => JSON.stringify({ org: ORG && ORG.id, ops });
 // ---------- Configuración del municipio (se carga antes de generar los datos) ----------
 const CFG_KEY = "pulso.config.v1";
 const hash01 = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
@@ -1357,7 +1373,7 @@ let SURVEYS = null, EXTRA = [];
 // Las encuestas de ejemplo nunca aparecen solas en la página principal.
 const sembrar = () => seedSurveys().map(s => { s.config.portada = { visible: false, resultados: false }; return s; });
 if (PUBLICO) SURVEYS = BOOT.encuesta ? [BOOT.encuesta] : [];
-else if (REMOTO) { SURVEYS = BOOT.encuestas || []; if (!SURVEYS.length) SURVEYS = sembrar(); }
+else if (REMOTO) { SURVEYS = BOOT.encuestas || []; if (!SURVEYS.length && BOOT.vacio) SURVEYS = sembrar(); } // ejemplos solo la primera vez en todo el sitio
 else {
   try { const s = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(s) && s.length) SURVEYS = s; } catch (e) { /* sin almacenamiento */ }
   if (!SURVEYS) SURVEYS = seedSurveys();
@@ -1412,7 +1428,7 @@ async function sincronizar() {
   if (!ops.length) return;
   SYNC_ON = true; estadoSync("guardando");
   try {
-    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) });
+    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin(ops) });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (!r.ok) throw Object.assign(new Error((data && data.mensaje) || `error ${r.status}`), { status: r.status });
     ops.forEach(o => { if (o.op === "borrar") delete SYNC_H[o.id]; });
@@ -1427,7 +1443,7 @@ async function sincronizar() {
 const syncPendiente = () => REMOTO && !PUBLICO && (SYNC_T !== null || SYNC_ON || ($("#sync") && $("#sync").dataset.k === "error"));
 async function guardarConfigRemota(valor, aviso, out) {
   try {
-    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops: [{ op: "config", valor }] }) });
+    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin([{ op: "config", valor }]) });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (!r.ok) throw new Error((data && data.mensaje) || `error ${r.status}`);
     try { localStorage.setItem("pulso.toast", aviso); } catch (e) { /* sin almacenamiento */ }
@@ -1524,7 +1540,7 @@ function nDelBarrio(s, b) {
 }
 function textoCompartir(s) {
   const min = Math.max(1, Math.round(countQ(s) * .3));
-  return `Ya respondí «${s.nombre}». Es anónima y lleva unos ${min} ${min === 1 ? "minuto" : "minutos"}. Sumá tu opinión: ${linkPublico(s)}`;
+  return `Ya respondí «${s.nombre}». Es anónima y lleva ${min === 1 ? "un minuto" : `unos ${min} minutos`}. Sumá tu opinión: ${linkPublico(s)}`;
 }
 // Bloque para invitar a otros vecinos. A = respuestas propias (vacío si ya había respondido antes).
 // Frase de participación para la pantalla final (siempre con el número real).
@@ -1704,7 +1720,7 @@ async function enviarRespuesta(root, s, st, form) {
   }
 }
 function marcarRespondida(s) { try { localStorage.setItem("pulso.resp." + s.codigo, String(Date.now())); } catch (e) { /* sin almacenamiento */ } }
-function pieFin(s) { return `<div class="fin-pie">${s.config.portada.resultados ? `<a class="fin-link" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : ""}<a class="fin-link" href="/encuestas">Ver otras encuestas</a></div>`; }
+function pieFin(s) { return `<div class="fin-pie">${s.config.portada.resultados ? `<a class="fin-link" href="/r/${encodeURIComponent(s.codigo)}">Ver resultados</a>` : ""}<a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a></div>`; }
 function renderYaRespondio(root, s) {
   root.innerHTML = `<div class="fin">${finCabecera("Ya respondiste desde este dispositivo", "Gracias.", lineaParticipacion(s, {}, false))}${compartirHTML(s)}${pieFin(s)}</div>`;
   conectarCompartir(root, s);
@@ -2047,6 +2063,7 @@ function renderConfig() {
   CR.innerHTML = `<div class="pagehead"><div><h1>Configuración del municipio</h1><p>Datos que usan las preguntas de perfil, las cuotas, la ponderación, el mapa y el asistente IA. ${REMOTO ? "Se guardan en el sitio y se usan en la página pública." : "Se guardan en este navegador."}</p></div>
       <div class="actions"><button class="btn" type="button" data-c="restore">Restaurar ejemplo</button></div></div>
     <div class="grid">
+      ${orgCardHTML()}
       <div class="card c12"><h2>Provincia y localidad</h2><p class="sub">Elegí la localidad del cliente. Si tiene barrios precargados, se cargan con su mapa.</p>
         ${ubicacionHTML()}
         <div class="cfg2" style="margin-top:14px;max-width:640px">
@@ -2190,6 +2207,17 @@ CR.addEventListener("click", e => {
   const i = b.closest("tr") ? +b.closest("tr").dataset.i : -1, d = DRAFT;
   const cambio = () => { DIRTY = true; renderConfig(); };
   switch (b.dataset.c) {
+    case "org-guardar": {
+      const v = leerCamposOrg(b.closest(".card")), out = $("#co-err");
+      if (v.nombre.length < 2) { out.textContent = "Escribí el nombre de la organización."; break; }
+      b.disabled = true;
+      opOrg({ op: "org-datos", ...v }, out).then(d => {
+        b.disabled = false; if (!d) return;
+        out.textContent = ""; Object.assign(ORG, v); const o = ORGS.find(x => x.id === ORG.id); if (o) Object.assign(o, v);
+        pintarSelectorOrg(); renderConfig(); toast("Datos de la organización guardados.");
+      });
+      break;
+    }
     case "add-b": d.barrios.push({ name: `Barrio ${d.barrios.length + 1}`, pob: 0 }); cambio(); { const ins = CR.querySelectorAll('[data-bf="name"]'); ins[ins.length - 1]?.select(); } break;
     case "del-b": if (d.barrios.length <= 2) { toast("Tiene que haber al menos 2 barrios."); break; } d.barrios.splice(i, 1); cambio(); break;
     case "add-e": d.edades.push({ id: "Nueva franja", pct: 0 }); cambio(); break;
@@ -2289,6 +2317,7 @@ function listHTML() {
   }).join("");
   return `<div class="pagehead"><div><h1>Encuestas</h1><p>Creá cuestionarios, publicalos y seguí las respuestas. ${REMOTO ? "Los cambios se guardan en el sitio y los ve todo el equipo." : "Los cambios se guardan en este navegador."}</p></div>
       <div class="actions"><button class="btn" type="button" data-act="reset">${REMOTO ? "Cargar ejemplos" : "Restablecer demo"}</button><button class="btn soft" type="button" data-act="ia">Crear con IA</button><button class="btn primary" type="button" data-act="new">+ Nueva encuesta</button></div></div>
+    ${REMOTO && ORG && !CFG ? `<div class="banner" style="margin-bottom:12px">Esta organización todavía no tiene localidad. Cargala en <a href="#config">Configuración</a> antes de armar encuestas: la pregunta del barrio, las cuotas y el mapa usan esa lista.</div>` : ""}
     <div class="kpi-row">
       <div class="card kpi"><div class="label">En campo</div><div class="big">${enCampo}</div><div class="foot">encuestas recibiendo respuestas</div></div>
       <div class="card kpi"><div class="label">Respuestas totales</div><div class="big">${fmt(tot)}</div><div class="foot">sumando todas las encuestas</div></div>
@@ -2437,7 +2466,7 @@ async function decidirRevision(s, ids, valor) {
   rs.forEach(r => { if (valor) r.rev = valor; else delete r.rev; }); renderAdmin();
   if (!REMOTO) { save(); return; }
   try {
-    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops: [{ op: "revisar", id: s.id, ids, valor }] }) });
+    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin([{ op: "revisar", id: s.id, ids, valor }]) });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (!r.ok) throw Object.assign(new Error((data && data.mensaje) || `error ${r.status}`), { status: r.status });
     toast(valor ? `${ids.length === 1 ? "Respuesta descartada" : fmt(ids.length) + " respuestas descartadas"}.` : `${ids.length === 1 ? "La respuesta cuenta" : fmt(ids.length) + " respuestas cuentan"} en los resultados.`);
@@ -2600,6 +2629,66 @@ function route() {
 }
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 
+// ---------- Organizaciones (clientes) ----------
+const TIPO_ORG = { municipio: "Municipio", consultora: "Consultora", "campaña": "Campaña", otra: "Otra" };
+const slugDe = txt => String(txt || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+// Selector arriba a la izquierda: cambia de organización recargando el panel con la elegida.
+function pintarSelectorOrg() {
+  const span = document.querySelector(".brand span"); if (!span) return;
+  if (!ORG) { span.textContent = `${lugar()} · Panel del equipo`; return; }
+  span.innerHTML = `<select id="org-sel" class="org-sel" aria-label="Organización">${ORGS.map(o => `<option value="${esc(o.id)}" ${o.id === ORG.id ? "selected" : ""}>${esc(o.nombre)}</option>`).join("")}<option value="__nueva">+ Nueva organización…</option></select> · Panel del equipo`;
+  $("#org-sel").addEventListener("change", e => {
+    const v = e.target.value; e.target.value = ORG.id;
+    if (v === "__nueva") nuevaOrgModal(); else cambiarOrg(v);
+  });
+}
+function cambiarOrg(id) {
+  if (syncPendiente()) { toast("Esperá a que se guarden los cambios y probá de nuevo."); if (!SYNC_ON) sincronizar(); return; }
+  try { localStorage.setItem("pulso.org", id); } catch (e) { /* sin almacenamiento */ }
+  location.href = "/admin?org=" + encodeURIComponent(id) + "#encuestas";
+}
+async function opOrg(op, out) {
+  try {
+    const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin([op]) });
+    let data = null; try { data = await r.json(); } catch (e) { data = null; }
+    if (!r.ok) throw Object.assign(new Error((data && data.mensaje) || `error ${r.status}`), { status: r.status });
+    return data;
+  } catch (e) {
+    if (e.status === 401) reentrar();
+    const msg = e instanceof TypeError ? "Sin conexión. Probá de nuevo." : e.message;
+    if (out) out.textContent = msg; else toast(msg);
+    return null;
+  }
+}
+const camposOrg = (o, pfx) => `<label class="field" for="${pfx}-nombre">Nombre<input id="${pfx}-nombre" data-of="nombre" value="${esc(o.nombre || "")}" maxlength="80" placeholder="Municipalidad de Alta Gracia" autocomplete="off"></label>
+  <label class="field" for="${pfx}-tipo">Tipo<select id="${pfx}-tipo" data-of="tipo">${Object.entries(TIPO_ORG).map(([k, v]) => `<option value="${k}" ${o.tipo === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+  <label class="field" for="${pfx}-slug">Dirección de su página pública<span class="pre-in"><span>${esc(location.host)}/encuestas/</span><input id="${pfx}-slug" data-of="slug" value="${esc(o.slug || "")}" maxlength="40" placeholder="altagracia" autocomplete="off" spellcheck="false"></span></label>`;
+function leerCamposOrg(root) { const v = k => root.querySelector(`[data-of="${k}"]`).value.trim(); return { nombre: v("nombre"), tipo: v("tipo"), slug: v("slug").toLowerCase() }; }
+function nuevaOrgModal() {
+  modal(`<h2>Nueva organización</h2><p>Un cliente nuevo (municipio, consultora o campaña), con sus propios barrios, encuestas y página pública.</p>
+    <div class="org-form">${camposOrg({ tipo: "municipio" }, "no")}</div><p class="err" id="no-err" role="alert"></p>
+    <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cancelar</button><button class="btn primary" type="button" data-m="ok">Crear organización</button></div>`, async (a, b) => {
+    if (a !== "ok") return;
+    const v = leerCamposOrg(M), out = $("#no-err");
+    if (v.nombre.length < 2) { out.textContent = "Escribí el nombre de la organización."; return; }
+    b.disabled = true; b.textContent = "Creando…";
+    const d = await opOrg({ op: "org-nueva", ...v }, out);
+    if (d && d.org) { try { localStorage.setItem("pulso.toast", `Organización «${d.org.nombre}» creada. Cargá su localidad para empezar.`); } catch (e) { /* sin almacenamiento */ } location.href = "/admin?org=" + encodeURIComponent(d.org.id) + "#config"; }
+    else { b.disabled = false; b.textContent = "Crear organización"; }
+  });
+  // La dirección se completa sola a partir del nombre, hasta que se la edite a mano
+  const nom = $("#no-nombre"), sl = $("#no-slug"); let tocado = false;
+  sl.addEventListener("input", () => { tocado = true; });
+  nom.addEventListener("input", () => { if (!tocado) sl.value = slugDe(nom.value); });
+  setTimeout(() => nom.focus(), 0);
+}
+function orgCardHTML() {
+  if (!REMOTO || !ORG) return "";
+  return `<div class="card c12"><div class="cardhead"><h2>Organización</h2><a class="hint" href="/encuestas/${encodeURIComponent(ORG.slug)}" target="_blank" rel="noopener">Ver su página pública ↗</a></div>
+    <p class="sub">El cliente al que pertenecen estas encuestas. Cada organización tiene sus propios barrios, encuestas y página pública; para cambiar de organización usá el selector de arriba.</p>
+    <div class="org-form org-form-row">${camposOrg(ORG, "co")}<button class="btn" type="button" data-c="org-guardar">Guardar</button></div><p class="err" id="co-err" role="alert"></p></div>`;
+}
+
 // ---------- Consultas que llegan desde la landing ----------
 function marcarConsultas(n) {
   const a = document.querySelector('nav.tabs a[data-view="consultas"]'); if (!a) return;
@@ -2636,23 +2725,33 @@ async function renderConsultas() {
 }
 
 // ---------- Páginas públicas (con la base conectada) ----------
-const lugar = () => `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""}`;
+// Sin localidad cargada, se muestra el nombre de la organización en vez del municipio de ejemplo.
+const lugar = () => !CFG && ORG ? ORG.nombre : `${MUNI.municipio}${MUNI.provincia ? ", " + MUNI.provincia : ""}`;
+const lugarPub = () => BOOT.global || (!ORG && !CFG) ? "Encuestas de opinión" : lugar(); // sin organización (página no encontrada): genérico
+const inicioPub = () => ORG && !BOOT.global ? "/encuestas/" + encodeURIComponent(ORG.slug) : "/encuestas";
 function marcoPublico(html, ancho) {
   document.body.classList.add("solo");
   const m = document.createElement("main"); m.className = ancho ? "pub-wrap" : "solo-wrap"; m.innerHTML = html;
   document.body.prepend(m); return m;
 }
-const cabeceraPublica = () => `<header class="pub-top"><a class="pub-brand" href="/encuestas">${document.querySelector(".brand svg").outerHTML}<span><b>Pulso</b><small>${esc(lugar())}</small></span></a><a class="btn sm" href="/encuestas#resultados">Resultados</a></header>`;
-const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugar())}</span><a href="/">Quiénes somos</a><a href="/encuestas">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
+const cabeceraPublica = () => `<header class="pub-top"><a class="pub-brand" href="${inicioPub()}">${document.querySelector(".brand svg").outerHTML}<span><b>Pulso</b><small>${esc(lugarPub())}</small></span></a><a class="btn sm" href="${inicioPub()}#resultados">Resultados</a></header>`;
+const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span><a href="/">Quiénes somos</a><a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
 function renderPortada(d) {
-  document.title = `Encuestas · ${MUNI.municipio}`;
-  const tarjeta = e => `<article class="card pub-card"><h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
+  if (d.noExiste) {
+    document.title = "Organización no encontrada";
+    marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="/encuestas">← Todas las encuestas</a><h1>No encontramos esta página</h1><p>Revisá la dirección o mirá todas las encuestas abiertas.</p></section>${pieHTML()}`, true); return;
+  }
+  const global = !!BOOT.global, nombre = global ? null : (CFG ? MUNI.municipio : ORG ? ORG.nombre : MUNI.municipio);
+  document.title = global ? "Encuestas abiertas · Pulso" : `Encuestas · ${nombre}`;
+  const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
+  const tarjeta = e => `<article class="card pub-card">${deOrg(e)}<h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
     <div class="pub-meta"><span>${e.preguntas} preguntas</span><span>Unos ${Math.max(1, Math.round(e.preguntas * .3))} min</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}${e.n ? `<span>${fmt(e.n)} ${e.n === 1 ? "respuesta" : "respuestas"}</span>` : ""}</div>
     <div class="pub-acts"><a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder</a>${e.resultados ? `<a class="btn" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></article>`;
-  const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
+  const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}${global && e.org ? ` <span class="hint">· ${esc(e.org.nombre)}</span>` : ""}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
   marcoPublico(`${cabeceraPublica()}
-    <section class="pub-hero"><h1>Tu opinión sobre ${esc(MUNI.municipio)}</h1><p>Encuestas cortas y anónimas sobre tu barrio y la gestión municipal. Cuando hay suficientes respuestas, los resultados se publican acá.</p></section>
+    <section class="pub-hero">${global ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
+      : `<h1>Tu opinión sobre ${esc(nombre)}</h1><p>Encuestas cortas y anónimas sobre tu barrio y la gestión municipal. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`}</section>
     ${d.error ? `<div class="card empty">No pudimos cargar las encuestas. Probá de nuevo en unos minutos.</div>` : ""}
     <section class="pub-sec"><h2>Encuestas abiertas</h2>${d.activas.length ? `<div class="pub-grid">${d.activas.map(tarjeta).join("")}</div>` : `<div class="card empty">No hay encuestas abiertas en este momento.</div>`}</section>
     <section class="pub-sec" id="resultados"><h2>Resultados publicados</h2>${d.publicados.length ? `<div class="pub-list">${d.publicados.map(fila).join("")}</div>` : `<div class="card empty">Todavía no hay resultados publicados.</div>`}</section>
@@ -2667,7 +2766,7 @@ function renderResultadosPublicos(d) {
   const barra = (l, w, v) => `<div class="vres-o"><span class="vres-l">${esc(l)}</span><span class="vres-b"><i style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></i></span><span class="vres-p">${v}</span></div>`;
   if (!d || !d.encuesta) {
     document.title = "Resultados no disponibles";
-    marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="/encuestas">← Todas las encuestas</a><h1>Resultados no disponibles</h1><p>No encontramos esta encuesta. Revisá el link.</p></section>${pieHTML()}`, true); return;
+    marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="${inicioPub()}">← Todas las encuestas</a><h1>Resultados no disponibles</h1><p>No encontramos esta encuesta. Revisá el link.</p></section>${pieHTML()}`, true); return;
   }
   const e = d.encuesta, R = d.resultados;
   document.title = `Resultados · ${e.nombre}`;
@@ -2678,16 +2777,16 @@ function renderResultadosPublicos(d) {
       q.tipo === "escala" ? q.ops.filter(o => o.prom != null).map(o => barra(o.o || "Promedio", o.prom / 5 * 100, o.prom.toFixed(1).replace(".", ",") + " / 5")).join("")
       : q.tipo === "reparto" ? (mx => q.ops.map(o => barra(o.o, o.prom / mx * 100, "$" + Math.round(o.prom))).join(""))(Math.max(...q.ops.map(o => o.prom)) || 1)
       : q.ops.map(o => barra(o.o, o.pct * 100, pct(o.pct) + "%")).join("")}</div>`).join("") || `<div class="card empty">Esta encuesta no tiene preguntas que se puedan publicar.</div>`);
-  marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="/encuestas">← Todas las encuestas</a><h1>${esc(e.nombre)}</h1>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
+  marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="${inicioPub()}">← Todas las encuestas</a><h1>${esc(e.nombre)}</h1>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
     <div class="pub-meta"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span>${e.fin ? `<span>${e.estado === "campo" ? "Cierra" : "Cerró"} el ${fdate(e.fin)}</span>` : ""}</div>
     ${e.estado === "campo" ? `<a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder la encuesta</a>` : ""}</section><section class="pub-sec">${cuerpo}</section>${pieHTML()}`, true);
 }
 function renderEncuestaPublica() {
   const s = SURVEYS[0];
-  marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>Encuesta anónima de ${esc(lugar())}</span><a href="/encuestas">Otras encuestas</a></p>`);
+  marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>${!ORG && !CFG ? "Encuesta anónima" : `Encuesta anónima de ${esc(lugar())}`}</span><a href="${inicioPub()}">Otras encuestas</a></p>`);
   // Ya respondió: marca de este navegador o la cookie firmada que dejó el servidor (sobrevive si se borra la otra)
   const root = $("#solo"), yaRespondio = s && (BOOT.yaRespondio || (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })());
-  if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="/encuestas">Ver encuestas abiertas</a></div>`; return; }
+  if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="${inicioPub()}">Ver encuestas abiertas</a></div>`; return; }
   document.title = s.nombre; s._conteo = BOOT.conteo || null;
   if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pieFin(s)}</div>`;
   else if (yaRespondio && s.config.unico !== false) renderYaRespondio(root, s);
@@ -2719,7 +2818,7 @@ else {
     (BOOT.encuestas || []).forEach(s => { SYNC_H[s.id] = JSON.stringify(docDe(s)); });
     if (!(BOOT.encuestas || []).length) save(); // primera vez: guarda las encuestas de ejemplo en el sitio
     document.querySelector(".demo").hidden = true;
-    document.querySelector(".brand span").textContent = `${lugar()} · Panel del equipo`;
+    pintarSelectorOrg();
     document.querySelector('nav.tabs a[data-view="consultas"]').hidden = false;
     contarConsultasNuevas();
     const pv = $("#v-como"); if (pv) pv.innerHTML = `Cada encuesta tiene su propio link, por ejemplo <code id="v-link">${esc(location.host)}/e/K7Q2M9</code>, para mandar por WhatsApp, redes o un anuncio segmentado por barrio. Cada dispositivo puede responder una vez y las respuestas no se vinculan con la persona.`;
@@ -2745,6 +2844,7 @@ document.documentElement.classList.remove("cargando");
 (async () => {
   window.pulsoLogin = op => login(op);
   const ruta = location.pathname.replace(/\/+$/, "") || "/", m = /^\/(e|r)\/([^/]+)$/.exec(ruta), qp = new URLSearchParams(location.search);
+  const mo = /^\/encuestas\/([^/]+)$/.exec(ruta), orgSlug = mo ? decodeURIComponent(mo[1]).toLowerCase() : null; // /encuestas/dirección
   const modo = ruta === "/admin" ? "admin" : m ? (m[1] === "e" ? "encuesta" : "resultados") : "portada";
   const codigo = m ? decodeURIComponent(m[2]).toUpperCase() : null;
   const pedir = async (url, op) => { const r = await fetch(url, op); let d = null; try { d = await r.json(); } catch (e) { d = null; } return { ok: r.ok, status: r.status, d }; };
@@ -2766,19 +2866,23 @@ document.documentElement.classList.remove("cargando");
   try {
     if (modo === "admin") {
       if (!ses.admin) { login(); return; }
-      const r = await pedir("/api/admin");
+      let orgId = qp.get("org"); try { orgId ||= localStorage.getItem("pulso.org"); } catch (e) { /* sin almacenamiento */ }
+      const r = await pedir("/api/admin" + (orgId ? "?org=" + encodeURIComponent(orgId) : ""));
       if (r.status === 401) { login(); return; }
       if (!r.ok) { error("No se pudo abrir el panel", (r.d && r.d.mensaje) || "Probá de nuevo en unos minutos."); return; }
-      pulso({ modo, remoto: true, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar });
+      try { localStorage.setItem("pulso.org", r.d.org.id); } catch (e) { /* sin almacenamiento */ }
+      if (qp.get("org")) history.replaceState(null, "", "/admin" + location.hash);
+      pulso({ modo, remoto: true, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
     } else if (modo === "encuesta") {
       const r = await pedir("/api/publico?c=" + encodeURIComponent(codigo));
-      pulso({ modo, remoto: true, config: r.d && r.d.config, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });
+      pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });
     } else if (modo === "resultados") {
       const r = await pedir("/api/publico?r=" + encodeURIComponent(codigo));
-      pulso({ modo, remoto: true, config: r.d && r.d.config, datos: r.ok ? r.d : null });
+      pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, datos: r.ok ? r.d : null });
     } else {
-      const r = await pedir("/api/publico");
-      pulso({ modo, remoto: true, config: r.d && r.d.config, portada: r.ok ? r.d : null });
+      const r = await pedir("/api/publico" + (orgSlug ? "?o=" + encodeURIComponent(orgSlug) : ""));
+      pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, global: !!(r.ok && r.d.global),
+        portada: r.ok ? r.d : r.status === 404 ? { noExiste: true } : null });
     }
   } catch (e) { error("Sin conexión", "No pudimos conectar con el sitio. Revisá internet y probá de nuevo."); }
 
