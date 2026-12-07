@@ -824,6 +824,8 @@ header.con-sesion .wrap { row-gap: 4px; }
 function pulso(BOOT) {
 "use strict";
 const MODO = BOOT.modo, REMOTO = !!BOOT.remoto, PUBLICO = ["portada", "encuesta", "resultados"].includes(BOOT.modo);
+// Panel conectado a la base: Resultados y Campo muestran las respuestas reales, nunca datos inventados.
+const REAL = REMOTO && !PUBLICO;
 const REVISAR_OK = BOOT.revisar !== false; // la base ya tiene la columna para marcar respuestas
 // Organización (cliente) en uso: en el panel, la elegida arriba; en las páginas públicas, la de la encuesta.
 const ORG = BOOT.org || null, ORGS = BOOT.organizaciones || [];
@@ -920,8 +922,9 @@ const WAVES = [
   { label: "Noviembre",  short: "Nov", n: 800,  base: -.07, fechas: "1–12 nov 2026" },
   { label: "Diciembre",  short: "Dic", n: 1060, base: -.09, fechas: "1–2 dic 2026 (en curso)" },
 ];
-const TARGET = 1200;
-const CUR = WAVES.length - 1;
+let TARGET = 1200;
+if (REAL) WAVES.length = 0; // en el panel real, cada encuesta de la organización es una «ola»
+let CUR = WAVES.length - 1;
 
 // ---------- Generador de datos con semilla ----------
 let seed = 20261202;
@@ -947,7 +950,7 @@ function answers(b, ed, base) {
 }
 
 const DATA = [];
-WAVES.forEach((wv, wi) => {
+if (!REAL) WAVES.forEach((wv, wi) => {
   for (let i = 0; i < wv.n; i++) {
     const b = pickW(BARRIOS, "samp"), sx = pickW(SEXOS, "samp"), ed = pickW(EDADES, "samp");
     const r = rand();
@@ -978,23 +981,26 @@ const EMAP = Object.fromEntries(EDADES.map(e => [e.id, e]));
 const SMAP = Object.fromEntries(SEXOS.map(s => [s.id, s]));
 const cellPop = r => BMAP[r.b].pop * EMAP[r.ed].pop * SMAP[r.sx].pop;
 const key = r => r.b + "|" + r.sx + "|" + r.ed;
+// Respuestas con barrio, sexo y edad conocidos: las únicas que se pueden ponderar (las demás pesan 1).
+const enCelda = r => !!(BMAP[r.b] && EMAP[r.ed] && SMAP[r.sx]);
 
 function weigh(rows, weighted) {
   if (!weighted) return rows.map(() => 1);
-  const cnt = new Map(), pop = new Map();
-  rows.forEach(r => { const k = key(r); cnt.set(k, (cnt.get(k) || 0) + 1); pop.set(k, cellPop(r)); });
+  const cnt = new Map(), pop = new Map(); let n = 0;
+  rows.forEach(r => { if (!enCelda(r)) return; n++; const k = key(r); cnt.set(k, (cnt.get(k) || 0) + 1); pop.set(k, cellPop(r)); });
   let P = 0; pop.forEach(v => P += v);
-  const n = rows.length;
-  return rows.map(r => { const k = key(r); return (pop.get(k) / P) / (cnt.get(k) / n); });
+  return rows.map(r => { if (!enCelda(r)) return 1; const k = key(r); return (pop.get(k) / P) / (cnt.get(k) / n); });
 }
+// pred devuelve null cuando esa persona no respondió la pregunta: no cuenta ni en el numerador ni en la base.
 function est(rows, W, pred) {
-  let sw = 0, sw2 = 0, hit = 0;
-  rows.forEach((r, i) => { sw += W[i]; sw2 += W[i] * W[i]; if (pred(r)) hit += W[i]; });
+  let sw = 0, sw2 = 0, hit = 0, n = 0;
+  rows.forEach((r, i) => { const v = pred(r); if (v === null) return; n++; sw += W[i]; sw2 += W[i] * W[i]; if (v) hit += W[i]; });
   if (!sw) return { p: 0, moe: 0, n: 0 };
   const p = hit / sw, neff = sw * sw / sw2;
-  return { p, moe: 1.96 * Math.sqrt(p * (1 - p) / neff), n: rows.length, neff };
+  return { p, moe: 1.96 * Math.sqrt(p * (1 - p) / neff), n, neff };
 }
-function mean(rows, W, f) { let s = 0, sw = 0; rows.forEach((r, i) => { s += f(r) * W[i]; sw += W[i]; }); return sw ? s / sw : 0; }
+function mean(rows, W, f) { let s = 0, sw = 0; rows.forEach((r, i) => { const v = f(r); if (!Number.isFinite(v)) return; s += v * W[i]; sw += W[i]; }); return sw ? s / sw : 0; }
+const sobre = (campo, f) => r => r[campo] == null ? null : f(r);
 
 // ---------- Estado y utilidades ----------
 const state = { wave: CUR, barrio: "all", edad: "all", sexo: "all", weighted: true };
@@ -1006,7 +1012,8 @@ function select(o = {}) {
 const pct = (p, d = 0) => (p * 100).toFixed(d).replace(".", ",");
 const pts = x => (x * 100).toFixed(1).replace(".", ",");
 const fmt = n => n.toLocaleString("es-AR");
-const appr = r => r.ev <= 1;
+const appr = sobre("ev", r => r.ev <= 1);
+const MIN_B = REAL ? 10 : 1; // casos mínimos de un barrio para mostrar su porcentaje
 const svgEl = (w, h, inner, label) => `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${label}" style="display:block;max-width:100%">${inner}</svg>`;
 const tipAttr = (title, ...lines) => `data-tip="${[title, ...lines].join("|").replace(/"/g, "&quot;")}"`;
 const $ = s => document.querySelector(s);
@@ -1017,7 +1024,7 @@ fillSelect($("#f-wave"), WAVES.map((w, i) => [i, w.label + " 2026"]), state.wave
 fillSelect($("#f-barrio"), [["all", "Todo el municipio"], ...BARRIOS.map(b => [b.id, b.name])], "all");
 fillSelect($("#f-edad"), [["all", "Todas"], ...EDADES.map(e => [e.id, e.id + " años"])], "all");
 fillSelect($("#f-sexo"), [["all", "Todos"], ...SEXOS.map(s => [s.id, s.id])], "all");
-$("#f-wave").addEventListener("change", e => { state.wave = +e.target.value; renderResults(); });
+$("#f-wave").addEventListener("change", e => { state.wave = +e.target.value; if (REAL) { state.sid = WAVES[state.wave].sid; state.barrio = "all"; $("#f-barrio").value = "all"; } renderResults(); });
 $("#f-barrio").addEventListener("change", e => { state.barrio = e.target.value; renderResults(); });
 $("#f-edad").addEventListener("change", e => { state.edad = e.target.value; renderResults(); });
 $("#f-sexo").addEventListener("change", e => { state.sexo = e.target.value; renderResults(); });
@@ -1038,6 +1045,7 @@ function deltaChip(cur, prev) {
 }
 
 function renderResults() {
+  if (REAL && !prepararReal()) return;
   const rows = select(), W = weigh(rows, state.weighted);
   const hasPrev = state.wave > 0;
   const prow = hasPrev ? select({ wave: state.wave - 1 }) : [], PW = weigh(prow, state.weighted);
@@ -1045,26 +1053,28 @@ function renderResults() {
   const a = est(rows, W, appr);
 
   // Ficha técnica
-  const chs = ["Online", "Presencial", "Telefónica (IVR)"].map(c => `${c.split(" ")[0].toLowerCase()} ${pct(est(rows, rows.map(() => 1), r => r.ch === c).p)}%`).join(", ");
-  $("#ficha").innerHTML = `<span>Universo: <b>población de ${(String(EDADES[0].id).match(/\d+/) || ["16"])[0]}+ años</b></span><span>Muestra: <b>${fmt(rows.length)} casos válidos</b></span><span>Fechas: <b>${wv.fechas}</b></span><span>Canales: <b>${chs}</b></span><span>Margen de error: <b>±${pts(a.moe)} pts (95%)</b></span><span>Ponderación: <b>${state.weighted ? "barrio × sexo × edad (censo)" : "sin ponderar"}</b></span>`;
+  const canales = REAL ? [...new Set(rows.map(r => r.ch))] : ["Online", "Presencial", "Telefónica (IVR)"];
+  const chs = canales.map(c => `${String(c).split(" ")[0].toLowerCase()} ${pct(est(rows, rows.map(() => 1), r => r.ch === c).p)}%`).join(", ") || "—";
+  const sinPerfil = REAL ? rows.filter(r => !enCelda(r)).length : 0, dePrueba = REAL ? rows.filter(r => r.sim).length : 0;
+  $("#ficha").innerHTML = `<span>Universo: <b>población de ${(String(EDADES[0].id).match(/\d+/) || ["16"])[0]}+ años</b></span><span>Muestra: <b>${fmt(rows.length)} casos válidos</b></span><span>Fechas: <b>${esc(wv.fechas)}</b></span><span>Canales: <b>${esc(chs)}</b></span><span>Margen de error: <b>${a.n ? `±${pts(a.moe)} pts (95%)` : "—"}</b></span><span>Ponderación: <b>${state.weighted ? "barrio × sexo × edad (censo)" : "sin ponderar"}</b>${state.weighted && sinPerfil ? ` (${fmt(sinPerfil)} sin barrio, sexo o edad: sin ponderar)` : ""}</span>${dePrueba ? `<span>Incluye <b>${fmt(dePrueba)} ${dePrueba === 1 ? "respuesta" : "respuestas"} de prueba o simuladas</b></span>` : ""}`;
 
   if (rows.length < 30) {
     ["#k1", "#k2", "#k3", "#k4"].forEach(k => $(k).innerHTML = `<div class="label">Muestra insuficiente</div><div class="foot">Hay ${rows.length} casos con estos filtros. Se necesitan al menos 30.</div>`);
   } else {
-    const pa = hasPrev ? est(prow, PW, appr).p : null;
-    $("#k1").innerHTML = `<div class="label">Aprobación de la gestión</div><div class="big">${pct(a.p)}%<small> ±${pts(a.moe)}</small></div><div class="foot">${deltaChip(a.p, pa)}<span>${hasPrev ? "vs " + WAVES[state.wave - 1].label.toLowerCase() : "primera ola"}</span></div>`;
+    const paE = hasPrev && (!REAL || WAVES[state.wave - 1].R.gestion) ? est(prow, PW, appr) : null, pa = paE && paE.n ? paE.p : null;
+    $("#k1").innerHTML = `<div class="label">Aprobación de la gestión</div><div class="big">${pct(a.p)}%<small> ±${pts(a.moe)}</small></div><div class="foot">${deltaChip(a.p, pa)}<span>${pa === null ? (REAL ? "primera medición" : "primera ola") : "vs " + (REAL ? "«" + esc(WAVES[state.wave - 1].label) + "»" : WAVES[state.wave - 1].label.toLowerCase())}</span></div>`;
 
-    const ip = est(rows, W, r => r.im === "pos"), ineg = est(rows, W, r => r.im === "neg");
-    const ipPrev = hasPrev ? est(prow, PW, r => r.im === "pos").p : null;
-    $("#k2").innerHTML = `<div class="label">Imagen del intendente</div><div class="big">${pct(ip.p)}%<small> positiva</small></div>
+    const ip = est(rows, W, sobre("im", r => r.im === "pos")), ineg = est(rows, W, sobre("im", r => r.im === "neg"));
+    const ipE = hasPrev && (!REAL || WAVES[state.wave - 1].R.imagen) ? est(prow, PW, sobre("im", r => r.im === "pos")) : null, ipPrev = ipE && ipE.n ? ipE.p : null;
+    $("#k2").innerHTML = `<div class="label">${REAL && wv.R.imagen && !/intendent/i.test(wv.R.imagen.texto || "") ? "Imagen" : "Imagen del intendente"}</div><div class="big">${pct(ip.p)}%<small> positiva</small></div>
       <div class="split" ${tipAttr("Imagen del intendente", `Positiva ${pct(ip.p)}%`, `Negativa ${pct(ineg.p)}%`, `No sabe ${pct(1 - ip.p - ineg.p)}%`)}><i style="width:${ip.p * 100}%;background:var(--lk0)"></i><i style="width:${(1 - ip.p - ineg.p) * 100}%;background:var(--lk2)"></i><i style="width:${ineg.p * 100}%;background:var(--lk4)"></i></div>
       <div class="foot">${deltaChip(ip.p, ipPrev)}<span>Negativa ${pct(ineg.p)}% · Diferencial ${ip.p - ineg.p >= 0 ? "+" : "−"}${pct(Math.abs(ip.p - ineg.p))}</span></div>`;
 
-    const probs = PROB.map((name, i) => ({ name, ...est(rows, W, r => r.pr === i) })).sort((x, y) => y.p - x.p);
-    $("#k3").innerHTML = `<div class="label">Problema más mencionado</div><div class="big" style="font-size:26px;margin-top:10px">${probs[0].name}</div><div class="foot"><span>${pct(probs[0].p)}% de menciones · le sigue ${probs[1].name.toLowerCase()} (${pct(probs[1].p)}%)</span></div>`;
+    const probs = PROB.map((name, i) => ({ name, ...est(rows, W, sobre("pr", r => r.pr === i)) })).sort((x, y) => y.p - x.p);
+    if (probs.length >= 2) $("#k3").innerHTML = `<div class="label">Problema más mencionado</div><div class="big" style="font-size:26px;margin-top:10px">${esc(probs[0].name)}</div><div class="foot"><span>${pct(probs[0].p)}% de menciones · le sigue ${esc(probs[1].name.toLowerCase())} (${pct(probs[1].p)}%)</span></div>`;
 
-    const c0 = est(rows, W, r => r.co === 0), c1 = est(rows, W, r => r.co === 1);
-    $("#k4").innerHTML = `<div class="label">Escenario electoral 2027</div><div class="big">${pct(c0.p)}<small>%</small> <small>vs</small> ${pct(c1.p)}<small>%</small></div>
+    const c0 = est(rows, W, sobre("co", r => r.co === 0)), c1 = est(rows, W, sobre("co", r => r.co === 1));
+    $("#k4").innerHTML = `<div class="label">${REAL ? "Continuidad o cambio" : "Escenario electoral 2027"}</div><div class="big">${pct(c0.p)}<small>%</small> <small>vs</small> ${pct(c1.p)}<small>%</small></div>
       <div class="split" ${tipAttr("¿Continuidad o cambio?", `Continuidad ${pct(c0.p)}%`, `Cambio ${pct(c1.p)}%`, `No sabe ${pct(1 - c0.p - c1.p)}%`)}><i style="width:${c0.p * 100}%;background:var(--s1)"></i><i style="width:${(1 - c0.p - c1.p) * 100}%;background:var(--lk2)"></i><i style="width:${c1.p * 100}%;background:var(--s2)"></i></div>
       <div class="foot"><span>Continuidad vs cambio · no sabe ${pct(1 - c0.p - c1.p)}%</span></div>`;
   }
@@ -1077,16 +1087,18 @@ function byBarrio() {
   const out = BARRIOS.map(b => {
     const idx = []; rows.forEach((r, i) => { if (r.b === b.id) idx.push(i); });
     const rr = idx.map(i => rows[i]), ww = idx.map(i => W[i]);
-    return { b, n: rr.length, dist: EVAL.map((_, k) => est(rr, ww, r => r.ev === k).p), a: est(rr, ww, appr) };
+    const a = est(rr, ww, appr);
+    return { b, n: a.n, dist: EVAL.map((_, k) => est(rr, ww, sobre("ev", r => r.ev === k)).p), a, pocos: a.n < MIN_B };
   });
-  const tot = { b: { id: "all", name: "Total municipio" }, n: rows.length, dist: EVAL.map((_, k) => est(rows, W, r => r.ev === k).p), a: est(rows, W, appr) };
+  const ta = est(rows, W, appr);
+  const tot = { b: { id: "all", name: REAL ? "Total" : "Total municipio" }, n: ta.n, dist: EVAL.map((_, k) => est(rows, W, sobre("ev", r => r.ev === k)).p), a: ta };
   return { out, tot };
 }
 
 function renderBarrios() {
   $("#lk-legend").innerHTML = EVAL.map((e, k) => `<span><i style="background:var(--lk${k})"></i>${e}</span>`).join("");
   const { out, tot } = byBarrio();
-  const list = [tot, ...out.slice().sort((x, y) => y.a.p - x.a.p)];
+  const list = [tot, ...out.slice().sort((x, y) => (x.pocos - y.pocos) || (y.a.p - x.a.p))];
   const Wd = 640, L = 150, R = 52, rh = 22, gap = 9, top = 4;
   const bw = Wd - L - R;
   let g = "";
@@ -1095,6 +1107,11 @@ function renderBarrios() {
     const sel = state.barrio === row.b.id;
     g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 || sel ? "t-strong" : ""}">${esc(row.b.name.length > 21 ? row.b.name.slice(0, 20) + "…" : row.b.name)}</text>`;
     let x = L;
+    if (row.pocos) {
+      g += `<rect x="${L}" y="${y}" width="${bw - 2}" height="${rh}" rx="3" fill="var(--line)" ${tipAttr(row.b.name, row.n ? `Pocos casos: ${fmt(row.n)}` : "Sin casos todavía", `Se muestra con ${MIN_B} o más`)} />`;
+      g += `<text x="${L + 8}" y="${y + rh / 2 + 4}" style="font-size:11px">${row.n ? `${fmt(row.n)} ${row.n === 1 ? "caso" : "casos"}, pocos para mostrar` : "sin casos"}</text><text x="${Wd - R + 8}" y="${y + rh / 2 + 4}">—</text>`;
+      return;
+    }
     row.dist.forEach((d, k) => {
       const w = d * bw;
       if (w > 0) g += `<rect x="${x.toFixed(1)}" y="${y}" width="${Math.max(0, w - 2).toFixed(1)}" height="${rh}" fill="var(--lk${k})" ${k === 0 ? 'rx="3"' : k === 4 ? 'rx="3"' : ""} ${tipAttr(row.b.name, `${EVAL[k]}: ${pct(d)}%`, `n = ${fmt(row.n)}`)} />`;
@@ -1113,14 +1130,14 @@ const BINS = [.30, .40, .50, .60];
 const binOf = p => 1 + BINS.filter(t => p >= t).length;
 function renderMap() {
   const { out } = byBarrio();
-  $("#map-legend").innerHTML = ["< 30%", "30–40%", "40–50%", "50–60%", "≥ 60%"].map((t, i) => `<span><i style="background:var(--q${i + 1})"></i>${t}</span>`).join("") + `<span><i style="background:var(--line)"></i>Sin casos</span>`;
+  $("#map-legend").innerHTML = ["< 30%", "30–40%", "40–50%", "50–60%", "≥ 60%"].map((t, i) => `<span><i style="background:var(--q${i + 1})"></i>${t}</span>`).join("") + `<span><i style="background:var(--line)"></i>${REAL ? "Sin casos o pocos" : "Sin casos"}</span>`;
   let g = "";
   const sinForma = [];
   out.forEach(o => {
     if (!o.b.path) { sinForma.push(o); return; }
-    const bin = binOf(o.a.p), con = o.n > 0, cls = con && bin >= 4 ? "s" : "w";
+    const bin = binOf(o.a.p), con = o.n >= MIN_B && o.n > 0, cls = con && bin >= 4 ? "s" : "w";
     const sel = state.barrio === o.b.id, val = con ? pct(o.a.p) + "%" : "s/d";
-    g += `<path d="${o.b.path}" fill="${con ? `var(--q${bin})` : "var(--line)"}" fill-rule="evenodd" class="shape${sel ? " sel" : ""}" data-b="${o.b.id}" tabindex="0" role="button" aria-label="${esc(o.b.name)}: ${val} de aprobación" ${tipAttr(o.b.name, con ? `Aprobación ${pct(o.a.p)}% ±${pts(o.a.moe)}` : "Sin casos todavía", `n = ${fmt(o.n)} casos`, sel ? "Clic para ver todo el municipio" : "Clic para filtrar")} />`;
+    g += `<path d="${o.b.path}" fill="${con ? `var(--q${bin})` : "var(--line)"}" fill-rule="evenodd" class="shape${sel ? " sel" : ""}" data-b="${o.b.id}" tabindex="0" role="button" aria-label="${esc(o.b.name)}: ${val} de aprobación" ${tipAttr(o.b.name, con ? `Aprobación ${pct(o.a.p)}% ±${pts(o.a.moe)}` : o.n ? `Pocos casos (se muestra con ${MIN_B} o más)` : "Sin casos todavía", `n = ${fmt(o.n)} casos`, sel ? "Clic para ver todo el municipio" : "Clic para filtrar")} />`;
     if (!o.b.lab) return;
     const big = o.b.bw >= 64, corto = o.b.name.length > 16 ? o.b.name.slice(0, 15) + "…" : o.b.name;
     if (big) g += `<text x="${o.b.lab[0]}" y="${o.b.lab[1] - 2}" text-anchor="middle" class="${cls}">${esc(corto)}</text>`;
@@ -1134,7 +1151,7 @@ function renderMap() {
   el.innerHTML = `<div class="map ${state.barrio !== "all" ? "has-sel" : ""}">${svgEl(MAPA.w, MAPA.h, g, "Mapa de aprobación por barrio")}</div>`
     + (MAPA.tiles ? `<p class="hint" style="margin:8px 0 0">Esquema con un cuadro por barrio. Subí un GeoJSON en Configuración para ver el mapa real.</p>` : "")
     + (MUNI.fuentes && MUNI.fuentes.barrios ? `<p class="hint" style="margin:8px 0 0">Mapa: ${esc(MUNI.fuentes.barrios)}${MUNI.poblacion_estimada ? " · población por barrio estimada por superficie" : ""}</p>` : "")
-    + (sinForma.length ? `<p class="hint" style="margin:8px 0 0">Sin forma en el mapa: ${sinForma.map(o => `${esc(o.b.name)} ${o.n ? pct(o.a.p) + "%" : "s/d"}`).join(" · ")}</p>` : "");
+    + (sinForma.length ? `<p class="hint" style="margin:8px 0 0">Sin forma en el mapa: ${sinForma.map(o => `${esc(o.b.name)} ${o.n >= MIN_B ? pct(o.a.p) + "%" : "s/d"}`).join(" · ")}</p>` : "");
   el.querySelectorAll(".shape").forEach(p => {
     const act = () => { const id = p.dataset.b; state.barrio = state.barrio === id ? "all" : id; $("#f-barrio").value = state.barrio; hideTip(); renderResults(); };
     p.addEventListener("click", act);
@@ -1143,7 +1160,8 @@ function renderMap() {
 }
 
 function renderProb(rows, W) {
-  const list = PROB.map((p, i) => ({ name: p, ...est(rows, W, r => r.pr === i) })).sort((a, b) => b.p - a.p);
+  const list = PROB.map((p, i) => ({ name: p, ...est(rows, W, sobre("pr", r => r.pr === i)) })).sort((a, b) => b.p - a.p);
+  if (!list.length) { $("#ch-prob").innerHTML = ""; return; }
   const Wd = 560, L = 150, R = 70, rh = 18, gap = 12;
   const max = Math.min(1, Math.ceil((list[0].p + list[0].moe) * 10) / 10);
   const sx = v => L + (v / max) * (Wd - L - R);
@@ -1151,7 +1169,7 @@ function renderProb(rows, W) {
   for (let t = 0; t <= max + 1e-9; t += .1) g += `<line x1="${sx(t)}" x2="${sx(t)}" y1="0" y2="${list.length * (rh + gap)}" class="grid-l"/><text x="${sx(t)}" y="${list.length * (rh + gap) + 14}" text-anchor="middle" style="font-size:10.5px">${Math.round(t * 100)}%</text>`;
   list.forEach((d, i) => {
     const y = i * (rh + gap) + 4;
-    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 ? "t-strong" : ""}">${d.name}</text>`;
+    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end" class="${i === 0 ? "t-strong" : ""}">${esc(d.name.length > 22 ? d.name.slice(0, 21) + "…" : d.name)}</text>`;
     g += `<rect x="${L}" y="${y}" width="${Math.max(1, sx(d.p) - L)}" height="${rh}" rx="3" fill="var(--s1)" ${tipAttr(d.name, `${pct(d.p, 1)}% de menciones`, `Intervalo: ${pct(Math.max(0, d.p - d.moe), 1)}% a ${pct(d.p + d.moe, 1)}%`)} />`;
     const x0 = sx(Math.max(0, d.p - d.moe)), x1 = sx(d.p + d.moe), cy = y + rh / 2;
     g += `<line x1="${x0}" x2="${x1}" y1="${cy}" y2="${cy}" stroke="var(--fg)" stroke-width="1.5" pointer-events="none"/><line x1="${x0}" x2="${x0}" y1="${cy - 4}" y2="${cy + 4}" stroke="var(--fg)" stroke-width="1.5"/><line x1="${x1}" x2="${x1}" y1="${cy - 4}" y2="${cy + 4}" stroke="var(--fg)" stroke-width="1.5"/>`;
@@ -1161,25 +1179,29 @@ function renderProb(rows, W) {
 }
 
 function renderEvo() {
-  const series = WAVES.map((w, wi) => { const rr = select({ wave: wi }), ww = weigh(rr, state.weighted); return { a: est(rr, ww, appr), i: est(rr, ww, r => r.im === "pos"), n: rr.length }; });
+  const idxs = WAVES.map((_, i) => i).filter(i => !REAL || WAVES[i].R.gestion);
+  if (idxs.length < 2) { $("#ch-evo").innerHTML = ""; return; }
+  const conImagen = !REAL || idxs.every(i => WAVES[i].R.imagen);
+  const WV = idxs.map(i => WAVES[i]);
+  const series = idxs.map(wi => { const rr = select({ wave: wi }), ww = weigh(rr, state.weighted); return { wi, a: est(rr, ww, appr), i: est(rr, ww, sobre("im", r => r.im === "pos")), n: rr.length }; });
   const Wd = 560, H = 230, L = 40, R = 18, T = 14, B = 28;
-  const vals = series.flatMap(s => [s.a.p, s.i.p]);
+  const vals = series.flatMap(s => conImagen ? [s.a.p, s.i.p] : [s.a.p]);
   const lo = Math.max(0, Math.floor((Math.min(...vals) - .05) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...vals) + .05) * 10) / 10);
-  const sx = i => L + i * (Wd - L - R) / (WAVES.length - 1), sy = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const sx = i => L + i * (Wd - L - R) / (WV.length - 1), sy = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   let g = "";
   for (let t = lo; t <= hi + 1e-9; t += .1) g += `<line x1="${L}" x2="${Wd - R}" y1="${sy(t)}" y2="${sy(t)}" class="grid-l"/><text x="${L - 8}" y="${sy(t) + 4}" text-anchor="end" style="font-size:10.5px">${Math.round(t * 100)}%</text>`;
-  WAVES.forEach((w, i) => g += `<text x="${sx(i)}" y="${H - 8}" text-anchor="middle" class="${i === state.wave ? "t-strong" : ""}">${w.short}</text>`);
+  WV.forEach((w, i) => g += `<text x="${sx(i)}" y="${H - 8}" text-anchor="middle" class="${idxs[i] === state.wave ? "t-strong" : ""}">${esc(w.short)}</text>`);
   // banda de margen de error de la aprobación
   const band = series.map((s, i) => `${sx(i)},${sy(Math.min(1, s.a.p + s.a.moe))}`).join(" ") + " " + series.slice().reverse().map((s, j) => `${sx(series.length - 1 - j)},${sy(Math.max(0, s.a.p - s.a.moe))}`).join(" ");
   g += `<polygon points="${band}" fill="var(--s1)" opacity=".12"/>`;
-  [["a", "--s1"], ["i", "--s2"]].forEach(([k, c]) => {
+  (conImagen ? [["a", "--s1"], ["i", "--s2"]] : [["a", "--s1"]]).forEach(([k, c]) => {
     g += `<polyline points="${series.map((s, i) => `${sx(i)},${sy(s[k].p)}`).join(" ")}" fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round"/>`;
-    series.forEach((s, i) => g += `<circle cx="${sx(i)}" cy="${sy(s[k].p)}" r="${i === state.wave ? 5.5 : 4}" fill="var(${c})" stroke="var(--surface)" stroke-width="2"/>`);
+    series.forEach((s, i) => g += `<circle cx="${sx(i)}" cy="${sy(s[k].p)}" r="${s.wi === state.wave ? 5.5 : 4}" fill="var(${c})" stroke="var(--surface)" stroke-width="2"/>`);
   });
   const last = series[series.length - 1];
   g += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--faint)" stroke-width="1" stroke-dasharray="3 3" visibility="hidden" pointer-events="none"/>`;
-  const colW = (Wd - L - R) / (WAVES.length - 1);
-  series.forEach((s, i) => g += `<rect class="hit col" data-x="${sx(i)}" x="${sx(i) - colW / 2}" y="${T}" width="${colW}" height="${H - T - B}" ${tipAttr(WAVES[i].label + " 2026", `Aprobación ${pct(s.a.p)}% ±${pts(s.a.moe)}`, `Imagen positiva ${pct(s.i.p)}%`, `n = ${fmt(s.n)}`)} />`);
+  const colW = (Wd - L - R) / (WV.length - 1);
+  series.forEach((s, i) => g += `<rect class="hit col" data-x="${sx(i)}" x="${sx(i) - colW / 2}" y="${T}" width="${colW}" height="${H - T - B}" ${tipAttr(REAL ? WV[i].label : WV[i].label + " 2026", `Aprobación ${pct(s.a.p)}% ±${pts(s.a.moe)}`, ...(conImagen ? [`Imagen positiva ${pct(s.i.p)}%`] : []), `n = ${fmt(s.n)}`)} />`);
   const el = $("#ch-evo");
   el.innerHTML = svgEl(Wd, H, g, "Evolución mensual");
   const xh = el.querySelector("#xh");
@@ -1190,7 +1212,8 @@ function renderEvo() {
 }
 
 function renderServ(rows, W) {
-  const list = SERV.map((s, k) => ({ name: s, m: mean(rows, W, r => r.sv[k]) })).sort((a, b) => b.m - a.m);
+  const list = SERV.map((s, k) => ({ name: s, m: mean(rows, W, r => r.sv && Number.isInteger(r.sv[k]) ? r.sv[k] : NaN) })).filter(d => d.m > 0).sort((a, b) => b.m - a.m);
+  if (!list.length) { $("#ch-serv").innerHTML = ""; return; }
   const Wd = 560, L = 170, R = 52, rh = 30;
   const sx = v => L + (v - 1) / 4 * (Wd - L - R);
   let g = "";
@@ -1198,7 +1221,7 @@ function renderServ(rows, W) {
   list.forEach((d, i) => {
     const y = i * rh + rh / 2;
     const st = d.m >= 3.2 ? "" : d.m < 2.6 ? " · crítico" : "";
-    g += `<text x="${L - 10}" y="${y + 4}" text-anchor="end" class="${d.m < 2.6 ? "t-strong" : ""}">${d.name}</text>`;
+    g += `<text x="${L - 10}" y="${y + 4}" text-anchor="end" class="${d.m < 2.6 ? "t-strong" : ""}">${esc(d.name.length > 26 ? d.name.slice(0, 25) + "…" : d.name)}</text>`;
     g += `<line x1="${sx(1)}" x2="${sx(d.m)}" y1="${y}" y2="${y}" stroke="var(--s1)" stroke-width="2" opacity=".45"/>`;
     g += `<circle cx="${sx(d.m)}" cy="${y}" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" ${tipAttr(d.name, `Promedio ${d.m.toFixed(2).replace(".", ",")} sobre 5${st}`)} />`;
     g += `<text x="${Wd - R + 10}" y="${y + 4}" class="t-strong">${d.m.toFixed(1).replace(".", ",")}</text>`;
@@ -1219,6 +1242,7 @@ function renderCruce() {
 // ---------- Campo y cuotas ----------
 const ICON_OK = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5l2.5 2.5L10 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 function renderCampo() {
+  if (REAL) { renderCampoReal(); return; }
   const all = DATA.filter(r => r.w === CUR), ok = all.filter(r => !r.flag);
   let full = 0, behind = 0;
   let h = `<table><thead><tr><th>Barrio</th>${EDADES.map(e => `<th>${e.id}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>`;
@@ -1264,6 +1288,142 @@ function renderCampo() {
 
   const rs = {}; all.filter(r => r.flag).forEach(r => rs[r.flag] = (rs[r.flag] || 0) + 1);
   $("#reasons").innerHTML = Object.entries(rs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li><span>${k}</span><b class="num">${v}</b></li>`).join("");
+}
+
+// ---------- Tablero con las respuestas reales (panel conectado a la base) ----------
+// Cada encuesta de la organización es una «ola». Las preguntas del tablero se reconocen por su modelo o,
+// si vienen de la biblioteca, por sus opciones y su texto. Nada se inventa: sin respuestas, el tablero lo dice.
+const normTxt = t => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const mismas = (ops, ref) => ops.length === ref.length && ops.every((o, i) => normTxt(o) === normTxt(ref[i]));
+const deOpciones = q => q.tipo === "unica" || q.tipo === "lista";
+function rolesDe(s) {
+  const qs = allQ(s), r = {};
+  const rol = (id, f) => { r[id] = qs.find(q => q.modelo === id) || qs.find(q => !q.modelo && f(q, q.opciones || [])) || null; };
+  rol("gestion", (q, o) => deOpciones(q) && mismas(o, EVAL));
+  rol("imagen", (q, o) => deOpciones(q) && /imagen/.test(normTxt(q.texto)) && o.length >= 2 && /positiv/.test(normTxt(o[0])) && /negativ/.test(normTxt(o[1])));
+  rol("problema", (q, o) => deOpciones(q) && o.length >= 2 && /principal problema/.test(normTxt(q.texto)));
+  rol("servicios", (q, o) => q.tipo === "escala" && o.length > 0 && /servicio/.test(normTxt(q.texto)));
+  rol("continuidad", (q, o) => deOpciones(q) && o.length >= 2 && /continu/.test(normTxt(o[0])) && /cambio/.test(normTxt(o[1])));
+  ["barrio", "sexo", "edad"].forEach(p => { r[p] = qs.find(q => q.perfil === p) || null; });
+  return r;
+}
+function filaReal(R, resp, wi, nombres) {
+  const a = resp.a || {}, ix = q => q && Number.isInteger(a[q.id]) && a[q.id] >= 0 && a[q.id] < (q.opciones || []).length ? a[q.id] : null;
+  const op = q => { const i = ix(q); return i === null ? null : normTxt(q.opciones[i]); };
+  const b = op(R.barrio), sx = op(R.sexo), ed = op(R.edad), im = ix(R.imagen);
+  return { w: wi, b: b ? nombres.b.get(b) || null : null, sx: sx ? nombres.s.get(sx) || null : null, ed: ed ? nombres.e.get(ed.replace(/ anos$/, "")) || null : null,
+    ch: resp.canal || "Online", ev: ix(R.gestion), im: im === null ? null : im === 0 ? "pos" : im === 1 ? "neg" : "ns", pr: ix(R.problema), co: ix(R.continuidad),
+    sv: R.servicios && Array.isArray(a[R.servicios.id]) ? a[R.servicios.id] : null,
+    flag: resp.rev ? resp.rev.split(" ").map(k => k === "descartada" ? "Descartada por el equipo" : SENAL[k] || k).join(", ") : null,
+    gps: true, enc: null, dur: 0, sim: !!(resp.sim || resp.prueba) };
+}
+function cargarReal() {
+  DATA.length = 0; WAVES.length = 0;
+  const nombres = { b: new Map(BARRIOS.map(b => [normTxt(b.name), b.id])), s: new Map(SEXOS.map(x => [normTxt(x.id), x.id])), e: new Map(EDADES.map(e => [normTxt(e.id), e.id])) };
+  SURVEYS.filter(s => s.estado !== "borrador" || s.respuestas.length)
+    .sort((x, y) => String(x.config.inicio || "").localeCompare(String(y.config.inicio || "")))
+    .forEach(s => {
+      const R = rolesDe(s), wi = WAVES.length, c = s.config || {};
+      WAVES.push({ sid: s.id, label: s.nombre || "Encuesta sin título", short: fdate(c.inicio), fechas: `${fdate(c.inicio)} – ${fdate(c.fin)}`, R,
+        prob: R.problema ? R.problema.opciones.slice() : [], serv: R.servicios ? R.servicios.opciones.slice() : [], objetivo: +c.objetivo || 0 });
+      s.respuestas.forEach(resp => DATA.push(filaReal(R, resp, wi, nombres)));
+    });
+  CUR = WAVES.length - 1;
+  const antes = WAVES.findIndex(w => w.sid === state.sid);
+  // Por defecto, la última encuesta que tenga respuestas
+  let def = CUR; for (let i = CUR; i >= 0; i--) if (DATA.some(r => r.w === i)) { def = i; break; }
+  state.wave = antes >= 0 ? antes : Math.max(0, def);
+  if (WAVES.length) state.sid = WAVES[state.wave].sid;
+  if (state.barrio !== "all" && !BMAP[state.barrio]) state.barrio = "all";
+  fillSelect($("#f-wave"), WAVES.map((w, i) => [i, esc(w.label)]), state.wave);
+  $("#f-wave").parentElement.firstChild.textContent = "Encuesta";
+}
+const vacioReal = (sec, html) => {
+  let m = sec.querySelector(".real-vacio");
+  if (!m) { m = document.createElement("div"); m.className = "card empty real-vacio"; sec.querySelector(".pagehead").after(m); }
+  m.hidden = !html; if (html) m.innerHTML = html;
+};
+$("#v-resultados").addEventListener("click", e => { const b = e.target.closest("[data-ver]"); if (!b) return; e.preventDefault(); openResults(b.dataset.ver); });
+const SIN_ENCUESTAS = `Todavía no hay encuestas publicadas ni respuestas en esta organización. Cuando una encuesta reciba respuestas, aparecen acá. <a href="#encuestas">Ir a Encuestas</a>`;
+function prepararReal() {
+  const sec = $("#v-resultados"), h1 = sec.querySelector(".pagehead h1"), p = sec.querySelector(".pagehead p");
+  const filtros = sec.querySelector(".filters"), grid = sec.querySelector(".grid"), nota = sec.querySelector(".note");
+  nota.textContent = `Resultados con las respuestas reales. Las marcadas para revisar quedan afuera hasta que el equipo decida. Los porcentajes de un barrio aparecen con ${MIN_B} casos o más.`;
+  if (!WAVES.length) {
+    h1.textContent = "Resultados"; p.textContent = "Tablero de cada encuesta: aprobación, imagen, problemas, servicios y mapa por barrio.";
+    filtros.hidden = grid.hidden = $("#ficha").hidden = nota.hidden = true; vacioReal(sec, SIN_ENCUESTAS); return false;
+  }
+  const wv = WAVES[state.wave], R = wv.R;
+  filtros.hidden = false; nota.hidden = false;
+  PROB.length = 0; PROB.push(...wv.prob); SERV.length = 0; SERV.push(...wv.serv);
+  h1.textContent = wv.label;
+  const tablero = !!(R.gestion || R.imagen || R.problema || R.servicios || R.continuidad);
+  const hay = DATA.some(r => r.w === state.wave && !r.flag);
+  p.innerHTML = `${tablero ? "Ponderado por barrio, sexo y edad según el censo. Hacé clic en un barrio del mapa para filtrar todo el panel. " : ""}<a href="#" data-ver="${esc(wv.sid)}">Ver todas las preguntas</a>`;
+  grid.hidden = $("#ficha").hidden = !(tablero && hay);
+  if (!tablero) vacioReal(sec, `Esta encuesta no tiene las preguntas del tablero (gestión, imagen, principal problema, servicios o continuidad). <button class="btn" type="button" data-ver="${esc(wv.sid)}">Ver sus resultados pregunta por pregunta</button>`);
+  else if (!hay) vacioReal(sec, `Esta encuesta todavía no tiene respuestas que cuenten. Los resultados aparecen acá a medida que lleguen.`);
+  else vacioReal(sec, "");
+  const ver = (sel, on) => { const c = $(sel).closest(".card"); if (c) c.hidden = !on; };
+  ver("#k1", R.gestion); ver("#k2", R.imagen); ver("#k3", R.problema); ver("#k4", R.continuidad);
+  ver("#ch-barrios", R.gestion && R.barrio); ver("#ch-map", R.gestion && R.barrio); ver("#ch-cruce", R.gestion && R.edad && R.sexo);
+  ver("#ch-prob", R.problema); ver("#ch-serv", R.servicios); ver("#ch-evo", R.gestion && WAVES.filter(w => w.R.gestion).length >= 2);
+  if (R.gestion) $("#ch-barrios").closest(".card").querySelector(".sub").textContent = `"${R.gestion.texto}" · ordenado por aprobación`;
+  if (R.problema) $("#ch-prob").closest(".card").querySelector(".sub").textContent = `"${R.problema.texto}" · la línea indica el margen de error`;
+  $("#f-barrio").parentElement.hidden = !R.barrio; $("#f-edad").parentElement.hidden = !R.edad; $("#f-sexo").parentElement.hidden = !R.sexo;
+  if (!R.barrio) state.barrio = "all"; if (!R.edad) state.edad = "all"; if (!R.sexo) state.sexo = "all";
+  return tablero && hay;
+}
+function renderCampoReal() {
+  const sec = $("#v-campo"), h1 = sec.querySelector(".pagehead h1"), p = sec.querySelector(".pagehead p"), grid = sec.querySelector(".grid");
+  let selW = $("#c-wave");
+  if (!WAVES.length) {
+    h1.textContent = "Campo y cuotas"; p.textContent = "Avance de la muestra contra las cuotas por barrio y edad, y canales de respuesta.";
+    grid.hidden = true; if (selW) selW.closest("label").hidden = true; vacioReal(sec, SIN_ENCUESTAS); return;
+  }
+  if (!selW) {
+    sec.querySelector(".pagehead").insertAdjacentHTML("beforeend", `<label class="field" style="min-width:220px;max-width:360px">Encuesta<select id="c-wave"></select></label>`);
+    selW = $("#c-wave");
+    selW.addEventListener("change", e => { state.wave = +e.target.value; state.sid = WAVES[state.wave].sid; state.barrio = "all"; $("#f-wave").value = state.wave; $("#f-barrio").value = "all"; renderCampo(); renderResults(); });
+  }
+  selW.closest("label").hidden = false; fillSelect(selW, WAVES.map((w, i) => [i, esc(w.label)]), state.wave);
+  const wv = WAVES[state.wave], R = wv.R, obj = wv.objetivo;
+  h1.textContent = "Campo y cuotas"; p.textContent = "Avance de la muestra contra las cuotas por barrio y edad, canales de respuesta y respuestas que quedaron para revisar.";
+  const all = DATA.filter(r => r.w === state.wave), ok = all.filter(r => !r.flag);
+  grid.hidden = false;
+  vacioReal(sec, all.length ? "" : "Esta encuesta todavía no tiene respuestas.");
+  let full = 0, behind = 0, cells = 0;
+  const qcard = $("#quotas").closest(".card");
+  if (R.barrio && R.edad && obj) {
+    let h = `<table><thead><tr><th>Barrio</th>${EDADES.map(e => `<th>${esc(e.id)}</th>`).join("")}<th class="n">Total</th></tr></thead><tbody>`;
+    BARRIOS.forEach(b => {
+      let tObj = 0, tGot = 0;
+      h += `<tr><td><b>${esc(b.name)}</b></td>`;
+      EDADES.forEach(e => {
+        const o = Math.max(1, Math.round(obj * b.pop * e.pop)), got = ok.filter(r => r.b === b.id && r.ed === e.id).length, q = got / o;
+        tObj += o; tGot += got; cells++;
+        const st = q >= 1 ? `<span class="st good">${ICON_OK}Completa</span>` : q < .7 ? `<span class="st warn">▲ Atrasada</span>` : `<span class="st mid">En curso</span>`;
+        if (q >= 1) full++; else if (q < .7) behind++;
+        h += `<td><div class="quota"><div class="row"><span>${got}/${o}</span>${st}</div><div class="bar"><i style="width:${Math.min(100, q * 100)}%;${q >= 1 ? "background:var(--good)" : q < .7 ? "background:var(--warn)" : ""}"></i></div></div></td>`;
+      });
+      h += `<td class="n">${tGot}/${tObj}</td></tr>`;
+    });
+    $("#quotas").innerHTML = h + `</tbody></table>`;
+  } else $("#quotas").innerHTML = `<p class="hint">${!(R.barrio && R.edad) ? "Esta encuesta no pregunta barrio y edad, así que no hay cuotas para seguir." : "La encuesta no tiene un objetivo de casos: cargalo en «Muestra y configuración»."}</p>`;
+  qcard.querySelector(".sub").textContent = obj ? `Casos obtenidos sobre el objetivo de cada celda. Objetivo total ${fmt(obj)} casos, distribuidos según el censo.` : "Casos obtenidos por barrio y edad.";
+  $("#ck1").innerHTML = `<div class="label">Casos válidos</div><div class="big">${fmt(ok.length)}<small>${obj ? ` / ${fmt(obj)}` : ""}</small></div>${obj ? `<div class="split"><i style="width:${Math.min(100, ok.length / obj * 100)}%;background:var(--s1)"></i><i style="flex:1;background:var(--line)"></i></div><div class="foot">${pct(Math.min(1, ok.length / obj))}% del objetivo</div>` : ""}`;
+  $("#ck2").innerHTML = `<div class="label">Cuotas completas</div><div class="big">${cells ? full : "—"}<small>${cells ? ` / ${cells}` : ""}</small></div><div class="foot">${cells ? `<span class="st warn">▲ ${behind} atrasadas</span>` : "Sin cuotas para esta encuesta"}</div>`;
+  $("#ck3").innerHTML = `<div class="label">Para revisar o descartadas</div><div class="big">${fmt(all.length - ok.length)}</div><div class="foot">${all.length ? `${pct((all.length - ok.length) / all.length, 1)}% del total recibido` : "Sin respuestas todavía"}</div>`;
+  const mrg = ok.length ? 1.96 * Math.sqrt(.25 / ok.length) : 0;
+  $("#ck4").innerHTML = `<div class="label">Margen de error actual</div><div class="big">${ok.length ? `±${pts(mrg)}<small> pts</small>` : "—"}</div><div class="foot">${obj ? `Con la muestra completa: ±${pts(1.96 * Math.sqrt(.25 / obj))} pts` : "95%, caso más desfavorable"}</div>`;
+  $("#encs").closest(".card").hidden = true; // las respuestas reales todavía no registran encuestador, duración ni GPS
+  const cols = ["--s1", "--s2", "--s3", "--lk1", "--lk3"];
+  const chs = [...new Set(ok.map(r => r.ch))].map((c, i) => ({ c, v: cols[i % cols.length], n: ok.filter(r => r.ch === c).length }));
+  $("#canales").innerHTML = ok.length ? `<div class="split" style="height:22px;border-radius:5px">${chs.map(c => `<i style="width:${c.n / ok.length * 100}%;background:var(${c.v})" ${tipAttr(c.c, `${fmt(c.n)} casos (${pct(c.n / ok.length)}%)`)}></i>`).join("")}</div>
+    <div class="legend" style="margin-top:10px">${chs.map(c => `<span><i style="background:var(${c.v})"></i>${esc(c.c)}: <b style="color:var(--fg)">${fmt(c.n)}</b> (${pct(c.n / ok.length)}%)</span>`).join("")}</div>` : `<p class="hint">Sin respuestas todavía.</p>`;
+  const rs = {}; all.filter(r => r.flag).forEach(r => r.flag.split(", ").forEach(k => rs[k] = (rs[k] || 0) + 1));
+  const lista = Object.entries(rs).sort((a, b) => b[1] - a[1]);
+  $("#reasons").innerHTML = lista.length ? lista.map(([k, v]) => `<li><span>${esc(k)}</span><b class="num">${v}</b></li>`).join("") : `<li><span>Ninguna</span><b class="num">0</b></li>`;
 }
 
 // ---------- Encuestas: modelo, biblioteca y guardado ----------
@@ -1432,9 +1592,10 @@ const OPC_PERFIL = { barrio: () => BARRIOS.map(b => b.name), sexo: () => SEXOS.m
 // actualiza, porque sus datos se regeneran). En la página pública no se toca nada.
 if (!PUBLICO) SURVEYS.filter(s => s.estado === "borrador" || s.dataset).forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil && OPC_PERFIL[q.perfil]) q.opciones = OPC_PERFIL[q.perfil](); })));
 SURVEYS.forEach(s => { s.config.participacion = normPart(s.config.participacion); s.config.portada = { visible: false, resultados: false, ...(s.config.portada || {}) }; });
+if (REAL) SURVEYS.forEach(s => { s.dataset = false; }); // en el panel real no hay datos inventados: la encuesta de ejemplo es una más
 try { const x = JSON.parse(localStorage.getItem(LSX)); if (Array.isArray(x)) EXTRA = x; } catch (e) { EXTRA = []; }
 EXTRA = EXTRA.filter(r => BMAP[r.b] && SMAP[r.sx] && EMAP[r.ed]);
-EXTRA.forEach(r => DATA.push(r));
+if (!REAL) EXTRA.forEach(r => DATA.push(r));
 // Con la base conectada, save() manda al sitio solo lo que cambió: encuestas nuevas o editadas, borradas y respuestas nuevas.
 const SYNC_H = {}; let SYNC_T = null, SYNC_ON = false, SYNC_MAS = false;
 const docDe = s => { const { respuestas, _vres, _conteo, ...d } = s; return d; };
@@ -2625,7 +2786,7 @@ AD.addEventListener("click", e => {
     case "new": { const n = newSurvey(); SURVEYS.unshift(n); save(); openEditor(n.id); toast("Encuesta creada con las preguntas de perfil."); break; }
     case "reset":
       if (REMOTO) {
-        const ex = sembrar().filter(x => !SURVEYS.some(y => y.id === x.id || (x.codigo && y.codigo === x.codigo)));
+        const ex = sembrar().filter(x => !SURVEYS.some(y => y.id === x.id || (x.codigo && y.codigo === x.codigo))).map(x => ({ ...x, dataset: false }));
         if (!ex.length) { toast("Las encuestas de ejemplo ya están cargadas."); break; }
         SURVEYS.push(...ex); done(); toast(`Se agregaron ${ex.length} encuestas de ejemplo. No aparecen en la página principal.`); break;
       }
@@ -2703,6 +2864,7 @@ function route() {
     document.title = `${activa.textContent.replace(/\d+$/, "").trim()} · Panel de Pulso`;
     const nav = activa.parentElement; if (nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: activa.offsetLeft - nav.clientWidth / 2 + activa.offsetWidth / 2, behavior: "smooth" });
   }
+  if (REAL && (v === "resultados" || v === "campo")) { cargarReal(); renderResults(); renderCampo(); }
   if (v === "encuestas") renderAdmin();
   if (v === "encuesta") renderVecino();
   if (v === "config") { if (!DIRTY) DRAFT = null; renderConfig(); }
@@ -2922,6 +3084,7 @@ else {
     else { document.title = s.nombre; renderRespondent(root, s, "solo", newRS(s.id)); }
   }
   document.querySelector(".brand span").textContent = `${lugar()} · Medición de gestión`;
+  if (REAL) cargarReal();
   renderResults(); renderCampo(); route();
   try { const t = localStorage.getItem("pulso.toast"); if (t) { localStorage.removeItem("pulso.toast"); setTimeout(() => toast(t), 300); } } catch (e) { /* sin almacenamiento */ }
   if (REMOTO) {
