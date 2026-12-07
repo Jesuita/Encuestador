@@ -27,6 +27,8 @@ create table if not exists public.encuestas (
 -- Cada encuesta pertenece a una organización (las de antes se asignan solas a la primera).
 alter table public.encuestas add column if not exists org_id text references public.organizaciones (id);
 create index if not exists encuestas_org_idx on public.encuestas (org_id);
+-- Marca propia de cada organización: { logo: imagen chica embebida, color: "#rrggbb" }. Se ve en su página y sus encuestas.
+alter table public.organizaciones add column if not exists marca jsonb;
 
 create table if not exists public.respuestas (
   id          uuid primary key default gen_random_uuid(),

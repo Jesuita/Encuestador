@@ -37,7 +37,7 @@ export async function GET(request) {
     else if (orgs.length <= 1) o = orgs[0] || null;
     const [filas, n] = await Promise.all([db.listarEncuestas(slug ? o.id : null), db.conteosReales()]);
     const porId = new Map(orgs.map(x => [x.id, x]));
-    const tarjeta = f => ({ ...resumen(f, n[f.id] || 0), ...(o ? {} : { org: orgPublica(porId.get(f.org_id) || orgs[0]) }) });
+    const tarjeta = f => ({ ...resumen(f, n[f.id] || 0), ...(o ? {} : { org: orgPublica(porId.get(f.org_id) || orgs[0], false) }) });
     const visibles = filas.filter(f => f.estado !== "borrador" && f.codigo && !(f.datos && f.datos.dataset));
     const activas = visibles.filter(f => f.estado === "campo" && portada(f.datos).visible).map(tarjeta);
     const publicados = visibles.filter(f => resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);

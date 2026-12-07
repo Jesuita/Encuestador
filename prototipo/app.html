@@ -93,7 +93,7 @@ main { padding-block: 20px 48px; }
 .filters select { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 130px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--bg); }
 .seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px; color: var(--muted); }
-.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.seg button[aria-pressed="true"] { background: var(--fill, var(--accent)); color: var(--on-fill, var(--on-accent)); }
 .filters .spacer { flex: 1; }
 
 /* Ficha técnica */
@@ -191,7 +191,7 @@ fieldset.q { margin: 0; min-width: 0; }
 .q select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .sv-nav { display: flex; gap: 8px; margin-top: auto; }
 .btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.primary { background: var(--fill, var(--accent)); color: var(--on-fill, var(--on-accent)); border-color: var(--fill, var(--accent)); }
 .err { color: var(--crit); font-size: 12.5px; font-weight: 600; min-height: 1em; }
 .explain h2 { font-size: 20px; margin-bottom: 8px; }
 .explain p, .explain li { color: var(--muted); max-width: 62ch; }
@@ -365,8 +365,8 @@ span.ch-foto { background: none; }
 /* ===== Pulido de interfaz ===== */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; text-decoration: none; color: var(--fg); transition: background .12s, border-color .12s, filter .12s; }
 .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.btn.primary { color: var(--on-accent); }
-.btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--accent); }
+.btn.primary { color: var(--on-fill, var(--on-accent)); }
+.btn.primary:hover:not(:disabled) { filter: brightness(1.08); border-color: var(--fill, var(--accent)); }
 .btn.sm { min-height: 32px; }
 .only-mobile { display: none !important; }
 @media (max-width: 1000px) { .only-mobile { display: inline-flex !important; } }
@@ -442,16 +442,16 @@ details.more[open] > summary { border-color: var(--accent); }
 .vh-in { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .rmark { flex: none; width: 20px; height: 20px; border: 2px solid var(--faint); border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
 .rmark.checkbox { border-radius: 5px; }
-.choice:has(input:checked) .rmark { border-color: var(--accent); background: var(--accent); }
-.choice:has(input:checked) .rmark.radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--on-accent); }
-.choice:has(input:checked) .rmark.checkbox::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid var(--on-accent); border-bottom: 2.5px solid var(--on-accent); transform: translateY(-1px) rotate(-45deg); }
+.choice:has(input:checked) .rmark { border-color: var(--fill, var(--accent)); background: var(--fill, var(--accent)); }
+.choice:has(input:checked) .rmark.radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--on-fill, var(--on-accent)); }
+.choice:has(input:checked) .rmark.checkbox::after { content: ""; width: 10px; height: 5px; border-left: 2.5px solid var(--on-fill, var(--on-accent)); border-bottom: 2.5px solid var(--on-fill, var(--on-accent)); transform: translateY(-1px) rotate(-45deg); }
 .scale-h { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: -4px; }
 .scale-item { display: grid; gap: 6px; }
 .scale-l { font-size: 14px; font-weight: 600; }
 .seg { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .seg label { position: relative; display: grid; place-items: center; height: 44px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--bg); font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; transition: background .12s, border-color .12s; }
 .seg label:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.seg label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.seg label:has(input:checked) { background: var(--fill, var(--accent)); border-color: var(--fill, var(--accent)); color: var(--on-fill, var(--on-accent)); }
 .q-select, .q textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; font-size: 15px; }
 .q-err { display: none; color: var(--crit); font-size: 13px; font-weight: 600; }
 .q.q-miss { border-color: var(--crit); }
@@ -550,7 +550,7 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .vres-l em { font-style: normal; color: var(--accent); font-weight: 600; }
 .vres-b { height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
 .vres-b i { display: block; height: 100%; background: var(--s1); border-radius: 4px; }
-.vres-o.propia .vres-b i { background: var(--accent); }
+.vres-o.propia .vres-b i { background: var(--fill, var(--accent)); }
 .vres-p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .done .vres, .done .sv-meta-col, .done .sv-incent { max-width: 520px; }
 /* Pantallas finales del vecino: tipografía grande, líneas finas y una sola acción fuerte (mismas pautas que la landing) */
@@ -612,6 +612,24 @@ html.cargando body { visibility: hidden; }
 .pub-brand { display: flex; gap: 10px; align-items: center; color: var(--fg); text-decoration: none; }
 .pub-brand b { font-family: var(--display); font-size: 18px; display: block; line-height: 1.1; }
 .pub-brand small { color: var(--muted); font-size: 13px; }
+.pub-logo { display: block; height: 40px; width: auto; max-width: 220px; object-fit: contain; }
+.sv-logo { display: block; height: 30px; width: auto; max-width: 170px; object-fit: contain; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.pub-logo, .sv-logo, .marca-logo img) { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; } }
+:root[data-theme="dark"] :is(.pub-logo, .sv-logo, .marca-logo img) { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; }
+.marca-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 720px) { .marca-ed { grid-template-columns: 1fr; } }
+.marca-col { display: grid; gap: 8px; align-content: start; }
+.field-l { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.marca-logo { min-height: 64px; display: flex; align-items: center; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); }
+.marca-logo img { height: 44px; width: auto; max-width: 100%; object-fit: contain; }
+.marca-color { display: flex; gap: 8px; align-items: center; }
+.marca-color input[type="color"] { width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); cursor: pointer; }
+.marca-color input:not([type]) { width: 110px; font-family: var(--mono); }
+.marca-muestra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.mm-btn { background: var(--fill, var(--accent)); color: var(--on-fill, var(--on-accent)); font-weight: 700; font-size: 13px; padding: 7px 14px; border-radius: 8px; }
+.mm-op { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 6px 11px; border: 1.5px solid var(--accent); border-radius: 8px; background: var(--accent-soft); color: var(--fg); }
+.mm-op i { width: 12px; height: 12px; border-radius: 50%; background: var(--fill, var(--accent)); box-shadow: inset 0 0 0 3px var(--accent-soft); border: 1.5px solid var(--accent); }
+.mm-link { color: var(--accent); font-weight: 700; font-size: 13px; text-decoration: underline; }
 .pub-hero { padding: 40px 0 4px; }
 .pub-hero h1 { font-family: var(--display); font-size: clamp(28px, 5vw, 42px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -.01em; max-width: 22ch; text-wrap: balance; }
 .pub-hero p { color: var(--muted); font-size: 17px; max-width: 60ch; margin: 0 0 16px; }
@@ -1889,7 +1907,7 @@ function renderRespondent(root, s, mode, st) {
   if (!pags.length) { root.innerHTML = `<div class="empty">Agregá preguntas para ver cómo queda la encuesta en el celular.</div>`; return; }
   if (st.step >= pags.length) st.step = pags.length - 1;
   const pfx = mode === "preview" ? "pv" : "rs";
-  root.classList.add("rs");
+  root.classList.add("rs"); root.classList.toggle("marca-org", !!(marcaDe() && marcaDe().color));
   if (st.done) {
     const extras = extrasFinHTML(s, st.a);
     const dato = mode === "preview" ? "Vista previa: así termina la encuesta para el vecino" : mode === "live" ? `Demo: tu respuesta se sumó a los resultados (${fmt(st.doneN)})` : "Tu respuesta es anónima y ya quedó registrada";
@@ -1919,7 +1937,7 @@ function renderRespondent(root, s, mode, st) {
   }
   const pag = pags[st.step], last = st.step === pags.length - 1;
   const portada = st.step === 0 && !(s.config.residencia && (mode === "solo" || mode === "preview"));
-  root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(portada ? (PUBLICO && !ORG && !CFG ? "Encuesta anónima" : nombreMuni()) : s.nombre)}</span><span class="sv-step">${pag.una ? "Pregunta" : "Paso"} ${st.step + 1} de ${pags.length}</span></div>
+  root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${portada && marcaDe() && marcaDe().logo ? `<img class="sv-logo" src="${marcaDe().logo}" alt="${esc(ORG.nombre)}">` : esc(portada ? (PUBLICO && !ORG && !CFG ? "Encuesta anónima" : nombreMuni()) : s.nombre)}</span><span class="sv-step">${pag.una ? "Pregunta" : "Paso"} ${st.step + 1} de ${pags.length}</span></div>
       <div class="steps${pags.length > 12 ? " fino" : ""}" aria-hidden="true">${pags.length > 12 ? `<i class="on" style="flex:none;width:${((st.step + 1) / pags.length * 100).toFixed(1)}%"></i><i></i>` : pags.map((_, i) => `<i class="${i <= st.step ? "on" : ""}"></i>`).join("")}</div>
       </div>${portada ? portadaRS(s) : ""}
     ${pag.una ? (pag.titulo ? `<div class="sv-sec">${esc(pag.titulo)}</div>` : "") : `<h2 class="sv-title">${esc(pag.titulo || "Sin título")}</h2>`}
@@ -2466,6 +2484,7 @@ function renderConfig() {
     </div>
     <div class="savebar" ${DIRTY ? "" : "hidden"}><span>Hay cambios sin aplicar. Al aplicarlos se regeneran los datos de ejemplo con esta configuración.</span><span class="spacer"></span><span class="err" id="c-err" role="alert"></span>
       <button class="btn" type="button" data-c="discard">Descartar</button><button class="btn primary" type="button" data-c="apply">Guardar y aplicar</button></div>`;
+  conectarMarca();
 }
 function marcar() { DIRTY = true; const b = CR.querySelector(".savebar"); if (b) b.hidden = false; }
 function refrescarTotales() {
@@ -3127,11 +3146,113 @@ function nuevaOrgModal() {
   nom.addEventListener("input", () => { if (!tocado) sl.value = slugDe(nom.value); });
   setTimeout(() => nom.focus(), 0);
 }
+// ---------- Marca de la organización: logo y color ----------
+// El color se ajusta para que se lea: en tema claro se oscurece hasta tener contraste 4,5:1 sobre el fondo; en el
+// oscuro, se aclara. El texto sobre el color (botones) va en blanco o negro según cuál se lea mejor.
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgbHex = a => "#" + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
+const lumi = h => { const [r, g, b] = hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+const contraste = (a, b) => { const x = lumi(a), y = lumi(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+const mezclar = (a, b, k) => { const B = hexRgb(b); return rgbHex(hexRgb(a).map((v, i) => v + (B[i] - v) * k)); };
+function ajustarColor(h, fondo, hacia) { let c = h; for (let k = .05; k <= 1.001 && contraste(c, fondo) < 4.5; k += .05) c = mezclar(h, hacia, k); return c; }
+function varsMarca(color) {
+  const L = ajustarColor(color, "#f3f5f4", "#000000"), D = ajustarColor(color, "#1a1d1c", "#ffffff");
+  const onFill = contraste("#ffffff", color) >= contraste("#111111", color) ? "#ffffff" : "#111111";
+  return { ajustado: L !== color, claro: { accent: L, soft: mezclar(L, "#ffffff", .86), on: contraste("#ffffff", L) >= 4.5 ? "#ffffff" : "#111111", fill: color, onFill },
+    oscuro: { accent: D, soft: mezclar(D, "#1a1d1c", .78), on: contraste("#0b0b0b", D) >= 4.5 ? "#0b0b0b" : "#ffffff", fill: color, onFill } };
+}
+const marcaDe = () => (ORG && ORG.marca) || null;
+// Inyecta los colores como clase .marca-org (la usan la página pública y la encuesta, también la vista previa del editor).
+function aplicarMarca() {
+  const m = marcaDe(); let st = document.getElementById("marca-css");
+  if (!m || !m.color) { if (st) st.remove(); document.body.classList.remove("marca-org"); return; }
+  const v = varsMarca(m.color), dec = x => "--accent: " + x.accent + "; --accent-soft: " + x.soft + "; --on-accent: " + x.on + "; --fill: " + x.fill + "; --on-fill: " + x.onFill + ";";
+  if (!st) { st = document.createElement("style"); st.id = "marca-css"; document.head.append(st); }
+  st.textContent = ".marca-org { " + dec(v.claro) + " }\n@media (prefers-color-scheme: dark) { :root:not([data-theme=\"light\"]) .marca-org { " + dec(v.oscuro) + " } }\n:root[data-theme=\"dark\"] .marca-org { " + dec(v.oscuro) + " }";
+  if (PUBLICO) document.body.classList.add("marca-org");
+}
+const LOGO_W = 480, LOGO_H = 160;
+// Logo: entra en 480 × 160 sin deformarse, con su transparencia (WebP, o PNG si el navegador no hace WebP).
+function prepararLogo(file) {
+  return new Promise((ok, mal) => {
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type)) return mal(new Error("Subí el logo en PNG, SVG, WebP o JPG."));
+    if (file.size > 5e6) return mal(new Error("El archivo pesa más de 5 MB. Probá con uno más liviano."));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let w = img.naturalWidth || 600, h = img.naturalHeight || 200;
+      if (w < 2 || h < 2) return mal(new Error("No se pudo leer el tamaño del logo."));
+      const k = Math.min(LOGO_W / w, LOGO_H / h, file.type === "image/svg+xml" ? Infinity : 1), cw = Math.max(1, Math.round(w * k)), ch = Math.max(1, Math.round(h * k));
+      const c = document.createElement("canvas"); c.width = cw; c.height = ch;
+      const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, cw, ch);
+      let d; try { d = c.toDataURL("image/webp", .9); if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/png"); } catch (e) { return mal(new Error("No se pudo procesar el logo. Probá con un PNG.")); }
+      if (d.length > 190000) return mal(new Error("El logo quedó muy pesado. Probá con un PNG más simple."));
+      ok({ src: d, chico: w < 240 && file.type !== "image/svg+xml", w, h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error("No se pudo leer la imagen.")); };
+    img.src = url;
+  });
+}
+function marcaHTML() {
+  const m = marcaDe() || {}, color = m.color || "#0f5c56";
+  return '<div class="marca-ed" id="co-marca"><div class="marca-col"><span class="field-l">Logo</span>' +
+    '<div class="marca-logo">' + (m.logo ? '<img src="' + m.logo + '" alt="Logo de ' + esc(ORG.nombre) + '">' : '<span class="hint">Sin logo: se ve el nombre.</span>') + '</div>' +
+    '<div class="cta-fila"><button class="btn sm" type="button" data-marca="logo">' + (m.logo ? "Cambiar logo" : "Subir logo") + '</button>' + (m.logo ? '<button class="linkbtn danger" type="button" data-marca="sin-logo">Quitar</button>' : "") + '</div>' +
+    '<p class="hint">Ideal: PNG o SVG con fondo transparente, horizontal, de 400 px de ancho o más. Se ve arriba en su página y en sus encuestas, de unos 40 px de alto.</p></div>' +
+    '<div class="marca-col"><label class="field" for="co-color-hex">Color principal<span class="marca-color"><input type="color" id="co-color" value="' + color + '" aria-label="Elegir color"><input id="co-color-hex" value="' + color + '" maxlength="7" spellcheck="false" autocomplete="off"></span></label>' +
+    '<div class="marca-muestra" id="co-muestra"><span class="mm-btn">Siguiente</span><span class="mm-op"><i></i>Opción elegida</span><span class="mm-link">Ver resultados</span></div>' +
+    '<p class="hint" id="co-color-nota"></p>' + (m.color ? '<button class="linkbtn" type="button" data-marca="sin-color">Volver al color de Pulso</button>' : '<p class="hint">Hoy usa el color de Pulso.</p>') + '</div></div>';
+}
+function pintarMuestra(color) {
+  const el = $("#co-muestra"); if (!el) return;
+  const v = varsMarca(color), oscuro = matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" || document.documentElement.dataset.theme === "dark", x = oscuro ? v.oscuro : v.claro;
+  el.style.setProperty("--accent", x.accent); el.style.setProperty("--accent-soft", x.soft); el.style.setProperty("--on-accent", x.on); el.style.setProperty("--fill", x.fill); el.style.setProperty("--on-fill", x.onFill);
+  const n = $("#co-color-nota"); if (n) n.textContent = v.ajustado ? "Los botones usan este color. En textos y bordes se usa un poco más oscuro (" + v.claro.accent + ") para que se lea sobre fondo claro." : "";
+}
+let MARCA_T = null;
+async function guardarMarca(cambio) {
+  const ok = $("#co-ok"), out = $("#co-err"), m = { ...(marcaDe() || {}), ...cambio };
+  ok.textContent = "Guardando…";
+  const d = await opOrg({ op: "org-marca", marca: { logo: m.logo || null, color: m.color || null } }, out);
+  if (!d) { ok.textContent = "No se guardó la marca."; return false; }
+  ORG.marca = d.marca || null; const o = ORGS.find(x => x.id === ORG.id); if (o) o.marca = ORG.marca;
+  aplicarMarca(); ok.textContent = "Guardado.";
+  return true;
+}
+function conectarMarca() {
+  const box = $("#co-marca"); if (!box) return;
+  const col = $("#co-color"), hex = $("#co-color-hex");
+  pintarMuestra(col.value);
+  const elegir = (c, guardar) => {
+    pintarMuestra(c); clearTimeout(MARCA_T);
+    if (guardar) MARCA_T = setTimeout(async () => { const antes = !!(marcaDe() && marcaDe().color); if (await guardarMarca({ color: c }) && !antes) renderConfig(); }, 500);
+  };
+  col.addEventListener("input", () => { hex.value = col.value; elegir(col.value, false); });
+  col.addEventListener("change", () => { hex.value = col.value; elegir(col.value, true); });
+  hex.addEventListener("input", () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = "#" + v; if (/^#[0-9a-f]{6}$/.test(v)) { col.value = v; elegir(v, false); } });
+  hex.addEventListener("change", () => { let v = hex.value.trim().toLowerCase(); if (/^[0-9a-f]{6}$/.test(v)) v = "#" + v; if (/^#[0-9a-f]{6}$/.test(v)) { hex.value = col.value = v; elegir(v, true); } else { $("#co-err").textContent = "Escribí el color como #1a6b8c."; } });
+  box.addEventListener("click", async e => {
+    const b = e.target.closest("[data-marca]"); if (!b) return;
+    if (b.dataset.marca === "sin-color") { if (await guardarMarca({ color: null })) renderConfig(); }
+    else if (b.dataset.marca === "sin-logo") { if (await guardarMarca({ logo: null })) renderConfig(); }
+    else if (b.dataset.marca === "logo") {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/svg+xml,image/webp,image/jpeg";
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; if (!f) return;
+        try {
+          const r = await prepararLogo(f);
+          if (await guardarMarca({ logo: r.src })) { renderConfig(); toast(r.chico ? "Logo cargado, pero es chico (" + r.w + " px de ancho): puede verse borroso. Ideal: 400 px o más." : "Logo cargado."); }
+        } catch (err) { toast(err.message); }
+      };
+      inp.click();
+    }
+  });
+}
 function orgCardHTML() {
   if (!REMOTO || !ORG) return "";
   return `<div class="card c12"><div class="cardhead"><h2>Organización</h2><a class="hint" href="/encuestas/${encodeURIComponent(ORG.slug)}" target="_blank" rel="noopener">Ver su página pública ↗</a></div>
-    <p class="sub">El cliente al que pertenecen estas encuestas. Cada organización tiene sus propios barrios, encuestas y página pública; para cambiar de organización usá el selector de arriba.</p>
-    <div class="org-form org-form-row" id="co-form">${camposOrg(ORG, "co")}</div><p class="err" id="co-err" role="alert"></p><p class="hint org-estado" id="co-ok" aria-live="polite">Los cambios de esta tarjeta se guardan solos.</p></div>`;
+    <p class="sub">El cliente al que pertenecen estas encuestas. Cada organización tiene sus propios barrios, encuestas y página pública, con su logo y su color; para cambiar de organización usá el selector de arriba.</p>
+    <div class="org-form org-form-row" id="co-form">${camposOrg(ORG, "co")}</div>${marcaHTML()}<p class="err" id="co-err" role="alert"></p><p class="hint org-estado" id="co-ok" aria-live="polite">Los cambios de esta tarjeta se guardan solos.</p></div>`;
 }
 // Nombre, tipo y dirección se guardan solos al cambiarlos (el tipo al elegirlo; los textos al salir del campo).
 let ORG_GUARDANDO = null;
@@ -3199,7 +3320,7 @@ function marcoPublico(html, ancho) {
   const m = document.createElement("main"); m.className = ancho ? "pub-wrap" : "solo-wrap"; m.innerHTML = html;
   document.body.prepend(m); return m;
 }
-const cabeceraPublica = () => `<header class="pub-top"><a class="pub-brand" href="${inicioPub()}">${document.querySelector(".brand svg").outerHTML}<span><b>Pulso</b><small>${esc(lugarPub())}</small></span></a><a class="btn sm" href="${inicioPub()}#resultados">Resultados</a></header>`;
+const cabeceraPublica = () => `<header class="pub-top"><a class="pub-brand" href="${inicioPub()}">${marcaDe() && marcaDe().logo && !BOOT.global ? `<img class="pub-logo" src="${marcaDe().logo}" alt="${esc(ORG.nombre)}">` : `${document.querySelector(".brand svg").outerHTML}<span><b>Pulso</b><small>${esc(lugarPub())}</small></span>`}</a><a class="btn sm" href="${inicioPub()}#resultados">Resultados</a></header>`;
 const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span><a href="/">Quiénes somos</a><a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
 function renderPortada(d) {
@@ -3312,6 +3433,7 @@ else {
     });
   } else if (BOOT.aviso) setTimeout(() => toast(BOOT.aviso), 600);
 }
+aplicarMarca();
 document.documentElement.classList.remove("cargando");
 }
 </script>

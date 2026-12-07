@@ -4,7 +4,7 @@
 import * as db from "../lib/db.js";
 import { json, esJSON, sesion, puedePanel } from "../lib/auth.js";
 import { limpiarRespuesta } from "../lib/encuestas.js";
-import { asegurarOrganizaciones, orgPublica, slugDe, slugValido, nombreValido, nuevoIdOrg, TIPOS_ORG } from "../lib/organizaciones.js";
+import { asegurarOrganizaciones, orgPublica, marcaValida, slugDe, slugValido, nombreValido, nuevoIdOrg, TIPOS_ORG } from "../lib/organizaciones.js";
 
 const ESTADOS = new Set(["borrador", "campo", "cerrada"]);
 // Fotos de opciones: solo imágenes chicas embebidas (el panel las achica a 256 × 256).
@@ -93,6 +93,13 @@ async function escribirOps(request) {
         const v = op.valor;
         if (!v || !Array.isArray(v.barrios) || v.barrios.length < 2) return json({ error: "datos", mensaje: "Configuración inválida." }, 400);
         await db.actualizarOrganizacion(org.id, { config: v });
+      } else if (op.op === "org-marca") {
+        const m = op.marca && typeof op.marca === "object" ? op.marca : {};
+        if (m.logo && !marcaValida({ logo: m.logo })) return json({ error: "datos", mensaje: "El logo no es una imagen válida o pesa demasiado." }, 400);
+        if (m.color && !marcaValida({ color: m.color })) return json({ error: "datos", mensaje: "El color no es válido." }, 400);
+        const marca = marcaValida(m);
+        await db.actualizarOrganizacion(org.id, { marca });
+        out.marca = marca;
       } else if (op.op === "org-datos" || op.op === "org-nueva") {
         // Datos de la organización actual, o una organización nueva
         const nombre = String(op.nombre || "").trim(), tipo = TIPOS_ORG.includes(op.tipo) ? op.tipo : "municipio";
