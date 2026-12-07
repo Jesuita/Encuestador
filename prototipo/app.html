@@ -1689,7 +1689,9 @@ function renderRespondent(root, s, mode, st) {
   }
   // Filtro inicial: «¿Vivís en …?». Quien dice que no, termina sin enviar nada.
   if (s.config.residencia && (mode === "solo" || (mode === "preview" && st.step === 0)) && st.residente !== true) {
-    const muni = nombreMuni();
+    const muni = nombreMuni(), clave = "pulso.noVive." + s.codigo;
+    // En la página pública, el «No» queda recordado en este navegador: al recargar no vuelve a preguntar.
+    if (mode === "solo" && st.residente === undefined) { try { if (localStorage.getItem(clave)) st.residente = false; } catch (e) {} }
     if (st.residente === false) {
       root.innerHTML = `<div class="fin">${finCabecera(`Encuesta para vecinos de ${esc(muni)}`, "Gracias.", `Esta encuesta es solo para quienes viven en ${esc(muni)}, así que no hace falta que la respondas.`)}<div class="fin-pie">${mode === "preview" ? `<button class="fin-link" type="button" data-rs="again">Volver a empezar</button>` : `<a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a>`}</div></div>`;
       root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
@@ -1697,7 +1699,8 @@ function renderRespondent(root, s, mode, st) {
     }
     root.innerHTML = `<div class="sv-top"><div class="sv-meta"><span class="sv-name">${esc(muni)}</span></div></div>${portadaRS(s)}
       <div class="q filtro"><div class="q-t">¿Vivís en ${esc(muni)}?</div><div class="choices">${[["si", `Sí, vivo en ${esc(muni)}`], ["no", "No"]].map(([v, t]) => `<button class="choice" type="button" data-res="${v}"><span class="rmark radio" aria-hidden="true"></span><span>${t}</span></button>`).join("")}</div></div>`;
-    root.querySelectorAll("[data-res]").forEach(b => b.addEventListener("click", () => { st.residente = b.dataset.res === "si"; if (st.residente) st.t0 = Date.now(); renderRespondent(root, s, mode, st); arriba(root, mode); }));
+    root.querySelectorAll("[data-res]").forEach(b => b.addEventListener("click", () => { st.residente = b.dataset.res === "si"; if (st.residente) st.t0 = Date.now();
+      else if (mode === "solo") { try { localStorage.setItem(clave, "1"); } catch (e) {} } renderRespondent(root, s, mode, st); arriba(root, mode); }));
     return;
   }
   const pag = pags[st.step], last = st.step === pags.length - 1;
