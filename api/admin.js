@@ -97,6 +97,7 @@ async function escribirOps(request) {
         const m = op.marca && typeof op.marca === "object" ? op.marca : {};
         if (m.logo && !marcaValida({ logo: m.logo })) return json({ error: "datos", mensaje: "El logo no es una imagen válida o pesa demasiado." }, 400);
         if (m.color && !marcaValida({ color: m.color })) return json({ error: "datos", mensaje: "El color no es válido." }, 400);
+        if (m.color2 && !marcaValida({ color2: m.color2 })) return json({ error: "datos", mensaje: "El color secundario no es válido." }, 400);
         const marca = marcaValida(m);
         await db.actualizarOrganizacion(org.id, { marca });
         out.marca = marca;
