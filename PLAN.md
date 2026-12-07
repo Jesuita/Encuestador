@@ -92,6 +92,10 @@ Una plataforma para medir la opinión de los vecinos sobre la gestión municipal
 
 ## 8. Modelo de negocio (hipótesis a validar)
 
+Plan de negocios completo (mercado, competencia, costos, punto de equilibrio, riesgos y validación): https://claude.ai/artifact/Tai4EbHfCSb5hRomxC38rR
+
+**Orden de canales decidido:** primero el piloto online en Alta Gracia, después encuestas por WhatsApp y por último campo territorial por barrios. Cada canal se suma cuando el anterior funciona.
+
 | Producto | Precio tentativo (USD) |
 |---|---|
 | Medición puntual municipal (online + informe) | 800 – 2.500 |
@@ -246,7 +250,7 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 ## 10. Decisiones pendientes
 - [ ] Límite de gasto mensual para la API de Anthropic
 - [ ] Nombre definitivo del producto (dominio elegido: pulso.uno)
-- [ ] Municipio o cliente piloto
+- [x] Municipio o cliente piloto: Alta Gracia, con una encuesta online (decidido el 2026-12-07)
 - [ ] Stack final (Next.js + Supabase u otra opción como Laravel)
 - [ ] ¿Se ofrece trabajo de campo propio o solo la herramienta?
 - [ ] Cuentas: Supabase Auth (propuesta) o un servicio aparte como Auth0 o Clerk
@@ -281,6 +285,7 @@ Hoy hay un solo municipio, un solo panel y una contraseña compartida. Para aten
 | 2026-12-07 | Decidido: registro abierto. El plan suma la creación de la organización al registrarse y una etapa contra el abuso: anti-robots, límites del plan gratuito y del asistente IA, organizaciones verificadas por Pulso, direcciones reservadas, denuncias y suspensión. |
 | 2026-12-07 | Etapa 1 de clientes y cuentas: organizaciones. Cada cliente tiene su configuración (barrios, población, mapa), sus encuestas y su página pública (`/encuestas/dirección`); el panel cambia de organización con un selector y crea nuevas. Lo existente pasa solo a la primera organización. Los contadores se calculan en la base. Probado en local con tres organizaciones: aislamiento de encuestas y configuración (también llamando directo a la API), direcciones reservadas o repetidas, páginas públicas y vista previa. Esquema corrido en Supabase y publicado; verificado en producción el contador calculado en la base y la página por organización. |
 | 2026-12-07 | Cambio de decisión: **no habrá registro abierto**. El equipo de Pulso controla todo (organizaciones, encuestas, publicación) y los clientes entran solo por invitación. Se descarta la Etapa 2 bis (controles contra el abuso del registro abierto). |
+| 2026-12-07 | Plan de negocios armado como documento (enlace en la sección 8): mercado de Córdoba, competencia, productos y precios tentativos, costos (incluido WhatsApp a USD 0,071 por mensaje de marketing), punto de equilibrio con supuestos y plan de validación de 90 días. Decidido el orden: piloto online en Alta Gracia, después WhatsApp, después territorio. El cliente entrará con acceso de solo lectura. |
 
 
 ## 12. Próximo paso
