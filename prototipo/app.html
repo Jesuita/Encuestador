@@ -1625,7 +1625,7 @@ const TEXT_POOL = ["Más iluminación en las calles", "Arreglar los baches de mi
 
 function defaultConfig() {
   return { objetivo: 800, canales: { online: true, presencial: false, ivr: false }, inicio: "2026-12-07", fin: "2026-12-18",
-    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, residencia: true, participacion: normPart(), portada: { visible: true, resultados: false } };
+    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, residencia: true, participacion: normPart(), portada: { visible: true, resultados: false, electorales: false } };
 }
 function simulate(s, n) {
   const W = {};
@@ -1704,7 +1704,7 @@ function dupSurvey(s) {
 const LS = "pulso.encuestas.v1", LSX = "pulso.extra.v1";
 let SURVEYS = null, EXTRA = [];
 // Las encuestas de ejemplo nunca aparecen solas en la página principal.
-const sembrar = () => seedSurveys().map(s => { s.config.portada = { visible: false, resultados: false }; return s; });
+const sembrar = () => seedSurveys().map(s => { s.config.portada = { visible: false, resultados: false, electorales: false }; return s; });
 if (PUBLICO) SURVEYS = BOOT.encuesta ? [BOOT.encuesta] : [];
 else if (REMOTO) { SURVEYS = BOOT.encuestas || []; if (!SURVEYS.length && BOOT.vacio) SURVEYS = sembrar(); } // ejemplos solo la primera vez en todo el sitio
 else {
@@ -1716,7 +1716,7 @@ const OPC_PERFIL = { barrio: () => BARRIOS.map(b => b.name), sexo: () => SEXOS.m
 // guardan la posición de la opción, y cambiarlas mezclaría los resultados (la encuesta de ejemplo del panel sí se
 // actualiza, porque sus datos se regeneran). En la página pública no se toca nada.
 if (!PUBLICO) SURVEYS.filter(s => s.estado === "borrador" || s.dataset).forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil && OPC_PERFIL[q.perfil]) q.opciones = OPC_PERFIL[q.perfil](); })));
-SURVEYS.forEach(s => { s.config.participacion = normPart(s.config.participacion); s.config.portada = { visible: false, resultados: false, ...(s.config.portada || {}) }; });
+SURVEYS.forEach(s => { s.config.participacion = normPart(s.config.participacion); s.config.portada = { visible: false, resultados: false, electorales: false, ...(s.config.portada || {}) }; });
 if (REAL) SURVEYS.forEach(s => { s.dataset = false; }); // en el panel real no hay datos inventados: la encuesta de ejemplo es una más
 try { const x = JSON.parse(localStorage.getItem(LSX)); if (Array.isArray(x)) EXTRA = x; } catch (e) { EXTRA = []; }
 EXTRA = EXTRA.filter(r => BMAP[r.b] && SMAP[r.sx] && EMAP[r.ed]);
@@ -1924,7 +1924,7 @@ function barrioRespondido(s, A) {
   const qb = allQ(s).find(q => q.perfil === "barrio"); if (!qb || typeof A[qb.id] !== "number") return null;
   return BARRIOS.find(b => b.name === qb.opciones[A[qb.id]]) || null;
 }
-// Las preguntas electorales no se muestran al vecino: pueden influir en quienes responden después.
+// Las preguntas electorales se muestran al vecino solo si la encuesta lo habilita (portada.electorales).
 const esPreguntaElectoral = q => q.modelo === "continuidad" || /vot(o|ar|ar[ií]as?|ar[ií]a)|elecci[oó]n|candidat/i.test(q.texto || "");
 // Umbrales configurables: debajo de "total" no se muestran resultados; debajo de "barrio" se muestran los del municipio.
 const UMBRAL_MIN = 5;
@@ -1942,7 +1942,7 @@ function resultadosVecino(s, A) {
     todas = cuentan(s);
     const qb = allQ(s).find(q => q.perfil === "barrio");
     if (b && qb) { const bi = qb.opciones.indexOf(b.name); delBarrio = todas.filter(r => r.a[qb.id] === bi); }
-    allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !esPreguntaElectoral(q)).slice(0, 3)
+    allQ(s).filter(q => !q.perfil && (q.tipo === "unica" || q.tipo === "lista") && q.opciones.length <= 8 && !(esPreguntaElectoral(q) && !s.config.portada.electorales)).slice(0, 3)
       .forEach(q => preguntas.push({ q, ops: q.opciones, val: r => r.a[q.id] }));
   }
   const nTotal = todas.length, nBarrio = delBarrio ? delBarrio.length : null;
@@ -2352,8 +2352,9 @@ function participacionHTML(s) {
     <fieldset><legend>Página pública</legend>
       ${chk("portada.visible", s.config.portada.visible, "Mostrar la encuesta en la página principal mientras está en campo", s.dataset)}
       ${chk("portada.resultados", s.config.portada.resultados, `Publicar los resultados en la página principal cuando haya ${fmt(umbrales(s).total)} respuestas`, s.dataset)}
+      ${allQ(s).some(esPreguntaElectoral) ? chk("portada.electorales", s.config.portada.electorales, "Incluir las preguntas de intención de voto en los resultados que ve el vecino", s.dataset) + `<div class="hint">Desactivalo durante la veda electoral: en los días previos a una elección no se pueden difundir encuestas.</div>` : ""}
       ${s.config.portada.resultados && !p.resultados ? `<label class="field">Mínimo de respuestas para publicar<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.total" value="${umbrales(s).total}"></label>` : ""}
-      <div class="hint">${s.dataset ? "Esta encuesta usa los datos de ejemplo del panel de Resultados: no se publica." : `Se publican solo las respuestas reales, sin las de prueba ni las simuladas, y sin ponderar. No se publican las preguntas de perfil, las electorales, las de texto libre ni las de mapa.${REMOTO && s.codigo ? ` Resultados: <code>${esc(location.host)}/r/${esc(s.codigo)}</code>` : ""}`}</div>
+      <div class="hint">${s.dataset ? "Esta encuesta usa los datos de ejemplo del panel de Resultados: no se publica." : `Se publican solo las respuestas reales, sin las de prueba ni las simuladas, y sin ponderar. No se publican las preguntas de perfil, las de texto libre ni las de mapa${s.config.portada.electorales ? "" : ", y tampoco las electorales mientras no las incluyas"}.${REMOTO && s.codigo ? ` Resultados: <code>${esc(location.host)}/r/${esc(s.codigo)}</code>` : ""}`}</div>
     </fieldset>
     <fieldset><legend>Modelos aplicados</legend>
       ${mods.length ? `<div class="perfil-opts">${mods.map(m => `<span class="chip">${esc(nombreModelo(m))}</span>`).join("")}</div>` : `<div class="hint">Ninguno: la encuesta se armó a mano.</div>`}
@@ -3680,7 +3681,7 @@ function renderPortada(d) {
     <section class="pub-sec${ap}"><h2>Cómo cuidamos tus respuestas</h2><div class="pub-trust">
       <div><b>Anónimas</b><p>No pedimos nombre, teléfono ni documento.</p></div>
       <div><b>Solo resultados agregados</b><p>Los porcentajes se muestran recién cuando hay suficientes respuestas, para que nadie pueda deducir qué contestó otra persona.</p></div>
-      <div><b>Sin resultados electorales</b><p>Las preguntas sobre intención de voto no se publican en este sitio.</p></div>
+      <div><b>Tus datos no se comparten</b><p>Tus respuestas individuales no se venden ni se entregan a nadie: solo se usan sumadas a las de los demás.</p></div>
     </div></section>${pieHTML()}`, true);
   if (p && p.efectos) efectosPortada();
   if (location.hash === "#resultados") $("#resultados").scrollIntoView();

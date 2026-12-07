@@ -153,6 +153,7 @@ Plan de negocios completo (mercado, competencia, costos, punto de equilibrio, ri
   - Script para regenerar y sumar localidades: `scripts/generar_datos.py`
 - [ ] Reemplazar la población estimada de Alta Gracia por datos por radio censal (Censo 2022) y validar los barrios con el municipio
 - [ ] Sumar barrios de otras localidades según los clientes que aparezcan
+- [ ] Veda electoral automática: cargar la fecha de la elección y que la publicación de las preguntas de intención de voto se pause sola esos días (hoy se apaga a mano con el tilde de cada encuesta)
 - [ ] Mostrar el prototipo a 3–5 potenciales clientes y anotar su feedback aquí
 - [ ] Ajustes del prototipo según feedback (ideas: exportar informe PDF, comparar dos barrios, ponderación en los resultados de cada encuesta, login y roles simulados, pedirle cambios al asistente IA sobre una encuesta ya armada, informe de resultados redactado por IA)
 
