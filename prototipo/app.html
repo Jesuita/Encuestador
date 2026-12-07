@@ -259,6 +259,17 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .opt-row { display: flex; gap: 8px; align-items: center; }
 .opt-row input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--surface); }
 .opt-row input:disabled { color: var(--muted); }
+.opt-foto { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px dashed var(--faint); background: var(--surface); color: var(--muted); display: grid; place-items: center; padding: 0; cursor: pointer; overflow: hidden; }
+.opt-foto:hover { border-color: var(--accent); color: var(--accent); }
+.opt-foto.con { border: 1px solid var(--line); }
+.opt-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.opt-foto.nada { border: 0; background: none; cursor: default; }
+.opt-foto-x { width: auto; padding: 0 6px; font-size: 12px; color: var(--muted); }
+.opt-acc { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.opts-ed .hint.aviso { color: var(--warn, #b7791f); font-weight: 600; }
+.ch-foto { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--surface-2, var(--line)); margin: -4px 0; }
+span.ch-foto { background: none; }
+.choices.con-fotos .choice { min-height: 68px; }
 .mark { width: 14px; height: 14px; border: 1.5px solid var(--faint); flex: none; border-radius: 50%; }
 .mark.multiple { border-radius: 3px; }
 .mark.lista, .mark.escala { border-radius: 3px; border-style: dashed; }
@@ -1683,9 +1694,9 @@ function qHTML(qq, A, pfx) {
   if (qq.tipo === "unica" || qq.tipo === "multiple") {
     const type = qq.tipo === "unica" ? "radio" : "checkbox";
     const on = i => type === "radio" ? v === i : Array.isArray(v) && v.includes(i);
-    const cortas = (qq.opciones.length === 2 || qq.opciones.length === 4) && qq.opciones.every(o => o.length <= 14);
+    const fotos = tieneFotos(qq) && qq.opciones.some((_, i) => fotoDe(qq, i)), cortas = !fotos && (qq.opciones.length === 2 || qq.opciones.length === 4) && qq.opciones.every(o => o.length <= 14);
     return `<div class="q" data-qid="${qq.id}">${titulo}${type === "checkbox" ? `<div class="q-h">Podés elegir más de una opción.</div>` : ""}
-      <div class="choices${cortas ? " cols2" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span><span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
+      <div class="choices${cortas ? " cols2" : ""}${fotos ? " con-fotos" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span>${fotos ? (fotoDe(qq, i) ? `<img class="ch-foto" src="${fotoDe(qq, i)}" alt="" width="52" height="52">` : `<span class="ch-foto" aria-hidden="true"></span>`) : ""}<span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
   }
   if (qq.tipo === "escala") {
     const items = qq.opciones.length ? qq.opciones : [null];
@@ -2579,15 +2590,56 @@ function questionsHTML(s) {
       <div class="addrow"><span>Agregar</span>${Object.entries(TIPOS).map(([k, v]) => `<button class="btn sm" type="button" data-act="add-q" data-tipo="${k}">+ ${v}</button>`).join("")}<button class="btn sm soft" type="button" data-act="biblio">Desde la biblioteca</button></div>
     </section>`).join("") + `<button class="btn" type="button" data-act="add-sec">+ Agregar sección</button>`;
 }
+// ---------- Fotos de candidatos en las opciones (cuadradas, 256 × 256, guardadas en la encuesta)
+const FOTO_LADO = 256, FOTO_MIN = 400;
+const SIN_FOTO = /^(otr[oa]s?\b|ningun|en blanco|voto en blanco|blanco$|no s[eé](?![a-z])|no sabe|no voy|no votar|no contest|no responde|prefiero no|nulo|impugn)/i;
+const admiteFotos = qq => qq.tipo === "unica" || qq.tipo === "multiple";
+const tieneFotos = qq => admiteFotos(qq) && Array.isArray(qq.fotos);
+const fotoDe = (qq, i) => tieneFotos(qq) && typeof qq.fotos[i] === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(qq.fotos[i]) ? qq.fotos[i] : null;
+const ICON_FOTO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3.6"/><path d="M5 20c1.2-3.6 4-5.4 7-5.4s5.8 1.8 7 5.4"/></svg>`;
+function fotoBtn(qq, i) {
+  const src = fotoDe(qq, i), nom = esc(qq.opciones[i] || `opción ${i + 1}`);
+  if (SIN_FOTO.test((qq.opciones[i] || "").trim()) && !src) return `<span class="opt-foto nada" title="Esta opción va sin foto"></span>`;
+  return `<button class="opt-foto${src ? " con" : ""}" type="button" data-act="foto-opt" data-i="${i}" title="${src ? "Cambiar" : "Subir"} la foto de ${nom}" aria-label="${src ? "Cambiar" : "Subir"} la foto de ${nom}">${src ? `<img src="${src}" alt="">` : ICON_FOTO}</button>${src ? `<button class="iconbtn opt-foto-x" type="button" data-act="foto-quitar" data-i="${i}" title="Quitar la foto" aria-label="Quitar la foto de ${nom}">Quitar</button>` : ""}`;
+}
+function fotosAviso(qq) {
+  const cand = qq.opciones.map((o, i) => i).filter(i => !SIN_FOTO.test((qq.opciones[i] || "").trim()));
+  const con = cand.filter(i => fotoDe(qq, i)).length;
+  const falta = con && con < cand.length ? `<div class="hint aviso">Hay ${cand.length - con} ${cand.length - con === 1 ? "opción" : "opciones"} sin foto. Para no favorecer a nadie, subí una foto para cada candidato o ninguna.</div>` : "";
+  return `<div class="hint">Fotos cuadradas, de ${FOTO_MIN} × ${FOTO_MIN} px o más, con la cara centrada y algo de aire arriba. Se recortan al cuadrado, se achican a ${FOTO_LADO} × ${FOTO_LADO} y se ven en un círculo. Usá fotos oficiales o con permiso. «Otro», «En blanco», «No sé» y parecidas van sin foto.</div>${falta}`;
+}
+// Lee el archivo, recorta al cuadrado (un poco hacia arriba, donde suele estar la cara) y lo achica.
+function prepararFoto(file) {
+  return new Promise((ok, mal) => {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return mal(new Error("Subí una imagen JPG, PNG o WebP."));
+    if (file.size > 8e6) return mal(new Error("La imagen pesa más de 8 MB. Probá con una más liviana."));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const w = img.naturalWidth, h = img.naturalHeight, lado = Math.min(w, h);
+      if (lado < 160) return mal(new Error(`La imagen es muy chica (${w} × ${h} px). Necesita al menos ${FOTO_MIN} × ${FOTO_MIN}.`));
+      const sx = (w - lado) / 2, sy = (h - lado) * 0.2, c = document.createElement("canvas");
+      c.width = c.height = FOTO_LADO;
+      const g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+      g.fillStyle = "#fff"; g.fillRect(0, 0, FOTO_LADO, FOTO_LADO);
+      g.drawImage(img, sx, sy, lado, lado, 0, 0, FOTO_LADO, FOTO_LADO);
+      let d = c.toDataURL("image/webp", 0.82);
+      if (!d.startsWith("data:image/webp")) d = c.toDataURL("image/jpeg", 0.85);
+      ok({ src: d, chica: lado < FOTO_MIN, w, h });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(new Error("No se pudo leer la imagen.")); };
+    img.src = url;
+  });
+}
 function qcHTML(qq, n, qi, len) {
-  const lock = !!qq.modelo || !!qq.perfil;
+  const lock = !!qq.modelo || !!qq.perfil, conFotos = !lock && tieneFotos(qq);
   const tags = (qq.perfil ? `<span class="tag">Perfil · alimenta cuotas</span>` : "") + (qq.modelo ? `<span class="tag lock">Vinculada al panel de Resultados</span>` : "");
   const NOMBRE_PERFIL = { barrio: "barrios", sexo: "opciones de sexo", edad: "franjas de edad" };
   const body = qq.perfil ? `<div class="opts-ed"><div class="perfil-opts">${qq.opciones.slice(0, 8).map(o => `<span class="chip">${esc(o)}</span>`).join("")}${qq.opciones.length > 8 ? `<span class="hint">y ${qq.opciones.length - 8} más</span>` : ""}</div>
       <div class="hint">${qq.opciones.length} ${NOMBRE_PERFIL[qq.perfil] || "opciones"}, tomadas de <a href="#config">Configuración del municipio</a>.</div></div>`
     : qq.tipo === "mapa" ? `<div class="opts-ed"><div class="hint">El vecino toca el mapa de barrios para marcar un lugar. El mapa sale de Configuración.</div></div>`
     : qq.tipo === "texto" ? `<div class="opts-ed"><div class="hint">El vecino escribe una respuesta libre de hasta 500 caracteres.</div></div>`
-    : `<div class="opts-ed">${qq.tipo === "reparto" ? `<div class="hint">Opciones entre las que el vecino reparte $100.</div>` : ""}${qq.tipo === "escala" ? `<div class="hint">Ítems a calificar de 1 a 5. Sin ítems, se pregunta una sola escala.</div>` : ""}${qq.opciones.map((o, i) => `<div class="opt-row"><span class="mark ${qq.tipo}"></span><input data-f="opt" data-i="${i}" value="${esc(o)}" aria-label="${qq.tipo === "escala" ? "Ítem" : "Opción"} ${i + 1}" ${lock ? "disabled" : ""}>${lock ? "" : `<button class="iconbtn danger" type="button" data-act="del-opt" data-i="${i}" aria-label="Quitar ${qq.tipo === "escala" ? "ítem" : "opción"} ${i + 1}">×</button>`}</div>`).join("")}${lock ? "" : `<button class="linkbtn" type="button" data-act="add-opt">+ Agregar ${qq.tipo === "escala" ? "ítem" : "opción"}</button>`}</div>`;
+    : `<div class="opts-ed">${qq.tipo === "reparto" ? `<div class="hint">Opciones entre las que el vecino reparte $100.</div>` : ""}${qq.tipo === "escala" ? `<div class="hint">Ítems a calificar de 1 a 5. Sin ítems, se pregunta una sola escala.</div>` : ""}${qq.opciones.map((o, i) => `<div class="opt-row"><span class="mark ${qq.tipo}"></span>${conFotos ? fotoBtn(qq, i) : ""}<input data-f="opt" data-i="${i}" value="${esc(o)}" aria-label="${qq.tipo === "escala" ? "Ítem" : "Opción"} ${i + 1}" ${lock ? "disabled" : ""}>${lock ? "" : `<button class="iconbtn danger" type="button" data-act="del-opt" data-i="${i}" aria-label="Quitar ${qq.tipo === "escala" ? "ítem" : "opción"} ${i + 1}">×</button>`}</div>`).join("")}${lock ? "" : `<div class="opt-acc"><button class="linkbtn" type="button" data-act="add-opt">+ Agregar ${qq.tipo === "escala" ? "ítem" : "opción"}</button>${admiteFotos(qq) ? `<button class="linkbtn" type="button" data-act="${conFotos ? "fotos-off" : "fotos-on"}">${conFotos ? "Quitar las fotos" : "+ Fotos de candidatos"}</button>` : ""}</div>${conFotos ? fotosAviso(qq) : ""}`}</div>`;
   return `<div class="qc" data-q="${qq.id}">
       <div class="qc-head"><span class="qn">P${n}</span><input class="qc-text" data-f="texto" value="${esc(qq.texto)}" placeholder="Escribí la pregunta" aria-label="Texto de la pregunta ${n}"><select data-f="tipo" aria-label="Tipo de la pregunta ${n}" ${lock ? "disabled" : ""}>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === qq.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}${body}
@@ -2640,13 +2692,15 @@ function choiceChart(qq, R) {
     else if (typeof v === "number" && v < o.length) { base++; counts[v]++; }
   });
   if (!base) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
-  const Wd = 520, L = 160, R2 = 56, rh = 20, gap = 9;
+  const fotos = o.some((_, i) => fotoDe(qq, i)), FD = 30, ck = "fc" + qq.id;
+  const Wd = 520, L = fotos ? 196 : 160, R2 = 56, rh = fotos ? FD : 20, gap = fotos ? 10 : 9;
   const max = Math.max(...counts) / base || 1;
   const sx = v => L + v / max * (Wd - L - R2);
-  let g = "";
+  let g = fotos ? `<defs><clipPath id="${ck}" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs>` : "";
   o.forEach((lab, i) => {
-    const y = i * (rh + gap), p = counts[i] / base, short = lab.length > 24 ? lab.slice(0, 23) + "…" : lab;
-    g += `<text x="${L - 10}" y="${y + rh / 2 + 4}" text-anchor="end">${esc(short)}</text>`;
+    const y = i * (rh + gap), p = counts[i] / base, short = lab.length > 24 ? lab.slice(0, 23) + "…" : lab, src = fotoDe(qq, i);
+    if (src) g += `<image href="${src}" x="${L - 8 - FD}" y="${y}" width="${FD}" height="${FD}" clip-path="url(#${ck})" preserveAspectRatio="xMidYMid slice"/>`;
+    g += `<text x="${L - (fotos ? 16 + FD : 10)}" y="${y + rh / 2 + 4}" text-anchor="end">${esc(short)}</text>`;
     g += `<rect x="${L}" y="${y}" width="${Math.max(1, sx(p) - L)}" height="${rh}" rx="3" fill="var(--s1)" ${tipAttr(lab, `${pct(p, 1)}% (${fmt(counts[i])} de ${fmt(base)})`)} />`;
     g += `<text x="${sx(p) + 8}" y="${y + rh / 2 + 4}" class="t-strong">${pct(p)}%</text>`;
   });
@@ -2760,6 +2814,7 @@ AD.addEventListener("change", e => {
     f.q.tipo = t.value;
     if (["unica", "multiple", "lista", "reparto"].includes(t.value) && f.q.opciones.length < 2) f.q.opciones = ["Opción 1", "Opción 2"];
     if (t.value === "texto" || t.value === "mapa") f.q.opciones = [];
+    if (!admiteFotos(f.q)) delete f.q.fotos;
     save(); renderAdmin();
   } else if (t.dataset.f === "obligatoria") { findQ(s, t.closest("[data-q]").dataset.q).q.obligatoria = t.checked; save(); schedulePreview(); }
   else if (t.dataset.cfg) {
@@ -2829,7 +2884,30 @@ AD.addEventListener("click", e => {
     case "q-dup": { const c = JSON.parse(JSON.stringify(f.q)); c.id = uid(); delete c.modelo; f.sec.preguntas.splice(f.i + 1, 0, c); done(); break; }
     case "q-del": f.sec.preguntas.splice(f.i, 1); done(); toast("Pregunta eliminada."); break;
     case "add-opt": { f.q.opciones.push(f.q.tipo === "escala" ? `Ítem ${f.q.opciones.length + 1}` : `Opción ${f.q.opciones.length + 1}`); done(); const ins = AD.querySelectorAll(`[data-q="${f.q.id}"] [data-f="opt"]`); ins[ins.length - 1]?.select(); break; }
-    case "del-opt": f.q.opciones.splice(+b.dataset.i, 1); done(); break;
+    case "del-opt": f.q.opciones.splice(+b.dataset.i, 1); if (Array.isArray(f.q.fotos)) f.q.fotos.splice(+b.dataset.i, 1); done(); break;
+    case "fotos-on": f.q.fotos = f.q.opciones.map(() => null); done(); break;
+    case "fotos-off": {
+      const quitar = () => { delete f.q.fotos; done(); };
+      if ((f.q.fotos || []).some(Boolean)) confirmModal("Quitar las fotos", "Se borran las fotos de todas las opciones de esta pregunta.", "Quitar", quitar); else quitar();
+      break;
+    }
+    case "foto-quitar": if (Array.isArray(f.q.fotos)) { f.q.fotos[+b.dataset.i] = null; done(); } break;
+    case "foto-opt": {
+      const i = +b.dataset.i, q = f.q, inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "image/jpeg,image/png,image/webp";
+      inp.onchange = async () => {
+        const file = inp.files && inp.files[0]; if (!file) return;
+        try {
+          const r = await prepararFoto(file);
+          if (!Array.isArray(q.fotos)) q.fotos = q.opciones.map(() => null);
+          while (q.fotos.length < q.opciones.length) q.fotos.push(null);
+          q.fotos[i] = r.src; save(); renderAdmin(); schedulePreview();
+          toast(r.chica ? `Foto cargada, pero es chica (${r.w} × ${r.h} px): puede verse borrosa. Ideal: ${FOTO_MIN} × ${FOTO_MIN} o más.` : "Foto cargada.");
+        } catch (err) { toast(err.message); }
+      };
+      inp.click();
+      break;
+    }
   }
 });
 

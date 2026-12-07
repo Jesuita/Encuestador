@@ -7,6 +7,13 @@ import { limpiarRespuesta } from "../lib/encuestas.js";
 import { asegurarOrganizaciones, orgPublica, slugDe, slugValido, nombreValido, nuevoIdOrg, TIPOS_ORG } from "../lib/organizaciones.js";
 
 const ESTADOS = new Set(["borrador", "campo", "cerrada"]);
+// Fotos de opciones: solo imágenes chicas embebidas (el panel las achica a 256 × 256).
+const FOTO = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/, FOTO_MAX = 120000;
+const limpiarFotos = d => (d.secciones || []).forEach(sec => (sec.preguntas || []).forEach(q => {
+  if (!q || !("fotos" in q)) return;
+  if (!Array.isArray(q.fotos) || !Array.isArray(q.opciones)) { delete q.fotos; return; }
+  q.fotos = q.opciones.map((_, i) => typeof q.fotos[i] === "string" && q.fotos[i].length <= FOTO_MAX && FOTO.test(q.fotos[i]) ? q.fotos[i] : null);
+}));
 const ID = /^[A-Za-z0-9_-]{1,64}$/, CODIGO = /^[A-Z0-9]{4,12}$/, UUID = /^[0-9a-f-]{36}$/i;
 
 function fallo(e) {
@@ -55,7 +62,7 @@ export async function POST(request) {
         const e = op.encuesta || {};
         if (!ID.test(e.id || "") || !ESTADOS.has(e.estado) || (e.codigo && !CODIGO.test(e.codigo))) return json({ error: "datos", mensaje: "Una encuesta tiene datos inválidos." }, 400);
         if (await deOtra(e.id)) return json({ error: "permiso", mensaje: "Esa encuesta es de otra organización." }, 403);
-        const { respuestas, ...datos } = e;
+        const { respuestas, ...datos } = e; limpiarFotos(datos);
         await db.guardarEncuesta({ id: e.id, org_id: org.id, codigo: e.codigo || null, estado: e.estado, datos });
         propias.set(e.id, { id: e.id, datos });
       } else if (op.op === "borrar") {
