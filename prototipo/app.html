@@ -1572,7 +1572,7 @@ function conectarCompartir(root, s) {
 const ICON_WA = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:6px;vertical-align:-3px"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>`;
 function introHTML(s) {
   const p = s.config.participacion || {}, nq = countQ(s), min = Math.max(1, Math.round(nq * .3));
-  let h = `<div class="sv-intro"><span>Unos ${min} ${min === 1 ? "minuto" : "minutos"}</span><span>Anónima</span>${p.unaPorPantalla ? "<span>Una pregunta por pantalla</span>" : ""}</div>`;
+  let h = `<div class="sv-intro"><span>${min === 1 ? "Un minuto" : `Unos ${min} minutos`}</span><span>Anónima</span>${p.unaPorPantalla ? "<span>Una pregunta por pantalla</span>" : ""}</div>`;
   const m = metaInfo(s);
   if (!m && p.contador !== false) h += participoHTML(s);
   if (m) h += `<div class="sv-meta-col"><div class="row"><b>Meta: ${fmt(m.meta)} respuestas por barrio</b><span>${fmt(Math.min(m.n, m.total))} de ${fmt(m.total)}</span></div><div class="bar"><i style="width:${Math.min(100, m.n / (m.total || 1) * 100)}%"></i></div></div>`;
@@ -2778,7 +2778,7 @@ function renderPortada(d) {
   document.title = global ? "Encuestas abiertas · Pulso" : `Encuestas · ${nombre}`;
   const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
   const tarjeta = e => `<article class="card pub-card">${deOrg(e)}<h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
-    <div class="pub-meta"><span>${e.preguntas} preguntas</span><span>Unos ${Math.max(1, Math.round(e.preguntas * .3))} min</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}${e.n ? `<span>${fmt(e.n)} ${e.n === 1 ? "respuesta" : "respuestas"}</span>` : ""}</div>
+    <div class="pub-meta"><span>${e.preguntas} preguntas</span><span>${Math.round(e.preguntas * .3) <= 1 ? "Un minuto" : `Unos ${Math.round(e.preguntas * .3)} min`}</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}${e.n ? `<span>${fmt(e.n)} ${e.n === 1 ? "respuesta" : "respuestas"}</span>` : ""}</div>
     <div class="pub-acts"><a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder</a>${e.resultados ? `<a class="btn" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></article>`;
   const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}${global && e.org ? ` <span class="hint">· ${esc(e.org.nombre)}</span>` : ""}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
   marcoPublico(`${cabeceraPublica()}
