@@ -17,6 +17,8 @@
 <script>
   // Links viejos de la demo (pulso.uno/?r=CÓDIGO o ?e=ID) siguen funcionando.
   if (/[?&](r|e)=/.test(location.search)) location.replace("/encuestas" + location.search + location.hash);
+  // Aparición al hacer scroll: se activa acá para que el contenido no parpadee antes de esconderse.
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("revela");
 </script>
 <style>
 :root {
@@ -161,6 +163,10 @@ footer a:hover { color: var(--tinta); text-decoration: underline; text-underline
   .barra a { padding: 11px 16px; font-size: 14px; }
 }
 @media (min-width: 761px) { .esq-abajo { display: contents; } }
+
+/* ---------- Aparición al hacer scroll (scroll reveal): cada bloque sube y aparece al entrar en pantalla ---------- */
+.revela .r { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--retraso, 0s); }
+.revela .r.visto { opacity: 1; transform: none; }
 </style>
 </head>
 <body>
@@ -283,6 +289,22 @@ form.addEventListener("submit", async ev => {
   } catch (e) { estado.classList.add("mal"); estado.textContent = "No hay conexión. Probá de nuevo en un rato."; }
   b.disabled = false; b.textContent = "Enviar consulta";
 });
+</script>
+<script>
+// Aparición al hacer scroll: títulos, textos, filas, formulario y pie entran de a uno, escalonados dentro de cada bloque.
+(() => {
+  if (!document.documentElement.classList.contains("revela")) return;
+  const grupos = [".seccion h2, .seccion .intro", ".filas", ".contacto .lado > *", ".contacto form", "footer"];
+  const els = [];
+  grupos.forEach(sel => document.querySelectorAll(sel).forEach(e => {
+    if (e.matches(".filas")) [...e.children].forEach((f, i) => { f.style.setProperty("--retraso", i * .12 + "s"); els.push(f); });
+    else { const herm = [...e.parentElement.children].filter(x => x.matches(sel)); e.style.setProperty("--retraso", herm.indexOf(e) * .1 + "s"); els.push(e); }
+  }));
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visto"); io.unobserve(e.target); } }),
+    { rootMargin: "0px 0px -10% 0px", threshold: .12 });
+  els.forEach(e => { e.classList.add("r"); io.observe(e); });
+})();
 </script>
 <script>
 // Portada: cada tanto alguien "contesta" en el teléfono; la respuesta sube a la O, la hace latir
