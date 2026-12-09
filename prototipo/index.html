@@ -11,7 +11,9 @@
 <meta property="og:image" content="https://www.pulso.uno/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='7' fill='%230f5c56'/%3E%3Cpath d='M5 17h5l3-7 4 12 3-8 2 3h3' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <script>
   // Links viejos de la demo (pulso.uno/?r=CÓDIGO o ?e=ID) siguen funcionando.
   if (/[?&](r|e)=/.test(location.search)) location.replace("/encuestas" + location.search + location.hash);
@@ -41,12 +43,11 @@ a { color: inherit; }
   background: radial-gradient(ellipse 46% 62% at 50% 8%, rgba(255, 255, 255, .13), rgba(255, 255, 255, .035) 55%, transparent 78%);
 }
 .marca { margin: 0; font-weight: 900; font-size: min(27.5vw, 52vh); line-height: .8; letter-spacing: -.045em; color: #e4e3de; user-select: none; white-space: nowrap; }
-/* Línea de electrocardiograma que cruza PULSO: se dibuja, late sobre la S-O y se apaga */
+/* Respuestas que salen del teléfono, suben a la O y hacen un pico que corre hacia la izquierda, como un monitor cardíaco */
 .marca { position: relative; }
-.ecg { position: absolute; left: -2%; top: 50%; width: 104%; height: .62em; transform: translateY(-50%); overflow: visible; pointer-events: none; }
-.ecg path { fill: none; stroke: var(--naranja); stroke-width: .022em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1; stroke-dashoffset: 1; animation: ecg 2.6s linear infinite; }
-@keyframes ecg { 0% { stroke-dashoffset: 1; opacity: 1; } 62% { stroke-dashoffset: 0; opacity: 1; } 85%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.marca .o { display: inline-block; transform-origin: 50% 55%; }
+.ecg { position: absolute; left: -3%; top: 50%; width: 106%; height: .9em; transform: translateY(-50%); pointer-events: none; }
+.voto { position: absolute; z-index: 3; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--naranja); pointer-events: none; }
 .producto { position: relative; z-index: 2; margin-top: calc(min(27.5vw, 52vh) * -.45); display: flex; flex-direction: column; align-items: center; }
 .tel { width: clamp(180px, min(25vw, 22vh), 300px); aspect-ratio: 9 / 18.6; border-radius: 15% / 7.3%; background: #161617; padding: 2.6%; position: relative;
   box-shadow: inset 0 0 0 1.5px #3a3a3c, inset 0 1px 0 2px rgba(255, 255, 255, .08), 0 30px 60px -20px rgba(0, 0, 0, .9);
@@ -54,7 +55,7 @@ a { color: inherit; }
 .sombra { width: clamp(140px, min(17vw, 16vh), 210px); height: 20px; margin-top: 22px; border-radius: 50%; background: rgba(0, 0, 0, .85); filter: blur(12px); animation: sombra 5s ease-in-out infinite; }
 @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes sombra { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.82); opacity: .6; } }
-@media (prefers-reduced-motion: reduce) { .tel, .sombra, .ecg path, .barra { animation: none; } .ecg path { stroke-dashoffset: 0; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .tel, .sombra, .barra { animation: none; } html { scroll-behavior: auto; } }
 
 /* La pantalla muestra la encuesta tal como la ve un vecino en Pulso. */
 .pantalla { height: 100%; border-radius: 13% / 6.2%; background: #f7f7f5; color: #1c1c1e; overflow: hidden; display: flex; flex-direction: column; font-size: clamp(8.5px, min(1.05vw, 1.05vh), 12.5px); line-height: 1.35; padding: 13% 7% 7%; position: relative; }
@@ -71,6 +72,13 @@ a { color: inherit; }
 .p-op.sel { border-color: #0f5c56; background: #e6f1ef; font-weight: 600; }
 .p-op.sel::before { border: .3em solid #0f5c56; }
 .p-sig { margin-top: auto; background: #0f5c56; color: #fff; text-align: center; font-weight: 700; border-radius: .75em; padding: .75em; }
+.p-tit { font-weight: inherit; }
+.p-barra i { transition: width .4s ease; }
+.p-q, .p-ops { transition: opacity .25s, transform .25s; }
+.pantalla.cambia .p-q, .pantalla.cambia .p-ops { opacity: 0; transform: translateX(-8%); }
+.p-op { transition: background .15s, border-color .15s; }
+.p-gracias { margin: auto 0; text-align: center; font-weight: 700; font-size: 1.25em; color: #0f5c56; }
+.p-gracias small { display: block; margin-top: .4em; font-weight: 500; font-size: .7em; color: #6b6b6f; }
 
 /* Datos reales, chicos, en las esquinas */
 .dato { position: absolute; margin: 0; font-family: var(--mono); font-size: 12px; line-height: 1.6; color: var(--suave); letter-spacing: .01em; }
@@ -161,20 +169,22 @@ footer a:hover { color: var(--tinta); text-decoration: underline; text-underline
   <p class="dato d-ai"><b>Pulso</b><br>Encuestas de opinión<br>Argentina</p>
   <nav class="dato d-ad" aria-label="Accesos"><a href="/encuestas">Encuestas abiertas</a><br><a href="/admin">Acceso del equipo</a></nav>
 
-  <h1 class="marca" id="titulo" aria-label="Pulso">PULSO<svg class="ecg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 50 H150 L165 42 L180 50 H700 L718 50 L734 6 L752 96 L768 30 L780 50 L800 50 L815 40 L835 50 H1000"/></svg></h1>
+  <h1 class="marca" id="titulo" aria-label="Pulso">PULS<span class="o">O</span><canvas class="ecg" aria-hidden="true"></canvas></h1>
 
   <div class="producto" aria-hidden="true">
     <div class="tel">
       <div class="pantalla">
-        <div class="p-cab"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#0f5c56"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Evaluación de gestión<small>Encuesta anónima</small></span></div>
+        <div class="p-cab"><svg viewBox="0 0 30 30"><rect width="30" height="30" rx="7" fill="#0f5c56"/><path d="M5 17h5l3-7 4 12 3-8 2 3h3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b class="p-tit">Evaluación de gestión</b><small>Encuesta anónima</small></span></div>
         <div class="p-prog">Pregunta 3 de 8</div>
         <div class="p-barra"><i></i></div>
         <div class="p-q">¿Cómo calificás el estado de las calles de tu barrio?</div>
-        <div class="p-op">Muy bueno</div>
-        <div class="p-op">Bueno</div>
-        <div class="p-op sel">Regular</div>
-        <div class="p-op">Malo</div>
-        <div class="p-op">Muy malo</div>
+        <div class="p-ops">
+          <div class="p-op">Muy bueno</div>
+          <div class="p-op">Bueno</div>
+          <div class="p-op sel">Regular</div>
+          <div class="p-op">Malo</div>
+          <div class="p-op">Muy malo</div>
+        </div>
         <div class="p-sig">Siguiente</div>
       </div>
     </div>
@@ -273,6 +283,159 @@ form.addEventListener("submit", async ev => {
   } catch (e) { estado.classList.add("mal"); estado.textContent = "No hay conexión. Probá de nuevo en un rato."; }
   b.disabled = false; b.textContent = "Enviar consulta";
 });
+</script>
+<script>
+// Portada: cada tanto alguien "contesta" en el teléfono; la respuesta sube a la O, la hace latir
+// y deja un pico en la línea, que corre hacia la izquierda como en un monitor cardíaco.
+(() => {
+  const hero = document.querySelector(".hero"), o = document.querySelector(".marca .o"),
+        cv = document.querySelector(".ecg"), tel = document.querySelector(".tel");
+  if (!hero || !o || !cv || !tel) return;
+  const NARANJA = "#ff7a1a", quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Forma de un latido, en fracciones de media altura (negativo = arriba)
+  const PICO = [0, -.06, -.1, -.06, 0, 0, 0, .08, -.85, .95, -.3, 0, 0, 0, -.12, -.18, -.12, 0];
+  const ctx = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1, paso = 2, linea = [], cola = [], visible = true, corriendo = false, antes = 0, resto = 0;
+
+  const medir = () => {
+    medirO();
+    dpr = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paso = Math.max(2, Math.round(W / 160));           // ancho de cada muestra del latido
+    linea = new Array(Math.ceil(W)).fill(0);
+  };
+  // Centro real del dibujo de la O (no de su caja, que el interletrado negativo y el interlineado corren), en pantalla
+  const base = document.createElement("span");
+  base.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+  o.after(base);
+  let tinta = null;
+  const medirO = () => {
+    const cs = getComputedStyle(o), m = document.createElement("canvas").getContext("2d");
+    m.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const t = m.measureText("O");
+    tinta = { x: (t.actualBoundingBoxRight - t.actualBoundingBoxLeft) / 2, y: (t.actualBoundingBoxAscent - t.actualBoundingBoxDescent) / 2 };
+  };
+  const centroO = () => {
+    const b = o.getBoundingClientRect(), bl = base.getBoundingClientRect().top;
+    return { x: b.left + b.width / 2 + tinta.x - o.offsetWidth / 2, y: bl - tinta.y };   // el centro de la caja no se mueve cuando la O late
+  };
+  const aguja = () => Math.round(centroO().x - cv.getBoundingClientRect().left);
+  const alturaO = () => centroO().y - cv.getBoundingClientRect().top;
+  const encolar = () => cola.length < paso * 4 && PICO.forEach(v => { for (let k = 0; k < paso; k++) cola.push(v); });
+
+  const dibujar = () => {
+    const x0 = Math.min(aguja(), W - 1), y0 = alturaO(), amp = H * .42;
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, x0, 0);
+    g.addColorStop(0, "rgba(255,122,26,0)"); g.addColorStop(.35, NARANJA); g.addColorStop(1, NARANJA);
+    ctx.strokeStyle = g; ctx.lineWidth = Math.max(2.5, H / 45); ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    for (let x = 0; x <= x0; x++) { const y = y0 + linea[x] * amp; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    ctx.fillStyle = NARANJA; ctx.beginPath(); ctx.arc(x0, y0 + linea[x0] * amp, ctx.lineWidth * 1.3, 0, Math.PI * 2); ctx.fill();
+  };
+
+  const cuadro = ahora => {
+    if (!visible || document.hidden) { corriendo = false; return; }
+    // avanza según el tiempo (no los cuadros): cruza la palabra en unos 6 segundos
+    resto += Math.min(100, ahora - (antes || ahora)) * W / 6000; antes = ahora;
+    const x0 = Math.min(aguja(), W - 1), vel = Math.floor(resto); resto -= vel;
+    for (let k = 0; k < vel; k++) { linea.copyWithin(0, 1, x0 + 1); linea[x0] = cola.length ? cola.shift() : 0; }
+    dibujar(); requestAnimationFrame(cuadro);
+  };
+  const arrancar = () => { if (!corriendo && visible && !document.hidden) { corriendo = true; antes = 0; requestAnimationFrame(cuadro); } };
+
+  const latido = () => {
+    o.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)", color: NARANJA, offset: .3 }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" });
+    encolar();
+  };
+  // El teléfono simula a un vecino contestando: preguntas y respuestas al azar, y cada respuesta es un pulso hacia la O.
+  const TITULOS = ["Evaluación de gestión", "Opinión vecinal", "Servicios municipales", "Clima de opinión", "Tu barrio opina"];
+  const BUENO = ["Muy bueno", "Bueno", "Regular", "Malo", "Muy malo"], BUENA = ["Muy buena", "Buena", "Regular", "Mala", "Muy mala"];
+  const PREGUNTAS = [
+    ["¿Cómo calificás el estado de las calles de tu barrio?", BUENO],
+    ["¿Cómo evaluás la gestión del intendente?", BUENA],
+    ["¿Te sentís seguro caminando de noche por tu barrio?", ["Sí", "A veces", "No"]],
+    ["¿Cuál debería ser la prioridad del municipio?", ["Seguridad", "Calles y veredas", "Salud", "Limpieza", "Transporte"]],
+    ["¿Cómo funciona la recolección de residuos en tu cuadra?", BUENA],
+    ["¿Usaste el centro de salud del barrio este año?", ["Sí", "No"]],
+    ["¿Cómo está la iluminación de tu cuadra?", ["Bien", "Regular", "Mal"]],
+    ["¿Recomendarías vivir en tu barrio?", ["Sí, seguro", "Probablemente", "No sé", "No"]],
+    ["¿Cómo ves la situación económica del país?", ["Mejor que hace un año", "Igual", "Peor"]],
+    ["¿Cuánto confiás en el Concejo Deliberante?", ["Mucho", "Algo", "Poco", "Nada"]],
+    ["¿Por dónde te informás de lo que pasa en la ciudad?", ["Redes sociales", "Televisión", "Radio", "Diarios online"]],
+    ["¿Cómo calificás el transporte público?", BUENO],
+    ["¿Estás de acuerdo con hacer peatonal el centro?", ["De acuerdo", "En desacuerdo", "Me da igual"]],
+    ["¿Cómo evaluás la atención en el municipio?", BUENA],
+    ["¿Cada cuánto pasa el colectivo por tu parada?", ["Cada 10 minutos", "Cada 20 minutos", "Cada media hora o más"]],
+    ["¿Cómo está la limpieza de las plazas?", BUENO],
+    ["¿Participarías de un presupuesto participativo?", ["Sí", "Tal vez", "No"]],
+    ["¿Qué tan conforme estás con los espacios verdes?", ["Muy conforme", "Algo conforme", "Poco conforme", "Nada conforme"]],
+  ];
+  const pant = tel.querySelector(".pantalla"), $ = c => pant.querySelector(c);
+  const esperar = ms => new Promise(r => setTimeout(r, ms));
+  const enVista = async () => { while (!visible || document.hidden) await esperar(400); };
+  const azar = a => a[Math.floor(Math.random() * a.length)];
+  const mezclar = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+
+  const emitir = desde => {
+    const h = hero.getBoundingClientRect(), t = desde.getBoundingClientRect(), b = o.getBoundingClientRect();
+    const sx = t.left - h.left + t.width * (.2 + Math.random() * .6), sy = t.top - h.top + t.height / 2;
+    const c = centroO(), ex = c.x - h.left, ey = c.y - h.top;
+    const d = document.createElement("span");
+    d.className = "voto"; d.style.left = ex + "px"; d.style.top = ey + "px";
+    hero.appendChild(d);
+    d.animate([{ transform: `translate(${sx - ex}px, ${sy - ey}px) scale(.4)`, opacity: 0 }, { transform: `translate(${(sx - ex) * .85}px, ${(sy - ey) * .88}px) scale(1)`, opacity: 1, offset: .15 },
+               { transform: "translate(0, 0) scale(1)", opacity: 1 }], { duration: 900, easing: "cubic-bezier(.45, 0, .7, 1)" }).onfinish = () => { d.remove(); latido(); };
+  };
+
+  const mostrar = (q, n, total) => {
+    $(".p-prog").textContent = `Pregunta ${n} de ${total}`;
+    $(".p-barra i").style.width = (n - 1) / total * 100 + "%";
+    $(".p-q").textContent = q[0];
+    $(".p-ops").replaceChildren(...q[1].map(t => { const e = document.createElement("div"); e.className = "p-op"; e.textContent = t; return e; }));
+    $(".p-sig").textContent = n === total ? "Enviar" : "Siguiente";
+  };
+
+  const simular = async () => {
+    for (;;) {
+      const qs = mezclar(PREGUNTAS).slice(0, 5 + Math.floor(Math.random() * 3));
+      $(".p-tit").textContent = azar(TITULOS);
+      for (let n = 1; n <= qs.length; n++) {
+        pant.classList.add("cambia"); await esperar(260);
+        mostrar(qs[n - 1], n, qs.length);
+        pant.classList.remove("cambia");
+        await esperar(1000 + Math.random() * 1400);        // lee la pregunta
+        await enVista();
+        const op = azar([...pant.querySelectorAll(".p-op")]);
+        op.classList.add("sel"); op.animate([{ transform: "scale(1)" }, { transform: "scale(.97)" }, { transform: "scale(1)" }], { duration: 220 });
+        await esperar(350 + Math.random() * 400);
+        $(".p-sig").animate([{ filter: "brightness(1)" }, { filter: "brightness(1.35)" }, { filter: "brightness(1)" }], { duration: 300 });
+        $(".p-barra i").style.width = n / qs.length * 100 + "%";
+        emitir(op);                                         // la respuesta sale hacia la O
+        await esperar(500);
+      }
+      pant.classList.add("cambia"); await esperar(260);
+      $(".p-q").innerHTML = ""; $(".p-ops").innerHTML = '<div class="p-gracias">¡Gracias por responder!<small>Tus respuestas son anónimas</small></div>';
+      $(".p-prog").textContent = "Encuesta completa";
+      pant.classList.remove("cambia");
+      await esperar(2200); await enVista();
+    }
+  };
+
+  medir();
+  addEventListener("resize", medir);
+  document.fonts && document.fonts.ready.then(medir);
+  if (quieto) {                                          // sin animaciones: la línea quieta con un latido sobre la O
+    const x0 = Math.min(aguja(), W - 1); let x = x0 - PICO.length * paso * 2;
+    PICO.forEach(v => { for (let k = 0; k < paso; k++) linea[x++] = v; }); dibujar();
+    addEventListener("resize", () => { medir(); dibujar(); });
+    return;
+  }
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; arrancar(); }).observe(hero);
+  document.addEventListener("visibilitychange", arrancar);
+  simular();
+})();
 </script>
 </body>
 </html>

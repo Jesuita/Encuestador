@@ -2,6 +2,9 @@
 <html lang="es" class="cargando">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <!--og--><title>Pulso Municipal</title>
 <meta name="description" content="Encuestas abiertas de opinión. Son anónimas y llevan pocos minutos.">
 <meta property="og:type" content="website">
@@ -2185,7 +2188,7 @@ function cuentaModal() {
       <label class="field">Repetila<input id="cta-nueva2" type="password" autocomplete="new-password"></label>
       <p class="hint">Al menos 10 caracteres. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
       <div class="cta-fila"><button class="btn sm primary" type="button" data-m="clave">Cambiar contraseña</button><span class="hint" id="cta-clave-ok" role="status"></span></div></form></details>`
-    : `<h2>Cuentas del equipo</h2><p>Entraste con la contraseña del equipo. Creá tu cuenta con tu email: te llega un link para elegir tu contraseña. Cuando todo el equipo tenga la suya, sacá <code>ADMIN_PASSWORD</code> de Vercel y esa contraseña deja de funcionar.</p>`;
+    : `<h2>Cuentas del equipo</h2><p>Entraste con la contraseña del equipo. Creá tu cuenta con tu email: te llega un link para elegir tu contraseña. Cuando todo el equipo tenga la suya, sacá <code>ADMIN_PASSWORD</code> de la configuración del servidor y esa contraseña deja de funcionar.</p>`;
   modal(`<div class="cta">${perfil}
     <h3 class="cta-h">Equipo de Pulso</h3>
     <p class="hint">Ven y administran todas las organizaciones. Las cuentas de los clientes llegan más adelante, con invitaciones y roles.${BOOT.correo ? "" : " <b>El envío de correos todavía no está configurado:</b> los links aparecen acá para copiarlos y mandarlos a mano."}</p>
@@ -2403,7 +2406,7 @@ async function generarIA(btn) {
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (!r.ok || !data || !data.encuesta) {
       throw new Error(data && data.mensaje ? data.mensaje
-        : [404, 405, 501].includes(r.status) ? "El asistente funciona solo en el sitio publicado en Vercel, no en esta copia local."
+        : [404, 405, 501].includes(r.status) ? "El asistente funciona solo en el sitio publicado, no en esta copia local."
         : `No se pudo generar la encuesta (error ${r.status}).`);
     }
     const s = fromIA(data.encuesta), m = data.modelos || modelos, p = s.config.participacion;
@@ -2944,7 +2947,7 @@ function textList(qq, R) {
   return `<p class="sub">${fmt(t.length)} respuestas · las más recientes</p><ul class="textlist">${t.slice(0, 6).map(r => `<li>${esc(r.a[qq.id])}</li>`).join("")}</ul>`;
 }
 const SENAL = { rapida: "Muy rápida", plana: "Mismo puntaje en todo", rafaga: "Varias seguidas desde la misma conexión", exterior: "Desde fuera del país" };
-// Provincias argentinas por su código ISO 3166-2 (el que informa Vercel en la zona «AR-X»)
+// Provincias argentinas por su código ISO 3166-2 (el que informa el servidor en la zona «AR-X»)
 const PROV_ISO = { A: "Salta", B: "Buenos Aires", C: "CABA", D: "San Luis", E: "Entre Ríos", F: "La Rioja", G: "Santiago del Estero", H: "Chaco", J: "San Juan", K: "Catamarca", L: "La Pampa", M: "Mendoza", N: "Misiones", P: "Formosa", Q: "Neuquén", R: "Río Negro", S: "Santa Fe", T: "Tucumán", U: "Chubut", V: "Tierra del Fuego", W: "Corrientes", X: "Córdoba", Y: "Jujuy", Z: "Santa Cruz" };
 const zonaTxt = z => !z ? "Sin dato" : !z.startsWith("AR") ? "Fuera del país" : PROV_ISO[z.slice(3)] || "Argentina, sin provincia";
 // De dónde llegaron las respuestas del link público, según la conexión (aproximado).
@@ -3788,7 +3791,7 @@ document.documentElement.classList.remove("cargando");
     // Sin base conectada (o abierto desde la computadora): demo completa guardada en el navegador.
     if (modo === "encuesta") history.replaceState(null, "", "/encuestas?r=" + encodeURIComponent(codigo));
     else if (modo !== "portada") history.replaceState(null, "", "/encuestas" + location.hash);
-    const aviso = !ses ? null : ses.base === "sin_configurar" ? "Modo demo: falta conectar Supabase en Vercel. Los datos se guardan solo en este navegador."
+    const aviso = !ses ? null : ses.base === "sin_configurar" ? "Modo demo: falta conectar la base de datos en el servidor. Los datos se guardan solo en este navegador."
       : ses.base === "sin_tablas" ? "Modo demo: falta crear las tablas en Supabase (supabase/esquema.sql)." : !(ses.password || ses.cuentas) ? "Modo demo: faltan las tablas de cuentas en Supabase (supabase/esquema.sql)." : "Modo demo: no se pudo conectar con la base.";
     pulso({ modo: "local", remoto: false, aviso });
     return;

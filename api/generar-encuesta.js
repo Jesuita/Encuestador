@@ -107,7 +107,7 @@ export function limpiar(data, ctx) {
 
 export async function POST(request) {
   if (!process.env.ANTHROPIC_API_KEY) {
-    return json(503, { error: "sin_clave", mensaje: "El asistente todavía no está configurado: falta la variable ANTHROPIC_API_KEY en Vercel." });
+    return json(503, { error: "sin_clave", mensaje: "El asistente todavía no está configurado: falta la variable ANTHROPIC_API_KEY en el servidor." });
   }
   // Alcanza con la sesión del panel. Sin sesión, sigue valiendo el código ASISTENTE_TOKEN.
   const token = process.env.ASISTENTE_TOKEN;
@@ -174,7 +174,7 @@ Opciones de perfil de este municipio:
     if (!encuesta.secciones.length) return json(502, { error: "vacia", mensaje: "El asistente no devolvió preguntas. Probá de nuevo con más detalle." });
     return json(200, { encuesta, modelos: { contenido, participacion } });
   } catch (error) {
-    if (error instanceof Anthropic.AuthenticationError) return json(500, { error: "clave", mensaje: "La clave ANTHROPIC_API_KEY configurada en Vercel no es válida." });
+    if (error instanceof Anthropic.AuthenticationError) return json(500, { error: "clave", mensaje: "La clave ANTHROPIC_API_KEY configurada en el servidor no es válida." });
     if (error instanceof Anthropic.RateLimitError) return json(429, { error: "limite", mensaje: "Hubo demasiados pedidos seguidos. Probá de nuevo en un minuto." });
     if (error instanceof Anthropic.APIError) return json(502, { error: "api", mensaje: `El servicio de IA respondió con un error (${error.status ?? "sin código"}). Probá de nuevo.` });
     if (error instanceof SyntaxError) return json(502, { error: "formato", mensaje: "La respuesta del asistente llegó mal formada. Probá de nuevo." });
