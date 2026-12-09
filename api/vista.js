@@ -35,7 +35,7 @@ export async function GET(request) {
 <meta property="og:title" content="${escAttr(titulo)}">
 <meta property="og:description" content="${escAttr(desc)}">
 <meta property="og:url" content="${escAttr(enlace)}">
-<meta property="og:image" content="${url.origin}/og.png">
+<meta property="og:image" content="${url.origin}/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><!--/og-->`;
