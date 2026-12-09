@@ -41,12 +41,12 @@ a { color: inherit; }
   background: radial-gradient(ellipse 46% 62% at 50% 8%, rgba(255, 255, 255, .13), rgba(255, 255, 255, .035) 55%, transparent 78%);
 }
 .marca { margin: 0; font-weight: 900; font-size: min(27.5vw, 52vh); line-height: .8; letter-spacing: -.045em; color: #e4e3de; user-select: none; white-space: nowrap; }
-/* La O late: doble golpe (como un corazón) y emite una onda naranja */
-.latido { position: relative; display: inline-block; transform-origin: 50% 55%; animation: latido 1.6s ease-out infinite; }
-.latido::after { content: ""; position: absolute; left: 50%; top: 52%; width: .62em; height: .62em; margin: -.31em 0 0 -.31em; border-radius: 50%;
-  border: .025em solid var(--naranja); opacity: 0; pointer-events: none; animation: onda 1.6s ease-out infinite; }
-@keyframes latido { 0%, 100% { transform: scale(1); } 8% { transform: scale(1.06); } 16% { transform: scale(1); } 24% { transform: scale(1.035); } 34% { transform: scale(1); } }
-@keyframes onda { 0% { transform: scale(.9); opacity: 0; } 6% { opacity: .9; } 70%, 100% { transform: scale(2.1); opacity: 0; } }
+/* Línea de electrocardiograma que cruza PULSO: se dibuja, late sobre la S-O y se apaga */
+.marca { position: relative; }
+.ecg { position: absolute; left: -2%; top: 50%; width: 104%; height: .62em; transform: translateY(-50%); overflow: visible; pointer-events: none; }
+.ecg path { fill: none; stroke: var(--naranja); stroke-width: .022em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: ecg 2.6s linear infinite; }
+@keyframes ecg { 0% { stroke-dashoffset: 1; opacity: 1; } 62% { stroke-dashoffset: 0; opacity: 1; } 85%, 100% { stroke-dashoffset: 0; opacity: 0; } }
 .producto { position: relative; z-index: 2; margin-top: calc(min(27.5vw, 52vh) * -.45); display: flex; flex-direction: column; align-items: center; }
 .tel { width: clamp(180px, min(25vw, 22vh), 300px); aspect-ratio: 9 / 18.6; border-radius: 15% / 7.3%; background: #161617; padding: 2.6%; position: relative;
   box-shadow: inset 0 0 0 1.5px #3a3a3c, inset 0 1px 0 2px rgba(255, 255, 255, .08), 0 30px 60px -20px rgba(0, 0, 0, .9);
@@ -54,7 +54,7 @@ a { color: inherit; }
 .sombra { width: clamp(140px, min(17vw, 16vh), 210px); height: 20px; margin-top: 22px; border-radius: 50%; background: rgba(0, 0, 0, .85); filter: blur(12px); animation: sombra 5s ease-in-out infinite; }
 @keyframes flotar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
 @keyframes sombra { 0%, 100% { transform: scaleX(1); opacity: .9; } 50% { transform: scaleX(.82); opacity: .6; } }
-@media (prefers-reduced-motion: reduce) { .tel, .sombra, .latido, .latido::after, .barra { animation: none; } html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .tel, .sombra, .ecg path, .barra { animation: none; } .ecg path { stroke-dashoffset: 0; } html { scroll-behavior: auto; } }
 
 /* La pantalla muestra la encuesta tal como la ve un vecino en Pulso. */
 .pantalla { height: 100%; border-radius: 13% / 6.2%; background: #f7f7f5; color: #1c1c1e; overflow: hidden; display: flex; flex-direction: column; font-size: clamp(8.5px, min(1.05vw, 1.05vh), 12.5px); line-height: 1.35; padding: 13% 7% 7%; position: relative; }
@@ -122,7 +122,7 @@ footer a:hover { color: var(--tinta); text-decoration: underline; text-underline
 .barra { position: fixed; z-index: 10; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px, calc(100% - 28px));
   display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 10px 10px 22px; border-radius: 999px;
   background: rgba(30, 30, 32, .6); border: 1.5px solid var(--naranja); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 0 rgba(255, 122, 26, .5); transition: opacity .25s, transform .25s; animation: brillo 1.6s ease-out infinite; }
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 0 rgba(255, 122, 26, .5); transition: opacity .25s, transform .25s; animation: brillo 2.6s ease-out infinite; }
 @keyframes brillo { 0% { box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 0 rgba(255, 122, 26, .55); } 70%, 100% { box-shadow: 0 10px 40px rgba(0, 0, 0, .45), 0 0 0 14px rgba(255, 122, 26, 0); } }
 .barra.oculta { opacity: 0; pointer-events: none; transform: translate(-50%, 12px); }
 .barra p { margin: 0; font-size: 14.5px; color: #d6d6d1; line-height: 1.3; }
@@ -161,7 +161,7 @@ footer a:hover { color: var(--tinta); text-decoration: underline; text-underline
   <p class="dato d-ai"><b>Pulso</b><br>Encuestas de opinión<br>Argentina</p>
   <nav class="dato d-ad" aria-label="Accesos"><a href="/encuestas">Encuestas abiertas</a><br><a href="/admin">Acceso del equipo</a></nav>
 
-  <h1 class="marca" id="titulo" aria-label="Pulso">PULS<span class="latido" aria-hidden="true">O</span></h1>
+  <h1 class="marca" id="titulo" aria-label="Pulso">PULSO<svg class="ecg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 50 H150 L165 42 L180 50 H700 L718 50 L734 6 L752 96 L768 30 L780 50 L800 50 L815 40 L835 50 H1000"/></svg></h1>
 
   <div class="producto" aria-hidden="true">
     <div class="tel">
