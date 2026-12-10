@@ -1107,7 +1107,10 @@ const DEF_EDADES = [
   { id: "45-64", pop: .28, samp: .20, eff: .1 },
   { id: "65+",   pop: .17, samp: .10, eff: .4 },
 ];
-const DEF_SEXOS = [ { id: "Mujer", pop: .52, samp: .56 }, { id: "Varón", pop: .48, samp: .44 } ];
+const DEF_SEXOS = [ { id: "Mujer", pop: .52, samp: .56 }, { id: "Hombre", pop: .48, samp: .44 } ];
+// «Varón» (como dice el Censo) se muestra como «Hombre». Es solo el texto: las respuestas guardan la posición
+// de la opción, así que las ya cargadas siguen contando igual.
+const SEXO_TXT = t => t === "Varón" ? "Hombre" : t;
 const DEF_ENCS = [
   ["E-01", "Norte"], ["E-02", "Norte"], ["E-03", "Centro"], ["E-04", "Centro"],
   ["E-05", "Sur"], ["E-06", "Sur"], ["E-07", "Sur"], ["E-08", "Este"],
@@ -1123,6 +1126,7 @@ let CFG = null;
 const cfgValida = c => c && Array.isArray(c.barrios) && c.barrios.length >= 2 && Array.isArray(c.edades) && Array.isArray(c.sexos);
 if (REMOTO) CFG = cfgValida(BOOT.config) ? BOOT.config : null;
 else try { const c = JSON.parse(localStorage.getItem(CFG_KEY)); if (cfgValida(c)) CFG = c; } catch (e) { CFG = null; }
+if (CFG && Array.isArray(CFG.sexos)) CFG.sexos.forEach(s => { s.id = SEXO_TXT(s.id); });
 const MUNI = CFG || municipioEjemplo();
 let BARRIOS, EDADES, SEXOS, ENCS;
 if (!CFG) {
@@ -1574,7 +1578,7 @@ function filaReal(R, resp, wi, nombres) {
 }
 function cargarReal() {
   DATA.length = 0; WAVES.length = 0;
-  const nombres = { b: new Map(BARRIOS.map(b => [normTxt(b.name), b.id])), s: new Map(SEXOS.map(x => [normTxt(x.id), x.id])), e: new Map(EDADES.map(e => [normTxt(e.id), e.id])) };
+  const nombres = { b: new Map(BARRIOS.map(b => [normTxt(b.name), b.id])), s: new Map([...SEXOS.map(x => [normTxt(x.id), x.id]), ...SEXOS.filter(x => x.id === "Hombre").map(x => [normTxt("Varón"), x.id])]), e: new Map(EDADES.map(e => [normTxt(e.id), e.id])) };
   SURVEYS.filter(s => s.estado !== "borrador" || s.respuestas.length)
     .sort((x, y) => String(x.config.inicio || "").localeCompare(String(y.config.inicio || "")))
     .forEach(s => {
@@ -1846,6 +1850,7 @@ const OPC_PERFIL = { barrio: () => BARRIOS.map(b => b.name), sexo: () => SEXOS.m
 // guardan la posición de la opción, y cambiarlas mezclaría los resultados (la encuesta de ejemplo del panel sí se
 // actualiza, porque sus datos se regeneran). En la página pública no se toca nada.
 if (!PUBLICO) SURVEYS.filter(s => s.estado === "borrador" || s.dataset).forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil && OPC_PERFIL[q.perfil]) q.opciones = OPC_PERFIL[q.perfil](); })));
+SURVEYS.forEach(s => s.secciones.forEach(sec => sec.preguntas.forEach(q => { if (q.perfil === "sexo" && Array.isArray(q.opciones)) q.opciones = q.opciones.map(SEXO_TXT); })));
 SURVEYS.forEach(s => { s.config.participacion = normPart(s.config.participacion); s.config.portada = { visible: false, resultados: false, electorales: false, ...(s.config.portada || {}) }; });
 if (REAL) SURVEYS.forEach(s => { s.dataset = false; }); // en el panel real no hay datos inventados: la encuesta de ejemplo es una más
 try { const x = JSON.parse(localStorage.getItem(LSX)); if (Array.isArray(x)) EXTRA = x; } catch (e) { EXTRA = []; }
