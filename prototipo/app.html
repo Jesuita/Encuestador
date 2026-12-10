@@ -585,6 +585,8 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .tarj-vista img { display: block; width: auto; max-width: 100%; max-height: 360px; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .tarj-vista canvas { display: block; width: auto; max-width: 100%; max-height: 360px; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
 .btn.tarj-hist { width: 100%; margin-top: 10px; }
+.tarj-aviso { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.tarj-aviso b { color: var(--fg); }
 .tarj-nota { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .tarj-nota button { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
 .tarj-nota button:hover { text-decoration-color: currentColor; }
@@ -1902,7 +1904,7 @@ function lineaParticipacion(s, A, respondioAhora) {
 function compartirHTML(s) {
   return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
     <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div>
-      <button class="btn comp-btn tarj-hist" type="button" data-tj="historia" hidden>${ICON_HIST}<span>Subir a historias</span></button>
+      <button class="btn comp-btn tarj-hist" type="button" data-tj="historia" hidden>${ICON_HIST}<span>Subir a historias</span></button><p class="tarj-aviso" hidden></p>
       <p class="tarj-nota">${navigator.share ? "Con «Compartir» va la imagen junto con el link. " : ""}<button type="button" data-tj="bajar">Descargar imagen</button></p></div>
     <div class="comp${navigator.share ? "" : " uno"}"><a class="btn comp-btn comp-wa" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${navigator.share ? `<button class="btn comp-btn" type="button" data-rs="share">${ICON_SHARE}Compartir</button>` : ""}</div>
     <div class="comp-link"><span class="comp-url">${esc(linkPublico(s).replace(/^https?:\/\/(www\.)?/, ""))}</span><button type="button" data-rs="copy">Copiar link</button></div></section>`;
@@ -1948,22 +1950,24 @@ async function conectarTarjeta(root, s, r) {
     cv.setAttribute("role", "img"); cv.setAttribute("aria-label", img.alt);
     img.replaceWith(cv); TJ.reproducir(cv, cs, { seguir: () => cv.isConnected });
   };
-  // Historias: video vertical animado. Se graba al primer toque (unos 5 s) y se comparte con el segundo,
-  // porque el teléfono solo abre el menú si se lo llama enseguida del toque.
-  const hist = box.querySelector('[data-tj="historia"]'), tipo = TJ.tipoVideo();
+  // Historias: video vertical animado. Se graba solo, en segundo plano, apenas aparece la pantalla (unos 5 s),
+  // para que «Subir a historias» sea un solo toque. Va con el texto y el link (WhatsApp lo usa como leyenda del estado);
+  // Instagram no acepta links de otra app, así que el link se copia para pegarlo con el sticker «Enlace».
+  const hist = box.querySelector('[data-tj="historia"]'), aviso = box.querySelector(".tarj-aviso"), tipo = TJ.tipoVideo();
   const puedeVideo = tipo && navigator.canShare && navigator.canShare({ files: [new File([""], "x." + (tipo.startsWith("video/mp4") ? "mp4" : "webm"), { type: tipo.split(";")[0] })] });
-  let video = null, grabando = false;
-  const rotulo = t => { hist.querySelector("span").textContent = t; };
+  let video = null;
+  const grabacion = puedeVideo ? TJ.tarjetaVideo(d, pl, "historia").then(v => (video = v), () => null) : null;
   if (puedeVideo) hist.hidden = false;
+  const subir = v => navigator.share({ files: [v], text: textoCompartir(s) });
   box.addEventListener("click", async ev => {
     const b = ev.target.closest("button"); if (!b) return;
     if (b.dataset.tj === "historia") {
-      if (video) { navigator.share({ files: [video] }).then(() => rotulo("Subir a historias"), () => {}); return; }
-      if (grabando) return;
-      grabando = true; hist.disabled = true; rotulo("Preparando el video…");
-      try { video = await TJ.tarjetaVideo(d, pl, "historia"); } catch (e) { video = null; }
-      grabando = false; hist.disabled = false;
-      rotulo(video ? "Listo: tocá para subirlo" : "No se pudo armar el video");
+      try { navigator.clipboard.writeText(linkPublico(s)).then(() => { aviso.innerHTML = "Copiamos el link. En Instagram, pegalo con el sticker <b>Enlace</b> para que se pueda tocar."; aviso.hidden = false; }, () => {}); } catch (e) {}
+      if (video) { subir(video).catch(() => {}); return; }
+      // Si tocó antes de que termine (pocos segundos), se espera ahí mismo; si el teléfono ya no abre el menú, otro toque basta.
+      hist.disabled = true; const v = await grabacion; hist.disabled = false;
+      if (!v) { hist.hidden = true; return; }
+      subir(v).catch(e => { if (e && e.name === "NotAllowedError") { aviso.textContent = "Tocá de nuevo para subirlo."; aviso.hidden = false; } });
       return;
     }
     if (b.dataset.tj !== "bajar") return;
