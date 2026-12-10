@@ -654,8 +654,9 @@ html.cargando body { visibility: hidden; }
 .sv-name.con-logo { display: flex; align-items: center; gap: 10px; }
 .sv-name.con-logo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pub-brand.solo-nombre b { font-size: 20px; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.pub-logo, .sv-logo, .marca-logo img) { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; } }
-:root[data-theme="dark"] :is(.pub-logo, .sv-logo, .marca-logo img) { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; }
+/* Sobre fondo oscuro, una placa blanca solo para los logos oscuros sin fondo propio (la marca .placa la pone placaLogo) */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.pub-logo, .sv-logo, .marca-logo img).placa { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; } }
+:root[data-theme="dark"] :is(.pub-logo, .sv-logo, .marca-logo img).placa { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; }
 .marca-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { .marca-ed { grid-template-columns: 1fr; } }
 .marca-col { display: grid; gap: 8px; align-content: start; }
@@ -724,7 +725,7 @@ body.solo { overflow-x: clip; }
 .f-degradado .pub-top { border-bottom-color: color-mix(in srgb, var(--g-fg) 22%, transparent); }
 .f-degradado .pub-brand, .f-degradado .pub-brand small, .f-degradado .pub-hero p { color: inherit; }
 .f-degradado .pub-brand small, .f-degradado .pub-hero p { opacity: .86; }
-.f-degradado .pub-logo { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; }
+.f-degradado .pub-logo.placa { background: #fff; padding: 4px 8px; border-radius: 6px; box-sizing: content-box; }
 .f-mapa .pub-deco { background: radial-gradient(ellipse 60% 85% at 82% 15%, var(--accent-soft), transparent 72%);
   -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 .f-mapa .pub-deco:not(:has(svg)) { background-image: radial-gradient(color-mix(in srgb, var(--accent) 30%, transparent) 1.3px, transparent 1.8px), radial-gradient(ellipse 60% 85% at 82% 15%, var(--accent-soft), transparent 72%); background-size: 20px 20px, auto; }
@@ -782,6 +783,13 @@ html:has(body.pub-noche) { background: #0a0a0b; }
 .pub-noche .pub-trust b::before { content: "0" counter(t); display: block; font-family: var(--mono); font-size: 12px; font-weight: 400; color: var(--pn); margin-bottom: 6px; }
 .pub-noche .pub-trust p { margin: 0; font-size: 16.5px; color: var(--muted); }
 .pub-noche .pub-foot { font-family: var(--mono); font-size: 12px; margin-top: 72px; }
+/* Satélite: la foto oscurecida bajo los barrios, que se funde con el negro hacia el texto y hacia abajo */
+.f-sat .pub-deco svg { overflow: visible; opacity: 1; max-width: 70vw; }
+.f-sat .pub-deco image { opacity: .8; filter: brightness(.9) saturate(.85); }
+.f-sat .pub-deco path { fill: rgba(10, 10, 11, .18); stroke: rgba(255, 255, 255, .62); }
+.f-sat .pub-deco::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0a0a0b 32%, rgba(10, 10, 11, .55) 58%, rgba(10, 10, 11, .1)); }
+.pub-sat-cred { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 10px; }
+@media (max-width: 720px) { .f-sat.f-noche .pub-deco svg { opacity: .55; max-width: 120vw; } .f-sat .pub-deco::after { background: linear-gradient(180deg, rgba(10, 10, 11, .35), #0a0a0b 92%); } }
 @media (max-width: 720px) { .f-noche .pub-deco svg { opacity: .28; } .pub-portada.f-noche .pub-hero { padding: 52px 0 64px; } .pub-noche .pub-trust div { grid-template-columns: 1fr; } .pub-noche .pub-sec { margin-top: 56px; } }
 .e-institucional .pub-hero h1 { font-size: clamp(30px, 5.5vw, 50px); }
 .e-campana .pub-hero h1 { font-size: clamp(38px, 8vw, 72px); line-height: .95; text-transform: uppercase; letter-spacing: -.01em; max-width: 16ch; }
@@ -3564,6 +3572,21 @@ function showTip(e, t) {
   tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
 }
 function hideTip() { tip.hidden = true; }
+// ¿El logo necesita placa blanca sobre fondo oscuro? Sí si es oscuro y transparente (un texto azul, por ejemplo);
+// no si trae su propio fondo (un ícono cuadrado) o es claro. Si no se puede leer la imagen, por las dudas sí.
+function placaLogo(img) {
+  try {
+    const N = 40, c = document.createElement("canvas"); c.width = c.height = N;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, N, N);
+    const px = g.getImageData(0, 0, N, N).data; let llenos = 0, vistos = 0, luz = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] > 200) llenos++;
+      if (px[i + 3] > 40) { vistos++; luz += (.2126 * px[i] + .7152 * px[i + 1] + .0722 * px[i + 2]) / 255; }
+    }
+    img.classList.toggle("placa", llenos < N * N * .85 && vistos > 0 && luz / vistos < .5);
+  } catch (e) { img.classList.add("placa"); }
+}
+document.addEventListener("load", e => { if (e.target.matches?.(".pub-logo, .sv-logo, .marca-logo img")) placaLogo(e.target); }, true);
 document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"); t ? showTip(e, t.getAttribute("data-tip")) : hideTip(); });
 document.addEventListener("scroll", hideTip, { passive: true });
 let tt; function toast(m) { const el = $("#toast"); el.textContent = m; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 4000); }
@@ -3879,6 +3902,7 @@ function fuentesWeb() {
 // Estilos prearmados: configuran todo de una vez; después se puede retocar cada cosa.
 function estilosPortada() {
   return {
+    satelite: { nombre: "Satélite", desc: "Como Pulso, con la foto satelital de la ciudad bajo los barrios", fondo: "satelite", fuente: "pulso", destacar: true, efectos: true },
     pulso: { nombre: "Pulso", desc: "Negro, letra grande y el latido, como la página de Pulso", fondo: "noche", fuente: "pulso", destacar: true, efectos: true },
     institucional: { nombre: "Institucional", desc: "Sobrio, con el mapa de barrios de fondo", fondo: "mapa", fuente: "pulso", destacar: true, efectos: true },
     campana: { nombre: "Campaña", desc: "Degradado de marca y letra grande", fondo: "degradado", fuente: "condensada", destacar: true, efectos: true },
@@ -3906,9 +3930,14 @@ function textosPortada() {
     : lugarOrg ? "Encuestas cortas y anónimas de " + nombre + " sobre tu barrio y tu ciudad." : "Encuestas cortas y anónimas sobre tu barrio y tu ciudad.") + (sinListado() ? "" : " Cuando hay suficientes respuestas, los resultados se publican acá.");
   return { titulo, bajada };
 }
-const conMapa = f => f === "mapa" || f === "degradado-mapa" || f === "noche";
+const conMapa = f => f === "mapa" || f === "degradado-mapa" || f === "noche" || f === "satelite";
+const esNoche = f => f === "noche" || f === "satelite";
+// Localidades con foto satelital alineada a sus barrios precargados (scripts/satelite.py). La foto cubre el mapa
+// y un margen de SAT_M alrededor, en las mismas coordenadas.
+const SATELITES = ["14147010"], SAT_M = .35;
+const satelite = () => CFG && SATELITES.includes(CFG.localidad_id) ? "/data/satelite/" + CFG.localidad_id + ".jpg" : null;
 // Clases del fondo: el degradado con mapa toma lo del degradado y lo del mapa, y suma lo suyo.
-const clasesFondo = f => f === "degradado-mapa" ? "f-degradado f-mapa f-dmapa" : f === "noche" ? "f-mapa f-noche" : "f-" + f;
+const clasesFondo = f => f === "degradado-mapa" ? "f-degradado f-mapa f-dmapa" : f === "noche" ? "f-mapa f-noche" : f === "satelite" ? "f-mapa f-noche f-sat" : "f-" + f;
 // El latido de la marca, debajo del título en el estilo Pulso
 const LATIDO = '<svg class="pub-latido" viewBox="0 0 540 36" aria-hidden="true"><path d="M2 20H250l9-6 9 6h12l12-18 13 32 11-16 7 4h16l6-5 6 5H526"/><circle cx="530" cy="20" r="5.5"/></svg>';
 // Mapa vivo: al pasar el mouse (o tocar, en el celular) por un barrio del fondo se resalta su contorno y aparece
@@ -3940,7 +3969,8 @@ function mapaVivo() {
 // Dibujo de fondo: el mapa de barrios en líneas finas (solo si la organización cargó su localidad) o una trama de puntos.
 function decoPortada(p) {
   if (conMapa(p.fondo) && CFG && BARRIOS.some(b => b.path) && !MAPA.tiles)
-    return '<div class="pub-deco" aria-hidden="true"><svg viewBox="0 0 ' + MAPA.w + " " + MAPA.h + '" preserveAspectRatio="xMaxYMin meet">' + BARRIOS.filter(b => b.path).map(b => '<path d="' + b.path + '" fill-rule="evenodd" data-n="' + esc(b.name) + '"/>').join("") + "</svg></div>";
+    return '<div class="pub-deco" aria-hidden="true"><svg viewBox="0 0 ' + MAPA.w + " " + MAPA.h + '" preserveAspectRatio="xMaxYMin meet">' +
+      (p.fondo === "satelite" && satelite() ? '<image href="' + satelite() + '" x="' + (-SAT_M * MAPA.w) + '" y="' + (-SAT_M * MAPA.h) + '" width="' + MAPA.w * (1 + 2 * SAT_M) + '" height="' + MAPA.h * (1 + 2 * SAT_M) + '" preserveAspectRatio="none"/>' : "") + BARRIOS.filter(b => b.path).map(b => '<path d="' + b.path + '" fill-rule="evenodd" data-n="' + esc(b.name) + '"/>').join("") + "</svg></div>";
   return p.fondo === "liso" ? "" : '<div class="pub-deco" aria-hidden="true"></div>';
 }
 function destacadaHTML(e) {
@@ -3981,7 +4011,8 @@ function portadaCardHTML() {
     '<p class="sub">La portada de su página. Elegí un estilo y ajustalo: los cambios se guardan solos y se ven en la vista previa.</p>' +
     '<div class="pp-ed"><div class="pp-form">' +
     '<span class="field-l">Estilo</span><div class="pp-estilos">' + Object.entries(E).map(([k, e]) => '<button type="button" data-estilo="' + k + '" aria-pressed="' + (p.estilo === k) + '"><i class="pp-mini m-' + e.fondo + '" style="--g1:' + vg.g1 + ";--g2:" + vg.g2 + '"></i><b>' + e.nombre + "</b><small>" + e.desc + "</small></button>").join("") + "</div>" +
-    '<span class="field-l">Fondo de la portada</span><div class="marca-cab" role="radiogroup" aria-label="Fondo de la portada">' + radio("liso", "Liso") + radio("degradado", "Degradado de marca") + radio("mapa", "Mapa de barrios") + radio("degradado-mapa", "Degradado con mapa") + radio("noche", "Noche, como Pulso") + "</div>" +
+    '<span class="field-l">Fondo de la portada</span><div class="marca-cab" role="radiogroup" aria-label="Fondo de la portada">' + radio("liso", "Liso") + radio("degradado", "Degradado de marca") + radio("mapa", "Mapa de barrios") + radio("degradado-mapa", "Degradado con mapa") + radio("noche", "Noche, como Pulso") + radio("satelite", "Satélite") + "</div>" +
+    (p.fondo === "satelite" && !satelite() ? '<p class="hint">Todavía no hay foto satelital para esta localidad: se ve como «Noche».</p>' : "") +
     (conMapa(p.fondo) && !(CFG && BARRIOS.some(b => b.path) && !MAPA.tiles) ? '<p class="hint">Todavía no hay mapa con formas de barrios: se ve una trama de puntos. Cargá la localidad o un GeoJSON más abajo.</p>' : "") +
     '<label class="field" for="pp-fuente">Tipografía de los títulos<select id="pp-fuente">' + Object.entries(F).map(([k, f]) => '<option value="' + k + '"' + (p.fuente === k ? " selected" : "") + ">" + f.nombre + "</option>").join("") + "</select></label>" +
     '<label class="field" for="pp-titulo">Título<input id="pp-titulo" maxlength="90" value="' + esc(p.titulo || "") + '" placeholder="' + esc(def.titulo) + '"></label>' +
@@ -4138,11 +4169,12 @@ function renderPortada(d) {
   // Sin listado (lo elige la organización), la página no muestra encuestas: se responden solo con su link.
   const listaTodo = !d.listado || d.listado === "todo";
   const dest = p && p.destacar && d.activas.length ? d.activas[0] : null, abiertas = dest ? d.activas.slice(1) : d.activas;
-  const ap = p && p.efectos ? " aparece" : "", noche = !!(p && p.fondo === "noche");
+  const ap = p && p.efectos ? " aparece" : "", noche = !!(p && esNoche(p.fondo));
   // El estilo Pulso es siempre oscuro: usa los colores de la marca en su versión para fondo oscuro
   if (noche) { document.documentElement.dataset.theme = "dark"; document.body.classList.add("pub-noche"); }
   // Color del latido y los detalles (el secundario de la marca o el naranja de Pulso), para toda la página
-  document.body.style.setProperty("--pn", (marcaDe() || {}).color2 || "#ff7a1a");
+  const c2 = (marcaDe() || {}).color2;
+  document.body.style.setProperty("--pn", c2 ? ajustarColor(c2, "#0a0a0b", "#ffffff", 3.2) : "#ff7a1a");
   document.title = global ? (listaTodo ? "Encuestas abiertas · Pulso" : "Encuestas de opinión · Pulso") : `Encuestas · ${nombre}`;
   const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
   const tarjeta = e => `<article class="card pub-card">${deOrg(e)}<h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
@@ -4161,7 +4193,7 @@ function renderPortada(d) {
       <div><b>Anónimas</b><p>No pedimos nombre, teléfono ni documento.</p></div>
       <div><b>Solo resultados agregados</b><p>Los porcentajes se muestran recién cuando hay suficientes respuestas, para que nadie pueda deducir qué contestó otra persona.</p></div>
       <div><b>Tus datos no se comparten</b><p>Tus respuestas individuales no se venden ni se entregan a nadie: solo se usan sumadas a las de los demás.</p></div>
-    </div></section>${quienesHTML(ap)}${pieHTML()}`, true);
+    </div></section>${quienesHTML(ap)}${pieHTML()}${p && p.fondo === "satelite" && satelite() ? '<p class="pub-sat-cred">Imagen satelital: Sentinel-2 cloudless 2016 de EOX (s2maps.eu), con datos modificados de Copernicus Sentinel, CC BY 4.0. Barrios: © colaboradores de OpenStreetMap.</p>' : ""}`, true);
   if (p && p.efectos) efectosPortada();
   if (p && conMapa(p.fondo)) mapaVivo();
   if (location.hash === "#resultados") $("#resultados")?.scrollIntoView();
