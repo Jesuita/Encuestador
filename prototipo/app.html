@@ -3931,7 +3931,7 @@ function marcaPublicaHTML() {
   return `<a class="pub-brand${modo === "nombre" ? " solo-nombre" : ""}" href="${inicioPub()}">${modo === "logo" ? img : modo === "logo-nombre" ? img + txt : txt}</a>`;
 }
 // La organización que no lista nada no tiene sección de resultados: sin el botón.
-const sinListado = () => !BOOT.global && (portadaDe() || {}).listado === "nada";
+const sinListado = () => BOOT.portada && BOOT.portada.listado ? BOOT.portada.listado === "nada" : !BOOT.global && (portadaDe() || {}).listado === "nada";
 const cabeceraPublica = () => `<header class="pub-top">${marcaPublicaHTML()}${sinListado() ? "" : `<a class="btn sm" href="${inicioPub()}#resultados">Resultados</a>`}</header>`;
 const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span><a href="/">Quiénes somos</a><a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
@@ -3948,14 +3948,15 @@ function renderPortada(d) {
   const listaTodo = !d.listado || d.listado === "todo";
   const dest = p && p.destacar && d.activas.length ? d.activas[0] : null, abiertas = dest ? d.activas.slice(1) : d.activas;
   const ap = p && p.efectos ? " aparece" : "";
-  document.title = global ? "Encuestas abiertas · Pulso" : `Encuestas · ${nombre}`;
+  document.title = global ? (listaTodo ? "Encuestas abiertas · Pulso" : "Encuestas de opinión · Pulso") : `Encuestas · ${nombre}`;
   const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
   const tarjeta = e => `<article class="card pub-card">${deOrg(e)}<h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
     <div class="pub-meta"><span>${e.preguntas} preguntas</span><span>${Math.round(e.preguntas * .3) <= 1 ? "Un minuto" : `Unos ${Math.round(e.preguntas * .3)} min`}</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}${e.n ? `<span>${fmt(e.n)} ${e.n === 1 ? "respuesta" : "respuestas"}</span>` : ""}</div>
     <div class="pub-acts"><a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder</a>${e.resultados ? `<a class="btn" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></article>`;
   const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}${global && e.org ? ` <span class="hint">· ${esc(e.org.nombre)}</span>` : ""}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
   marcoPublico(`<div class="pub-portada${p ? " f-" + p.fondo + (p.estilo ? " e-" + p.estilo : "") : " f-liso"}">${p ? decoPortada(p) : ""}${cabeceraPublica()}
-    <section class="pub-hero">${global ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
+    <section class="pub-hero">${global ? (listaTodo ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
+      : `<h1>Encuestas de opinión</h1><p>Encuestas cortas y anónimas de municipios y organizaciones.${d.listado === "nada" ? "" : " Cuando hay suficientes respuestas, los resultados se publican acá."}</p>`)
       : `<h1 class="${ap.trim()}">${titulo}</h1><p class="${ap.trim()}">${bajada}</p>${dest ? destacadaHTML(dest) : ""}`}</section></div>
     ${d.error ? `<div class="card empty">No pudimos cargar las encuestas. Probá de nuevo en unos minutos.</div>` : ""}
     ${!listaTodo ? `<section class="pub-sec${ap}"><h2>¿Te llegó una encuesta?</h2><div class="card pub-link"><p>Las encuestas se responden con el link que te llega por WhatsApp, redes o correo. Si recibiste uno, abrilo desde ahí: lleva pocos minutos y es anónima.</p></div></section>`

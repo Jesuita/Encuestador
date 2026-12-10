@@ -47,8 +47,11 @@ export async function GET(request) {
     const visibles = filas.filter(f => f.estado !== "borrador" && f.codigo && !(f.datos && f.datos.dataset));
     const activas = visibles.filter(f => deFila(f) === "todo" && f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f)).map(tarjeta);
     const publicados = visibles.filter(f => deFila(f) !== "nada" && resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);
+    // Lo que muestra la página: lo que pidió la organización (en la general, todas), y nunca secciones vacías:
+    // sin encuestas abiertas va el texto del link; sin resultados, ni la sección ni el botón.
     const ls = o ? [listadoDe(o)] : orgs.map(listadoDe);
-    const lista = ls.some(x => x === "todo") ? "todo" : ls.some(x => x === "resultados") ? "resultados" : "nada";
+    const pedido = ls.some(x => x === "todo") ? "todo" : ls.some(x => x === "resultados") ? "resultados" : "nada";
+    const lista = pedido === "todo" && activas.length ? "todo" : pedido !== "nada" && publicados.length ? "resultados" : "nada";
     return json({ config: configPublica(o), org: orgPublica(o), global: !o, listado: lista, activas, publicados });
   } catch (e) { return errorBase(e); }
 }
