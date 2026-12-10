@@ -583,10 +583,6 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .tarj { margin-top: 18px; }
 .tarj-vista { display: flex; justify-content: center; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .tarj-vista img { display: block; width: auto; max-width: 100%; max-height: 360px; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
-.tarj-elegir { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.tarj-elegir button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; background: none; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
-.tarj-elegir button[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); font-weight: 600; }
-.tarj-elegir.formas { margin-top: 6px; }
 .tarj-nota { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .tarj-nota button { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
 .tarj-nota button:hover { text-decoration-color: currentColor; }
@@ -1902,8 +1898,7 @@ function lineaParticipacion(s, A, respondioAhora) {
 }
 function compartirHTML(s) {
   return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
-    <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div><div class="tarj-elegir" role="group" aria-label="Diseño de la tarjeta" data-tj="plantillas"></div>
-      <div class="tarj-elegir formas" role="group" aria-label="Formato de la tarjeta" data-tj="formas"></div>
+    <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div>
       <p class="tarj-nota">${navigator.share ? "Con «Compartir» va la imagen junto con el link. " : ""}<button type="button" data-tj="bajar">Descargar imagen</button></p></div>
     <div class="comp${navigator.share ? "" : " uno"}"><a class="btn comp-btn comp-wa" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${navigator.share ? `<button class="btn comp-btn" type="button" data-rs="share">${ICON_SHARE}Compartir</button>` : ""}</div>
     <div class="comp-link"><span class="comp-url">${esc(linkPublico(s).replace(/^https?:\/\/(www\.)?/, ""))}</span><button type="button" data-rs="copy">Copiar link</button></div></section>`;
@@ -1927,9 +1922,9 @@ async function conectarTarjeta(root, s, r) {
   // Si quien organiza ocultó el contador, la tarjeta de meta no muestra cuántos faltan.
   const lista = TJ.elegibles(d).filter(x => !(x === "P07" && (s.config.participacion || {}).contador === false));
   let pl = TJ.elegir(d); if (!lista.includes(pl)) pl = lista[0];
-  let fo = "cuadrado", svg = "", url = "";
-  const formas = { cuadrado: "Cuadrada", historia: "Historia" }, img = box.querySelector("img");
-  const botones = (el, ops, act) => { el.innerHTML = Object.entries(ops).map(([k, t]) => `<button type="button" data-k="${k}" aria-pressed="${k === act}">${esc(t)}</button>`).join(""); };
+  // Una sola tarjeta, la que el sistema elige según los datos, en formato cuadrado (el que mejor anda en WhatsApp).
+  const fo = "cuadrado", img = box.querySelector("img");
+  let svg = "", url = "";
   const nombreArchivo = () => `pulso-${(s.codigo || "encuesta").toString().toLowerCase()}-${fo}.png`;
   // El PNG se prepara apenas cambia la tarjeta: al tocar «Compartir» tiene que estar listo, porque el teléfono
   // solo abre el menú si se llama en el mismo toque (sin esperar a dibujar la imagen).
@@ -1938,15 +1933,10 @@ async function conectarTarjeta(root, s, r) {
   const pintar = () => {
     svg = TJ.tarjetaSVG(d, pl, fo); preparar(); if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); img.src = url;
-    img.alt = `Tarjeta para compartir: ${TJ.PLANTILLAS[pl]}, ${formas[fo].toLowerCase()}`;
-    botones(box.querySelector('[data-tj="plantillas"]'), Object.fromEntries(lista.map(k => [k, TJ.PLANTILLAS[k]])), pl);
-    botones(box.querySelector('[data-tj="formas"]'), formas, fo);
+    img.alt = `Tarjeta para compartir: ${TJ.PLANTILLAS[pl]}`;
   };
   box.addEventListener("click", async ev => {
     const b = ev.target.closest("button"); if (!b) return;
-    const grupo = b.parentElement.dataset.tj;
-    if (grupo === "plantillas") { pl = b.dataset.k; pintar(); return; }
-    if (grupo === "formas") { fo = b.dataset.k; pintar(); return; }
     if (b.dataset.tj !== "bajar") return;
     let png; try { png = await TJ.svgAPNG(svg); } catch (e) { return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(png); a.download = nombreArchivo(); document.body.appendChild(a); a.click(); a.remove();
