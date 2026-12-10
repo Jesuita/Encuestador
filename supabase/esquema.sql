@@ -129,3 +129,32 @@ alter table public.tokens_usuario enable row level security;
 alter table public.intentos       enable row level security;
 revoke all on public.usuarios, public.tokens_usuario, public.intentos from anon, authenticated;
 grant select, insert, update, delete on public.usuarios, public.tokens_usuario, public.intentos to service_role;
+
+-- ---------- Encuestas por invitación ----------
+-- Cada invitación es un link de un solo uso. Se guarda solo el hash del token, y ninguna fila guarda cuándo se usó:
+-- la respuesta se guarda sin el token y con la hora redondeada, así que no hay cómo unir «quién» con «qué contestó».
+-- invitados: solo para el envío por correo desde Pulso (permite recordatorios). Guarda si respondió, nunca qué.
+create table if not exists public.invitados (
+  id             uuid primary key default gen_random_uuid(),
+  encuesta_id    text not null references public.encuestas (id) on delete cascade,
+  email          text not null,
+  respondio      boolean not null default false,
+  recordatorios  integer not null default 0,
+  creado         timestamptz not null default now(),
+  unique (encuesta_id, email)
+);
+create table if not exists public.invitaciones (
+  id          text primary key,                 -- hash del token del link
+  encuesta_id text not null references public.encuestas (id) on delete cascade,
+  lote        text not null,                    -- tanda de links generados, o «correo»
+  invitado_id uuid references public.invitados (id) on delete set null,
+  usada       boolean not null default false,   -- sin fecha a propósito
+  creada      timestamptz not null default now()
+);
+create index if not exists invitaciones_encuesta_idx on public.invitaciones (encuesta_id, lote);
+create index if not exists invitaciones_invitado_idx on public.invitaciones (invitado_id);
+
+alter table public.invitados    enable row level security;
+alter table public.invitaciones enable row level security;
+revoke all on public.invitados, public.invitaciones from anon, authenticated;
+grant select, insert, update, delete on public.invitados, public.invitaciones to service_role;

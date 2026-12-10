@@ -308,6 +308,13 @@ span.ch-foto { background: none; }
 @media (max-width: 560px) { .cta-alta { grid-template-columns: 1fr; } .cta-tabla td { display: block; padding: 4px 0; border: 0; } .cta-tabla tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } .cta-acc { text-align: left; } .cta-acc .linkbtn { margin-left: 0; text-align: left; } }
 .cta-ok { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; color: var(--fg) !important; display: grid; gap: 8px; }
 .cta-ok p { color: var(--fg); }
+.inv { display: grid; gap: 10px; }
+.inv-sec { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.inv-sec h3 { font-size: 15px; margin: 0; }
+.inv-fila { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.inv-fila .field { width: 120px; }
+.inv-resumen { font-size: 14px; }
+.inv .err:empty { display: none; }
 .cta-pasos ul { list-style: none; padding: 0; margin: 10px 0 8px; display: grid; gap: 6px; font-size: 13.5px; }
 .cta-pasos li { display: flex; gap: 8px; color: var(--muted); }
 .cta-pasos li span[aria-hidden] { width: 16px; flex: none; font-weight: 700; }
@@ -1652,7 +1659,7 @@ const TEXT_POOL = ["Más iluminación en las calles", "Arreglar los baches de mi
 
 function defaultConfig() {
   return { objetivo: 800, canales: { online: true, presencial: false, ivr: false }, inicio: "2026-12-07", fin: "2026-12-18",
-    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, unico: true, limiteConexion: 30, residencia: true, participacion: normPart(), portada: { visible: true, resultados: false, electorales: false } };
+    cuotas: { barrio: true, sexo: true, edad: true }, ponderar: true, minSeg: 30, straight: true, acceso: "abierta", unico: true, limiteConexion: 30, residencia: true, participacion: normPart(), portada: { visible: true, resultados: false, electorales: false } };
 }
 function simulate(s, n) {
   const W = {};
@@ -1914,11 +1921,13 @@ function lineaParticipacion(s, A, respondioAhora) {
   const b = bName ? (BARRIOS.find(x => x.name === bName) || { name: bName }) : null, nb = p.meta && p.meta.on ? null : nDelBarrio(s, b);
   return `${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.`;
 }
+function porInv(s) { return !!(s && s.config && s.config.acceso === "invitacion"); }
 function compartirHTML(s) {
+  if (porInv(s)) return ""; // por invitación: el link público no le sirve a nadie sin su link personal
   return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
     <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div>
       <button class="btn comp-btn tarj-hist" type="button" data-tj="historia" hidden>${ICON_HIST}<span>Subir a historias</span></button><p class="tarj-aviso" hidden></p>
-      <p class="tarj-nota">${navigator.share ? "Con «Compartir» va la imagen junto con el link. " : ""}<button type="button" data-tj="bajar">Descargar imagen</button></p></div>
+      <p class="tarj-nota"><button type="button" data-tj="bajar">Descargar imagen</button></p></div>
     <div class="comp${navigator.share ? "" : " uno"}"><a class="btn comp-btn comp-wa" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${navigator.share ? `<button class="btn comp-btn" type="button" data-rs="share">${ICON_SHARE}Compartir</button>` : ""}</div>
     <div class="comp-link"><span class="comp-url">${esc(linkPublico(s).replace(/^https?:\/\/(www\.)?/, ""))}</span><button type="button" data-rs="copy">Copiar link</button></div></section>`;
 }
@@ -1991,6 +2000,7 @@ async function conectarTarjeta(root, s, r) {
   pintar(); box.hidden = false; animar();
 }
 function conectarCompartir(root, s, r) {
+  if (porInv(s)) return;
   conectarTarjeta(root, s, r);
   // Con la tarjeta lista y un teléfono que acepta archivos, se comparte la imagen con el texto y el link; si no, solo el link.
   root.querySelector('[data-rs="share"]')?.addEventListener("click", () => {
@@ -2175,12 +2185,14 @@ async function enviarRespuesta(root, s, st, form) {
   form.querySelector(".sv-send-err")?.remove();
   btn.disabled = true; btn.textContent = "Enviando…";
   try {
-    const r = await fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: s.codigo, a: st.a, t: Math.round((Date.now() - (st.t0 || Date.now())) / 1000) }) });
+    const r = await fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ c: s.codigo, a: st.a, t: Math.round((Date.now() - (st.t0 || Date.now())) / 1000), ...(st.inv ? { i: st.inv } : {}) }) });
     let data = null; try { data = await r.json(); } catch (e) { data = null; }
     if (r.status === 409 && data && data.error === "repetida") { marcarRespondida(s); renderYaRespondio(root, s); arriba(root, "solo"); return; }
+    if (st.inv && data && (data.error === "usada" || data.error === "invitacion")) { avisoInvitacion(root, s, "usada"); arriba(root, "solo"); return; }
     if (!r.ok || !data || !data.ok) throw new Error((data && data.mensaje) || "No se pudo enviar la respuesta. Probá de nuevo.");
     s._vres = data.resultados; s._conteo = data.conteo;
-    marcarRespondida(s);
+    if (st.inv) { try { sessionStorage.removeItem("pulso.inv." + s.codigo); } catch (e) { /* sin almacenamiento */ } }
+    else marcarRespondida(s);
     st.done = true; renderRespondent(root, s, "solo", st); arriba(root, "solo");
   } catch (e) {
     btn.disabled = false; btn.textContent = "Enviar respuestas";
@@ -2393,6 +2405,7 @@ function cargarQR() {
   return QR_CARGA ||= new Promise((ok, mal) => { const sc = document.createElement("script"); sc.src = "/qr.js"; sc.onload = ok; sc.onerror = () => { QR_CARGA = null; mal(); }; document.head.appendChild(sc); });
 }
 function linkModal(s, fresh) {
+  if (porInv(s) && s.codigo) { invitacionesModal(s, fresh); return; }
   if (!s.codigo) { modal(`<h2>Todavía no hay link</h2><p>Publicá la encuesta para generar su link.</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button></div>`); return; }
   const url = linkPublico(s);
   modal(`<h2>${fresh ? "Encuesta publicada" : "Link de la encuesta"}</h2><p>${esc(s.nombre)}</p>
@@ -2416,6 +2429,111 @@ function linkModal(s, fresh) {
     if (a === "open") { closeModal(); openVecino(s.id); }
   });
   cargarQR().then(() => { const el = $("#lk-qr"); if (el) el.innerHTML = pulsoQR.svg(url); }, () => {});
+}
+// Antes de usar las invitaciones, la encuesta tiene que estar guardada en el sitio (recién publicada puede faltar).
+async function guardarAhora() {
+  if (!REMOTO) return;
+  if (SYNC_T !== null) { clearTimeout(SYNC_T); SYNC_T = null; sincronizar(); }
+  for (let i = 0; i < 100 && SYNC_ON; i++) await new Promise(r => setTimeout(r, 100));
+}
+// Invitaciones de una encuesta por invitación: links para repartir (planilla o QR) y envío por correo desde Pulso.
+function invitacionesModal(s, fresh) {
+  if (!REMOTO) { modal(`<h2>Invitaciones</h2><p>Las invitaciones necesitan el sitio publicado: en esta demo no se pueden generar links personales.</p><div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button></div>`); return; }
+  let nuevos = null; // links de la última tanda: se ven una sola vez
+  const fechaLote = l => new Date(l + (l.length === 16 ? ":00Z" : "Z")).toLocaleString("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  modal(`<div class="inv"><h2>${fresh ? "Encuesta publicada: invitá a responder" : "Invitaciones"}</h2><p>${esc(s.nombre)}</p>
+    <p class="hint">Solo responde quien tiene un link personal. Cada link sirve una vez y la respuesta se guarda sin él: nadie, ni la organización ni Pulso, puede saber qué contestó cada persona.</p>
+    <section class="inv-sec"><h3>Links para repartir</h3>
+      <p class="hint">Los bajás y la organización los reparte: por WhatsApp, impresos con QR o en mano. Pulso no sabe a quién le llega cada uno.</p>
+      <div class="inv-fila"><label class="field">Cantidad<input id="inv-n" type="number" min="1" max="2000" step="1" value="50"></label><button class="btn primary" type="button" data-m="generar">Generar links</button></div>
+      <div id="inv-nuevos"></div><div id="inv-lotes"></div></section>
+    <section class="inv-sec"><h3>Mandar por correo desde Pulso</h3>
+      <p class="hint">Pegá los emails, uno por línea o separados por coma. Pulso le manda un link a cada uno y después puede recordarle a quien no respondió. Para eso guarda <b>quién</b> respondió, nunca <b>qué</b>.</p>
+      ${BOOT.correo ? "" : `<p class="hint warn-text">▲ El envío de correos todavía no está configurado en el servidor.</p>`}
+      ${s.estado === "campo" ? `<label class="field">Emails<textarea id="inv-mails" rows="4" spellcheck="false" placeholder="vecina@ejemplo.com&#10;vecino@ejemplo.com"></textarea></label>
+      <div class="inv-fila"><button class="btn primary" type="button" data-m="mandar">Mandar invitaciones</button><span class="hint" id="inv-prog" role="status"></span></div>` : `<p class="hint">La encuesta tiene que estar en campo para mandar invitaciones.</p>`}
+      <div id="inv-correos"></div></section>
+    <p class="err" id="inv-err" role="alert"></p>
+    <div class="m-actions"><button class="btn" type="button" data-m="cancel">Cerrar</button></div></div>`, async (a, b) => {
+    const err = $("#inv-err"); err.textContent = "";
+    const ocupado = async fn => { b.disabled = true; try { await fn(); } catch (e) { err.textContent = e instanceof TypeError ? "No hay conexión. Revisá internet y probá de nuevo." : e.message; } finally { b.disabled = false; } };
+    if (a === "generar") await ocupado(async () => {
+      const n = Math.floor(+$("#inv-n").value);
+      if (!(n >= 1 && n <= 2000)) { err.textContent = "Elegí entre 1 y 2.000 links."; return; }
+      const d = await pedirInv({ op: "generar", cantidad: n });
+      nuevos = d.nuevos; pintar(d); bajarPlanilla(); // la planilla se baja sola: es la única vez que se pueden ver
+    });
+    else if (a === "planilla") bajarPlanilla();
+    else if (a === "copiar") { try { await navigator.clipboard.writeText(nuevos.join("\n")); b.textContent = "Copiados"; } catch (e) { b.textContent = "No se pudo copiar"; } }
+    else if (a === "imprimir") imprimirQR();
+    else if (a === "anular") await ocupado(async () => {
+      if (!confirm("Los links sin usar de esta tanda dejan de funcionar. Las respuestas que ya llegaron no se tocan. ¿Anularlos?")) return;
+      pintar(await pedirInv({ op: "anular", lote: b.dataset.lote }));
+    });
+    else if (a === "mandar") await ocupado(async () => {
+      const lista = [...new Set($("#inv-mails").value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean))];
+      if (!lista.length) { err.textContent = "Pegá al menos un email."; return; }
+      const prog = $("#inv-prog"), malos = [], rep = []; let env = 0, d = null;
+      for (let i = 0; i < lista.length; i += 100) {
+        prog.textContent = `Mandando ${Math.min(i + 100, lista.length)} de ${lista.length}…`;
+        d = await pedirInv({ op: "correos", emails: lista.slice(i, i + 100) });
+        env += d.enviados; malos.push(...d.invalidos); rep.push(...d.repetidos);
+      }
+      $("#inv-mails").value = malos.join("\n");
+      prog.textContent = `Listo: ${fmt(env)} ${env === 1 ? "invitación mandada" : "invitaciones mandadas"}.${rep.length ? ` ${fmt(rep.length)} ya estaban invitados.` : ""}${malos.length ? ` ${fmt(malos.length)} no parecen emails: quedaron en el cuadro para que los revises.` : ""}`;
+      pintar(d);
+    });
+    else if (a === "recordar") await ocupado(async () => {
+      let d, env = 0;
+      do { d = await pedirInv({ op: "recordar" }); env += d.enviados; } while (d.quedan > 0 && d.enviados > 0);
+      toast(`Recordatorio mandado a ${fmt(env)} ${env === 1 ? "persona" : "personas"}.`); pintar(d);
+    });
+    else if (a === "borrar-correos") await ocupado(async () => {
+      if (!confirm("Se borra la lista de emails de esta encuesta. Los links que ya llegaron siguen sirviendo, pero no vas a poder mandar recordatorios. ¿Borrarla?")) return;
+      pintar(await pedirInv({ op: "borrar-correos" }));
+    });
+  });
+  cargarQR().catch(() => {});
+  (async () => { try { await guardarAhora(); pintar(await pedirInv({ op: "estado" })); } catch (e) { const el = $("#inv-err"); if (el) el.textContent = e.message; } })();
+
+  async function pedirInv(cuerpo) {
+    const r = await fetch("/api/invitaciones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...cuerpo, encuesta: s.id }) });
+    let d = null; try { d = await r.json(); } catch (e) { d = null; }
+    if (r.status === 401) reentrar();
+    if (!r.ok || !d) throw new Error((d && d.mensaje) || `No se pudo (error ${r.status}).`);
+    return d;
+  }
+  function pintar(d) {
+    const nv = $("#inv-nuevos"), lt = $("#inv-lotes"), co = $("#inv-correos"); if (!lt) return;
+    nv.innerHTML = nuevos ? `<div class="cta-ok"><p><b>Listo: ${fmt(nuevos.length)} links.</b> La planilla se descargó. Guardala bien: por seguridad, Pulso no los vuelve a mostrar.</p>
+      <div class="inv-fila"><button class="btn sm" type="button" data-m="planilla">Descargar planilla</button><button class="btn sm" type="button" data-m="imprimir">Imprimir con QR</button><button class="btn sm" type="button" data-m="copiar">Copiar todos</button></div></div>` : "";
+    lt.innerHTML = d.links.length ? `<table class="cta-tabla inv-tabla"><tbody>${d.links.map(l => `<tr><td><b>${fechaLote(l.lote)}</b><small>${fmt(l.total)} ${l.total === 1 ? "link" : "links"}</small></td>
+      <td>${fmt(l.usadas)} ${l.usadas === 1 ? "respondió" : "respondieron"}<small>${pct(l.total ? l.usadas / l.total : 0)}%</small></td>
+      <td class="cta-acc">${l.usadas < l.total ? `<button class="linkbtn danger" type="button" data-m="anular" data-lote="${esc(l.lote)}">Anular los ${fmt(l.total - l.usadas)} sin usar</button>` : ""}</td></tr>`).join("")}</tbody></table>` : "";
+    const c = d.correos;
+    co.innerHTML = c.total ? `<div class="inv-resumen"><b>${fmt(c.total)}</b> ${c.total === 1 ? "invitado" : "invitados"} · <b>${fmt(c.respondieron)}</b> ${c.respondieron === 1 ? "respondió" : "respondieron"} (${pct(c.respondieron / c.total)}%)</div>
+      <div class="inv-fila">${c.pendientes && s.estado === "campo" ? `<button class="btn sm" type="button" data-m="recordar">Mandar recordatorio a ${fmt(c.pendientes)}</button>` : ""}<button class="linkbtn danger" type="button" data-m="borrar-correos">Borrar la lista de emails</button></div>
+      <p class="hint">Cada persona recibe como máximo 3 recordatorios. Cuando cierres la encuesta, conviene borrar la lista.</p>` : "";
+  }
+  function bajarPlanilla() {
+    if (!nuevos) return;
+    const csv = "numero,link\n" + nuevos.map((l, i) => `${i + 1},${l}`).join("\n");
+    const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    el.download = `invitaciones-${s.codigo}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(() => URL.revokeObjectURL(el.href), 1000);
+  }
+  function imprimirQR() {
+    if (!nuevos || !window.pulsoQR) { toast("Esperá un segundo: se está cargando el generador de QR."); cargarQR().catch(() => {}); return; }
+    const w = open("", "_blank"); if (!w) { toast("El navegador bloqueó la ventana. Permití ventanas emergentes para este sitio."); return; }
+    const tarjetas = nuevos.map((l, i) => `<div class="t"><div class="q">${pulsoQR.svg(l)}</div><b>${esc(s.nombre)}</b><p>Escaneá el código para responder. Es anónima y este código sirve una sola vez.</p><small>N.º ${i + 1}</small></div>`).join("");
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Invitaciones · ${esc(s.nombre)}</title><style>
+      body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1c1c1a}.g{display:grid;grid-template-columns:repeat(3,1fr)}
+      .t{border:1px dashed #bbb;padding:14px;text-align:center;break-inside:avoid;page-break-inside:avoid}.q svg{width:120px;height:120px}
+      b{display:block;font-size:13px;margin:6px 0 4px}p{font-size:11px;margin:0 0 4px;color:#444}small{font-size:10px;color:#888}
+      @media print{.no{display:none}} .no{padding:12px;text-align:center}</style></head><body>
+      <div class="no"><button onclick="print()">Imprimir</button> · Recortá por la línea punteada. Cada código es un link personal de un solo uso.</div><div class="g">${tarjetas}</div></body></html>`);
+    w.document.close();
+  }
 }
 function biblioModal(s, secId) {
   modal(`<h2>Biblioteca de preguntas</h2><p>Preguntas modelo de mediciones de gestión y electorales. Después de agregarlas las podés editar.</p>
@@ -2883,7 +3001,7 @@ function listHTML() {
         <button class="btn sm" type="button" data-act="edit" data-id="${s.id}">Editar</button>
         <button class="btn sm" type="button" data-act="results" data-id="${s.id}">Resultados</button>
         <details class="more"><summary class="btn sm" aria-label="Más acciones para ${esc(s.nombre)}">Más</summary><div class="menu">
-          <button type="button" data-act="link" data-id="${s.id}">Link para compartir</button>
+          <button type="button" data-act="link" data-id="${s.id}">${porInv(s) ? "Invitaciones" : "Link para compartir"}</button>
           <button type="button" data-act="vecino" data-id="${s.id}">Responder como vecino</button>
           <button type="button" data-act="dup" data-id="${s.id}">Duplicar</button>
           <button type="button" class="danger" data-act="delete" data-id="${s.id}" ${s.dataset ? `disabled title="Vinculada al panel de Resultados de la demo"` : ""}>Eliminar</button>
@@ -2903,7 +3021,7 @@ function listHTML() {
 function editorHTML(s) {
   const nq = countQ(s), n = respCount(s);
   const estadoBtns = s.estado === "borrador" ? `<button class="btn primary" type="button" data-act="publish">Publicar</button>`
-    : s.estado === "campo" ? `<button class="btn" type="button" data-act="link" data-id="${s.id}">Ver link</button><button class="btn" type="button" data-act="close-s">Cerrar encuesta</button>`
+    : s.estado === "campo" ? `<button class="btn" type="button" data-act="link" data-id="${s.id}">${porInv(s) ? "Invitaciones" : "Ver link"}</button><button class="btn" type="button" data-act="close-s">Cerrar encuesta</button>`
     : `<button class="btn" type="button" data-act="reopen">Reabrir</button>`;
   return `<div class="ed-top"><button class="btn ghost" type="button" data-act="back">← Encuestas</button><span class="pill ${s.estado}">${ESTADOS[s.estado]}</span><span class="hint">Se guarda automáticamente</span><span class="spacer"></span>
       <button class="btn" type="button" data-act="results" data-id="${s.id}">Resultados</button><button class="btn only-mobile" type="button" data-act="to-preview">Vista previa</button><button class="btn" type="button" data-act="vecino" data-id="${s.id}">Abrir como vecino</button>${estadoBtns}</div>
@@ -3008,13 +3126,19 @@ function configHTML(s) {
       ${active.length && c.objetivo / cells < 10 ? `<div class="hint warn-text">▲ Menos de 10 casos por celda: conviene subir la muestra o usar menos cuotas.</div>` : ""}
       ${chk("ponderar", c.ponderar, "Ponderar resultados según el censo")}
     </fieldset>
+    <fieldset><legend>Quién puede responder</legend>
+      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="abierta" ${porInv(s) ? "" : "checked"}>Abierta: cualquiera con el link</label>
+      <div class="hint">Para sondeos masivos por redes o WhatsApp. Cada dispositivo responde una vez, pero con otro dispositivo se puede esquivar.</div>
+      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="invitacion" ${porInv(s) ? "checked" : ""}>Por invitación: solo con un link personal</label>
+      <div class="hint">Cada persona recibe su propio link, que sirve una sola vez. La respuesta se guarda sin el link: nadie puede saber qué contestó cada uno. ${s.estado === "borrador" ? "Al publicarla, generás los links o los mandás por correo." : `Los links se generan en <button class="linkbtn" type="button" data-act="link" data-id="${s.id}">Invitaciones</button>.`}</div>
+    </fieldset>
     <fieldset><legend>Respuestas repetidas y sospechosas</legend>
       ${chk("residencia", !!c.residencia, `Preguntar al empezar si vive en ${esc(nombreMuni())}`)}
       <div class="hint">Quien responde que no, termina ahí y no se guarda nada.</div>
-      ${chk("unico", c.unico !== false, "Una respuesta por dispositivo")}
+      ${porInv(s) ? `<div class="hint">Por invitación, cada link sirve una vez: no hace falta limitar por dispositivo ni por conexión.</div>` : `${chk("unico", c.unico !== false, "Una respuesta por dispositivo")}
       <div class="hint">Si ya respondió desde ese celular o computadora, se le avisa y no puede volver a enviar. Con una ventana de incógnito u otro dispositivo se puede esquivar: por eso también se marcan las sospechosas.</div>
       <label class="field">Máximo de respuestas por día desde una misma conexión<input type="number" min="3" step="1" data-cfg="limiteConexion" value="${c.limiteConexion || 30}"></label>
-      <div class="hint">Una casa, una oficina o una red de celular pueden compartir conexión: no lo bajes demasiado.</div>
+      <div class="hint">Una casa, una oficina o una red de celular pueden compartir conexión: no lo bajes demasiado.</div>`}
       <label class="field">Tiempo mínimo para completarla (segundos)<input type="number" min="0" step="5" data-cfg="minSeg" value="${c.minSeg}"></label>
       ${chk("straight", c.straight, "Marcar las que ponen el mismo puntaje en todas las escalas")}
       <div class="hint">Quedan para revisar las que se completan en menos tiempo que el mínimo, las que ponen el mismo puntaje en todo y las que llegan de a varias seguidas desde la misma conexión (más de 2 en 10 minutos). No cuentan en los resultados ni en el contador público hasta que las revises en Resultados.</div>
@@ -3825,7 +3949,7 @@ function renderResultadosPublicos(d) {
       : q.ops.map(o => barra(o.o, o.pct * 100, pct(o.pct) + "%")).join("")}</div>`).join("") || `<div class="card empty">Esta encuesta no tiene preguntas que se puedan publicar.</div>`);
   marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="${inicioPub()}">← Todas las encuestas</a><h1>${esc(e.nombre)}</h1>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
     <div class="pub-meta"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span>${e.fin ? `<span>${e.estado === "campo" ? "Cierra" : "Cerró"} el ${fdate(e.fin)}</span>` : ""}</div>
-    ${e.estado === "campo" ? `<a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder la encuesta</a>` : ""}</section><section class="pub-sec">${cuerpo}</section>${pieHTML()}`, true);
+    ${e.estado === "campo" && !e.invitacion ? `<a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder la encuesta</a>` : ""}</section><section class="pub-sec">${cuerpo}</section>${pieHTML()}`, true);
 }
 function renderEncuestaPublica() {
   const s = SURVEYS[0];
@@ -3835,8 +3959,34 @@ function renderEncuestaPublica() {
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="${inicioPub()}">Ver encuestas abiertas</a></div>`; return; }
   document.title = s.nombre; s._conteo = BOOT.conteo || null;
   if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pieFin(s)}</div>`;
+  else if (porInv(s)) invitacionPublica(root, s);
   else if (yaRespondio && s.config.unico !== false) renderYaRespondio(root, s);
   else renderRespondent(root, s, "solo", newRS(s.id));
+}
+// Encuesta por invitación: el link personal trae el token después del «#» (no viaja al servidor al cargar la página).
+// Se saca de la dirección para que no quede en una captura o se comparta sin querer, y se guarda solo en esta pestaña.
+async function invitacionPublica(root, s) {
+  const m = /^#i=([A-Za-z0-9_-]{20,64})$/.exec(location.hash), clave = "pulso.inv." + s.codigo;
+  let tok = m ? m[1] : null;
+  try { if (tok) sessionStorage.setItem(clave, tok); else tok = sessionStorage.getItem(clave); } catch (e) { /* sin almacenamiento */ }
+  if (m) history.replaceState(null, "", location.pathname + location.search);
+  if (!tok) { avisoInvitacion(root, s, "sin"); return; }
+  root.innerHTML = `<p class="hint" style="text-align:center;padding:40px 0">Revisando tu link…</p>`;
+  try {
+    const r = await fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "invitacion", c: s.codigo, i: tok }) });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d) throw new Error((d && d.mensaje) || "No se pudo revisar el link.");
+    if (d.estado !== "ok") { avisoInvitacion(root, s, d.estado); return; }
+    const st = newRS(s.id); st.inv = tok; renderRespondent(root, s, "solo", st);
+  } catch (e) {
+    root.innerHTML = `<div class="done"><h2>No pudimos abrir la encuesta</h2><p>${esc(e instanceof TypeError ? "No hay conexión. Revisá internet y probá de nuevo." : e.message)}</p><button class="btn primary" type="button" onclick="location.reload()">Probar de nuevo</button></div>`;
+  }
+}
+function avisoInvitacion(root, s, caso) {
+  const [dato, titulo, bajada] = caso === "usada" ? ["Este link ya se usó", "Gracias.", "Cada link personal sirve una sola vez. Si fuiste vos, tu respuesta ya quedó registrada."]
+    : caso === "invalida" ? ["Link no válido", "Revisá el link.", "No reconocemos este link. Fijate que esté completo: a veces se corta al copiarlo. Si sigue sin andar, pedí uno nuevo a quien te invitó."]
+    : ["Encuesta por invitación", "Necesitás tu link.", "Solo pueden responder las personas invitadas. Abrí la encuesta desde el link personal que te mandaron (por correo, WhatsApp o un código QR)."];
+  root.innerHTML = `<div class="fin">${finCabecera(dato, titulo, bajada)}<div class="fin-pie"><a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a></div></div>`;
 }
 
 if (MODO === "portada") renderPortada(BOOT.portada || { activas: [], publicados: [], error: true });

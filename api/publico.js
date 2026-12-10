@@ -2,11 +2,15 @@
 // envío de respuestas y resultados publicados. Cada encuesta muestra el nombre y los barrios de su organización.
 import * as db from "../lib/db.js";
 import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
+import { hashToken } from "../lib/cuentas.js";
 import { orgDeEncuesta, orgPublica, configPublica } from "../lib/organizaciones.js";
 import { encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
   limiteConexion, senalesSospecha, zonaDe, RAFAGA } from "../lib/encuestas.js";
 
-const CODIGO = /^[A-Z0-9]{4,12}$/, SLUG = /^[a-z0-9-]{1,40}$/;
+const CODIGO = /^[A-Z0-9]{4,12}$/, SLUG = /^[a-z0-9-]{1,40}$/, TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
+const porInvitacion = fila => !!(fila.datos && fila.datos.config && fila.datos.config.acceso === "invitacion");
+// Hora de la respuesta redondeada a la hora: en las encuestas por invitación evita emparejarla con el uso de un link.
+const horaRedonda = () => { const d = new Date(); d.setUTCMinutes(0, 0, 0); return d.toISOString(); };
 
 function errorBase(e) {
   if (e instanceof db.ErrorBase) return json({ error: e.codigo, mensaje: e.codigo === "sin_tablas" ? "El sitio todavía no está listo." : "No se pudo consultar la base." }, 503);
@@ -26,7 +30,7 @@ export async function GET(request) {
       const cnt = await conteoDeBase(db, fila);
       if (c) return json({ config, org, encuesta: encuestaPublica(fila), conteo: cnt, yaRespondio: yaRespondio(request, fila.codigo) });
       const disponible = resultadosDisponibles(fila.datos, cnt.total);
-      return json({ config, org, encuesta: { codigo: fila.codigo, nombre: fila.datos.nombre, descripcion: fila.datos.descripcion || "", estado: fila.estado, fin: fila.datos.config && fila.datos.config.fin },
+      return json({ config, org, encuesta: { codigo: fila.codigo, nombre: fila.datos.nombre, descripcion: fila.datos.descripcion || "", estado: fila.estado, fin: fila.datos.config && fila.datos.config.fin, invitacion: porInvitacion(fila) },
         disponible, publicados: portada(fila.datos).resultados, faltan: Math.max(0, umbrales(fila.datos).total - cnt.total),
         resultados: disponible ? resultadosPublicos(fila.datos, await db.respuestasDe(fila.id)) : null });
     }
@@ -39,7 +43,7 @@ export async function GET(request) {
     const porId = new Map(orgs.map(x => [x.id, x]));
     const tarjeta = f => ({ ...resumen(f, n[f.id] || 0), ...(o ? {} : { org: orgPublica(porId.get(f.org_id) || orgs[0], false) }) });
     const visibles = filas.filter(f => f.estado !== "borrador" && f.codigo && !(f.datos && f.datos.dataset));
-    const activas = visibles.filter(f => f.estado === "campo" && portada(f.datos).visible).map(tarjeta);
+    const activas = visibles.filter(f => f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f)).map(tarjeta);
     const publicados = visibles.filter(f => resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);
     return json({ config: configPublica(o), org: orgPublica(o), global: !o, activas, publicados });
   } catch (e) { return errorBase(e); }
@@ -54,6 +58,28 @@ export async function POST(request) {
     const fila = CODIGO.test(codigo) ? await db.encuestaPorCodigo(codigo) : null;
     if (!fila || fila.estado === "borrador") return json({ error: "no_existe", mensaje: "Esta encuesta no existe." }, 404);
     if (fila.estado !== "campo") return json({ error: "cerrada", mensaje: "Esta encuesta ya cerró y no acepta respuestas." }, 409);
+    // Encuesta por invitación: el link personal (token) es la única llave. Sin cookie ni huella: otra persona del mismo
+    // dispositivo puede responder con su propio link.
+    if (porInvitacion(fila)) {
+      const i = typeof body.i === "string" && TOKEN.test(body.i) ? hashToken(body.i) : null;
+      if (body.op === "invitacion") {
+        const inv = i ? await db.invitacion(i) : null;
+        return json({ ok: true, estado: !inv || inv.encuesta_id !== fila.id ? "invalida" : inv.usada ? "usada" : "ok" });
+      }
+      if (!i) return json({ error: "invitacion", mensaje: "Esta encuesta es por invitación: abrila desde tu link personal." }, 403);
+      const a = limpiarRespuesta(fila.datos, body.a);
+      if (!a) return json({ error: "vacia", mensaje: "La respuesta llegó vacía." }, 400);
+      const inv = await db.usarInvitacion(i, fila.id);
+      if (!inv) return json({ error: "usada", mensaje: "Este link ya se usó o no es válido." }, 409);
+      try {
+        const senales = senalesSospecha(fila.datos, a, { segundos: Number.isFinite(+body.t) ? +body.t : NaN, recientes: 0, zona: null });
+        await db.insertarRespuestas(fila.id, [{ a, canal: "Online", origen: "web", huella: null, creada: horaRedonda(), revisar: senales.join(" ") || null }]);
+      } catch (e) { await db.liberarInvitacion(i).catch(() => {}); throw e; }
+      if (inv.invitado_id) await db.marcarInvitadoRespondio(inv.invitado_id).catch(e => console.error(e));
+      const part = (fila.datos.config || {}).participacion || {};
+      const filas = part.resultados ? await db.respuestasDe(fila.id) : null;
+      return json({ ok: true, conteo: filas ? conteo(fila.datos, filas) : await conteoDeBase(db, fila), resultados: filas ? resultadosVecino(fila.datos, filas, a) : null });
+    }
     const a = limpiarRespuesta(fila.datos, body.a);
     if (!a) return json({ error: "vacia", mensaje: "La respuesta llegó vacía." }, 400);
     const cfg = fila.datos.config || {};
