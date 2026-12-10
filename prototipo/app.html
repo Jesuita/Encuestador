@@ -583,6 +583,8 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .tarj { margin-top: 18px; }
 .tarj-vista { display: flex; justify-content: center; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .tarj-vista img { display: block; width: auto; max-width: 100%; max-height: 360px; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.tarj-vista canvas { display: block; width: auto; max-width: 100%; max-height: 360px; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.btn.tarj-hist { width: 100%; margin-top: 10px; }
 .tarj-nota { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
 .tarj-nota button { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
 .tarj-nota button:hover { text-decoration-color: currentColor; }
@@ -1900,6 +1902,7 @@ function lineaParticipacion(s, A, respondioAhora) {
 function compartirHTML(s) {
   return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
     <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div>
+      <button class="btn comp-btn tarj-hist" type="button" data-tj="historia" hidden>${ICON_HIST}<span>Subir a historias</span></button>
       <p class="tarj-nota">${navigator.share ? "Con «Compartir» va la imagen junto con el link. " : ""}<button type="button" data-tj="bajar">Descargar imagen</button></p></div>
     <div class="comp${navigator.share ? "" : " uno"}"><a class="btn comp-btn comp-wa" href="https://wa.me/?text=${encodeURIComponent(textoCompartir(s))}" target="_blank" rel="noopener" data-rs="wa">${ICON_WA}WhatsApp</a>${navigator.share ? `<button class="btn comp-btn" type="button" data-rs="share">${ICON_SHARE}Compartir</button>` : ""}</div>
     <div class="comp-link"><span class="comp-url">${esc(linkPublico(s).replace(/^https?:\/\/(www\.)?/, ""))}</span><button type="button" data-rs="copy">Copiar link</button></div></section>`;
@@ -1936,14 +1939,39 @@ async function conectarTarjeta(root, s, r) {
     url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); img.src = url;
     img.alt = `Tarjeta para compartir: ${TJ.PLANTILLAS[pl]}`;
   };
+  // En pantalla la tarjeta se mueve (salvo que la persona pidió menos movimiento); lo que se comparte al chat es la imagen quieta.
+  const animar = async () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let cs; try { cs = await TJ.cuadros(d, pl, fo); } catch (e) { return; }
+    if (!img.isConnected) return;
+    const cv = document.createElement("canvas"); cv.width = 720; cv.height = 720;
+    cv.setAttribute("role", "img"); cv.setAttribute("aria-label", img.alt);
+    img.replaceWith(cv); TJ.reproducir(cv, cs, { seguir: () => cv.isConnected });
+  };
+  // Historias: video vertical animado. Se graba al primer toque (unos 5 s) y se comparte con el segundo,
+  // porque el teléfono solo abre el menú si se lo llama enseguida del toque.
+  const hist = box.querySelector('[data-tj="historia"]'), tipo = TJ.tipoVideo();
+  const puedeVideo = tipo && navigator.canShare && navigator.canShare({ files: [new File([""], "x." + (tipo.startsWith("video/mp4") ? "mp4" : "webm"), { type: tipo.split(";")[0] })] });
+  let video = null, grabando = false;
+  const rotulo = t => { hist.querySelector("span").textContent = t; };
+  if (puedeVideo) hist.hidden = false;
   box.addEventListener("click", async ev => {
     const b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.tj === "historia") {
+      if (video) { navigator.share({ files: [video] }).then(() => rotulo("Subir a historias"), () => {}); return; }
+      if (grabando) return;
+      grabando = true; hist.disabled = true; rotulo("Preparando el video…");
+      try { video = await TJ.tarjetaVideo(d, pl, "historia"); } catch (e) { video = null; }
+      grabando = false; hist.disabled = false;
+      rotulo(video ? "Listo: tocá para subirlo" : "No se pudo armar el video");
+      return;
+    }
     if (b.dataset.tj !== "bajar") return;
     let png; try { png = await TJ.svgAPNG(svg); } catch (e) { return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(png); a.download = nombreArchivo(); document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   });
-  pintar(); box.hidden = false;
+  pintar(); box.hidden = false; animar();
 }
 function conectarCompartir(root, s, r) {
   conectarTarjeta(root, s, r);
@@ -1965,6 +1993,7 @@ function conectarCompartir(root, s, r) {
     try { navigator.clipboard.writeText(linkPublico(s)).then(ok, aMano); } catch (e) { aMano(); }
   });
 }
+const ICON_HIST = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/><circle cx="12" cy="12" r="4.5"/></svg>`;
 const ICON_SHARE = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>`;
 const ICON_WA = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="margin-right:6px;vertical-align:-3px"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.7a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>`;
 function introHTML(s) {
