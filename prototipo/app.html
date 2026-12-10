@@ -528,6 +528,8 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .rs .choice:hover { border-color: var(--faint); }
 .rs .choice:has(input:checked) { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
 .rs .scale-h { position: sticky; top: 0; z-index: 2; margin: 0 -2px -6px; padding: 10px 2px 8px; background: var(--bg); font-family: var(--mono); color: var(--muted); }
+.seg.con-nd { grid-template-columns: repeat(5, minmax(0, 1fr)) auto; }
+.seg label.nd { padding-inline: 10px; font-weight: 600; font-size: 13px; color: var(--muted); white-space: nowrap; }
 .rs .seg label { height: 52px; border-width: 1px; border-radius: 10px; background: var(--surface); }
 .rs .q-select, .rs .q textarea { min-height: 56px; border-width: 1px; border-radius: 12px; background: var(--surface); font-size: 16px; }
 .rs .sv-nav { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; align-items: center; gap: 6px; margin-top: 8px; padding: 8px;
@@ -1378,7 +1380,7 @@ function renderEvo() {
 }
 
 function renderServ(rows, W) {
-  const list = SERV.map((s, k) => ({ name: s, m: mean(rows, W, r => r.sv && Number.isInteger(r.sv[k]) ? r.sv[k] : NaN) })).filter(d => d.m > 0).sort((a, b) => b.m - a.m);
+  const list = SERV.map((s, k) => ({ name: s, m: mean(rows, W, r => r.sv && r.sv[k] >= 1 ? r.sv[k] : NaN) })).filter(d => d.m > 0).sort((a, b) => b.m - a.m);
   if (!list.length) { $("#ch-serv").innerHTML = ""; return; }
   const Wd = 560, L = 170, R = 52, rh = 30;
   const sx = v => L + (v - 1) / 4 * (Wd - L - R);
@@ -1647,7 +1649,7 @@ const BIBLIO = [
     () => mkQ("unica", "¿Cómo calificarías la gestión del gobierno municipal?", EVAL),
     () => mkQ("unica", "¿Qué imagen tenés del intendente?", ["Positiva", "Negativa", "No sé"]),
     () => mkQ("unica", "¿Cuál es el principal problema de tu barrio?", PROB),
-    () => mkQ("escala", "Calificá cada servicio de 1 (muy malo) a 5 (muy bueno)", SERV),
+    () => ({ ...mkQ("escala", "Calificá cada servicio de 1 (muy malo) a 5 (muy bueno)", SERV), sinDato: "No hay" }),
   ] },
   { grupo: "Electoral", items: [
     () => mkQ("unica", "Si las elecciones fueran hoy, ¿a quién votarías para intendente?", ["Candidato A (Partido 1)", "Candidato B (Partido 2)", "Candidato C (Partido 3)", "En blanco", "No sé"]),
@@ -1841,6 +1843,8 @@ function answered(qq, v) {
   if (qq.tipo === "texto") return !!(v && String(v).trim());
   return v !== undefined && v !== null;
 }
+// Escalas: opción para quien no puede calificar un ítem. Se guarda como 0 y no entra en los promedios.
+const SIN_DATO = ["No hay", "No sé", "No lo uso"];
 function qHTML(qq, A, pfx) {
   const id = `${pfx}-${qq.id}`, v = A[qq.id];
   const titulo = `<div class="q-t" id="${id}-t">${esc(qq.texto || "Pregunta sin texto")}${qq.obligatoria ? "" : ` <span class="opt-tag">(opcional)</span>`}</div>`;
@@ -1854,9 +1858,9 @@ function qHTML(qq, A, pfx) {
       <div class="choices${cortas ? " cols2" : ""}${fotos ? " con-fotos" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span>${fotos ? (fotoDe(qq, i) ? `<img class="ch-foto" src="${fotoDe(qq, i)}" alt="" width="52" height="52">` : `<span class="ch-foto" aria-hidden="true"></span>`) : ""}<span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
   }
   if (qq.tipo === "escala") {
-    const items = qq.opciones.length ? qq.opciones : [null];
+    const items = qq.opciones.length ? qq.opciones : [null], nd = SIN_DATO.includes(qq.sinDato) ? qq.sinDato : "";
     return `<div class="q" data-qid="${qq.id}">${titulo}<div class="scale-h" aria-hidden="true"><span>1 · Muy malo</span><span>5 · Muy bueno</span></div>
-      ${items.map((it, k) => `<div class="scale-item">${it !== null ? `<div class="scale-l" id="${id}-${k}-l">${esc(it)}</div>` : ""}<div class="seg" role="radiogroup" aria-labelledby="${it !== null ? `${id}-${k}-l` : `${id}-t`}">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" class="vh-in" name="${id}-${k}" id="${id}-${k}-${n}" value="${n}" ${Array.isArray(v) && v[k] === n ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>`).join("")}${miss}</div>`;
+      ${items.map((it, k) => `<div class="scale-item">${it !== null ? `<div class="scale-l" id="${id}-${k}-l">${esc(it)}</div>` : ""}<div class="seg${nd ? " con-nd" : ""}" role="radiogroup" aria-labelledby="${it !== null ? `${id}-${k}-l` : `${id}-t`}">${[1, 2, 3, 4, 5, ...(nd ? [0] : [])].map(n => `<label${n ? "" : ' class="nd"'}><input type="radio" class="vh-in" name="${id}-${k}" id="${id}-${k}-${n}" value="${n}" ${Array.isArray(v) && v[k] === n ? "checked" : ""}><span>${n || esc(nd)}</span></label>`).join("")}</div></div>`).join("")}${miss}</div>`;
   }
   if (qq.tipo === "mapa") {
     const val = v && v.b ? v : null;
@@ -3113,7 +3117,7 @@ function qcHTML(qq, n, qi, len) {
   return `<div class="qc" data-q="${qq.id}">
       <div class="qc-head"><span class="qn">P${n}</span><input class="qc-text" data-f="texto" value="${esc(qq.texto)}" placeholder="Escribí la pregunta" aria-label="Texto de la pregunta ${n}"><select data-f="tipo" aria-label="Tipo de la pregunta ${n}" ${lock ? "disabled" : ""}>${Object.entries(TIPOS).map(([k, v]) => `<option value="${k}" ${k === qq.tipo ? "selected" : ""}>${v}</option>`).join("")}</select></div>
       ${tags ? `<div class="tags">${tags}</div>` : ""}${body}
-      <div class="qc-foot"><label class="toggle"><input type="checkbox" data-f="obligatoria" ${qq.obligatoria ? "checked" : ""}>Obligatoria</label><span class="spacer"></span>
+      <div class="qc-foot"><label class="toggle"><input type="checkbox" data-f="obligatoria" ${qq.obligatoria ? "checked" : ""}>Obligatoria</label>${qq.tipo === "escala" && !qq.perfil ? `<label class="toggle" title="Para quien no puede calificar un ítem. No entra en el promedio.">Además del 1 a 5<select data-f="sinDato" aria-label="Opción para quien no puede calificar"><option value="">nada más</option>${SIN_DATO.map(o => `<option ${qq.sinDato === o ? "selected" : ""}>${o}</option>`).join("")}</select></label>` : ""}<span class="spacer"></span>
         <button class="iconbtn" type="button" data-act="q-up" ${qi === 0 ? "disabled" : ""} aria-label="Subir pregunta">↑</button><button class="iconbtn" type="button" data-act="q-down" ${qi === len - 1 ? "disabled" : ""} aria-label="Bajar pregunta">↓</button><button class="iconbtn" type="button" data-act="q-dup">Duplicar</button><button class="iconbtn danger" type="button" data-act="q-del">Eliminar</button></div>
     </div>`;
 }
@@ -3204,7 +3208,7 @@ function choiceChart(qq, R) {
 }
 function scaleChart(qq, R) {
   const items = qq.opciones.length ? qq.opciones : ["Calificación"];
-  const stats = items.map((it, k) => { let s = 0, n = 0; R.forEach(r => { const v = r.a[qq.id]; if (Array.isArray(v) && v[k] != null) { s += v[k]; n++; } }); return { it, m: n ? s / n : 0, n }; });
+  const stats = items.map((it, k) => { let s = 0, n = 0, nd = 0; R.forEach(r => { const v = r.a[qq.id]; if (Array.isArray(v) && v[k] >= 1) { s += v[k]; n++; } else if (Array.isArray(v) && v[k] === 0) nd++; }); return { it, nd, m: n ? s / n : 0, n }; });
   if (!stats.some(x => x.n)) return `<p class="hint">Sin respuestas para esta pregunta.</p>`;
   const Wd = 520, L = 170, R2 = 46, rh = 30;
   const sx = v => L + (v - 1) / 4 * (Wd - L - R2);
@@ -3215,10 +3219,11 @@ function scaleChart(qq, R) {
     g += `<text x="${L - 10}" y="${y + 4}" text-anchor="end">${esc(short)}</text>`;
     if (!d.n) return;
     g += `<line x1="${sx(1)}" x2="${sx(d.m)}" y1="${y}" y2="${y}" stroke="var(--s1)" stroke-width="2" opacity=".45"/>`;
-    g += `<circle cx="${sx(d.m)}" cy="${y}" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" ${tipAttr(d.it, `Promedio ${d.m.toFixed(2).replace(".", ",")} sobre 5`, `n = ${fmt(d.n)}`)} />`;
+    g += `<circle cx="${sx(d.m)}" cy="${y}" r="7" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" ${tipAttr(d.it, `Promedio ${d.m.toFixed(2).replace(".", ",")} sobre 5`, `n = ${fmt(d.n)}${d.nd ? ` · ${esc(qq.sinDato || "Sin calificar")}: ${fmt(d.nd)}` : ""}`)} />`;
     g += `<text x="${Wd - R2 + 10}" y="${y + 4}" class="t-strong">${d.m.toFixed(1).replace(".", ",")}</text>`;
   });
-  return `<p class="sub">Promedio de 1 a 5 · n = ${fmt(Math.max(...stats.map(x => x.n)))}</p>` + svgEl(Wd, items.length * rh + 20, g, qq.texto);
+  const nd = stats.reduce((t, x) => t + x.nd, 0);
+  return `<p class="sub">Promedio de 1 a 5 · n = ${fmt(Math.max(...stats.map(x => x.n)))}${nd ? ` · «${esc(qq.sinDato || "Sin calificar")}» no entra en el promedio` : ""}</p>` + svgEl(Wd, items.length * rh + 20, g, qq.texto);
 }
 function textList(qq, R) {
   const t = R.filter(r => r.a[qq.id] && String(r.a[qq.id]).trim()).sort((a, b) => b.ts - a.ts);
@@ -3313,6 +3318,7 @@ AD.addEventListener("change", e => {
     if (!admiteFotos(f.q)) delete f.q.fotos;
     save(); renderAdmin();
   } else if (t.dataset.f === "obligatoria") { findQ(s, t.closest("[data-q]").dataset.q).q.obligatoria = t.checked; save(); schedulePreview(); }
+  else if (t.dataset.f === "sinDato") { const q = findQ(s, t.closest("[data-q]").dataset.q).q; if (SIN_DATO.includes(t.value)) q.sinDato = t.value; else delete q.sinDato; save(); schedulePreview(); }
   else if (t.dataset.cfg) {
     setCfg(s, t);
     if (t.dataset.cfg.startsWith("participacion.umbral.")) { const u = s.config.participacion.umbral, k = t.dataset.cfg.split(".").pop(); u[k] = Math.max(UMBRAL_MIN, Math.round(+u[k] || 0)); }
