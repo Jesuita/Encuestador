@@ -34,7 +34,7 @@
 </header>
 <main id="casos"></main>
 <script type="module">
-import { normalizar, elegibles, elegir, tarjetaSVG, svgAPNG, FORMATOS, PLANTILLAS } from "./tarjetas.js";
+import { normalizar, elegibles, elegir, tarjetaSVG, svgAPNG, tarjetaGIF, ANIMADAS, FORMATOS, PLANTILLAS } from "./tarjetas.js";
 
 const hoy = new Date().toISOString();
 const ops = (...xs) => xs.map(([label, n]) => ({ label, n }));
@@ -68,9 +68,19 @@ CASOS.forEach((c, i) => {
     const urls = {};
     sec.querySelector(".formatos").innerHTML = Object.entries(FORMATOS).map(([f, F]) => {
       const svg = tarjetaSVG(d, p, f); urls[f] = svg;
-      return `<figure class="${f}"><img alt="${PLANTILLAS[p]}, formato ${F.nombre}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"><figcaption><span>${F.nombre} · ${F.w}×${F.h}</span><a data-png="${f}">PNG</a></figcaption></figure>`;
+      return `<figure class="${f}"><img alt="${PLANTILLAS[p]}, formato ${F.nombre}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"><figcaption><span>${F.nombre} · ${F.w}×${F.h}</span><span><a data-png="${f}">PNG</a>${ANIMADAS.includes(p) && f !== "og" ? ` · <a data-gif="${f}">Ver animada (GIF)</a>` : ""}</span></figcaption></figure>`;
     }).join("");
     sec.querySelector(".mini").innerHTML = `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(urls.og)}" style="object-position:center"><span>Miniatura de WhatsApp (recorte cuadrado del formato OG)</span>`;
+    // GIF: se arma al pedirlo; reemplaza la vista quieta y ofrece bajarlo o compartirlo (en el teléfono).
+    sec.querySelectorAll("[data-gif]").forEach(a => a.onclick = async () => {
+      const f = a.dataset.gif; a.textContent = "Armando…"; a.onclick = null;
+      const t0 = performance.now(), gif = await tarjetaGIF(d, p, f), u = URL.createObjectURL(gif);
+      a.closest("figure").querySelector("img").src = u;
+      const archivo = new File([gif], `pulso-${p}-${f}.gif`, { type: "image/gif" });
+      const comp = navigator.canShare && navigator.canShare({ files: [archivo] });
+      a.outerHTML = `<a href="${u}" download="${archivo.name}">Bajar GIF</a> (${Math.round(gif.size / 1024)} KB, ${Math.round(performance.now() - t0)} ms)${comp ? ` · <a data-share-gif>Compartir</a>` : ""}`;
+      sec.querySelector("[data-share-gif]")?.addEventListener("click", () => navigator.share({ files: [archivo], text: "Sumá tu opinión: https://pulso.uno" }).catch(() => {}));
+    });
     sec.querySelectorAll("[data-png]").forEach(a => a.onclick = async () => {
       const b = await svgAPNG(urls[a.dataset.png]); const u = URL.createObjectURL(b);
       Object.assign(document.createElement("a"), { href: u, download: `pulso-${p}-${a.dataset.png}.png` }).click(); setTimeout(() => URL.revokeObjectURL(u), 2000);

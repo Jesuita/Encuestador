@@ -1867,13 +1867,14 @@ function metaInfo(s, barrioId) {
   }
   return { total, n, nb, meta: p.meta.porBarrio || 0 };
 }
-// Participación: siempre el número real. Con pocas respuestas no se muestra un número chico: se invita a ser de los primeros.
-const PRIMEROS = 10;
+// Participación: siempre el número real, pero con pocas respuestas no se muestra ningún número ni se dice que son pocas
+// (una sala vacía no invita a entrar). Las metas, igual: el avance aparece desde META_DESDE de la meta.
+const PRIMEROS = 10, META_DESDE = .3;
 const nParticipantes = s => s._conteo ? s._conteo.total : respCount(s);
 const vecinosN = n => `${fmt(n)} ${n === 1 ? "vecino" : "vecinos"}`;
 function participoHTML(s) {
   const n = nParticipantes(s);
-  return n >= PRIMEROS ? `<p class="sv-part"><b>${vecinosN(n)}</b> ya respondieron. Sumá tu opinión.</p>` : `<p class="sv-part">Sé de los primeros en dar tu opinión.</p>`;
+  return n >= PRIMEROS ? `<p class="sv-part"><b>${vecinosN(n)}</b> ya respondieron. Sumá tu opinión.</p>` : "";
 }
 function nDelBarrio(s, b) {
   if (!b) return null;
@@ -1891,7 +1892,7 @@ function textoCompartir(s) {
 function lineaParticipacion(s, A, respondioAhora) {
   const p = s.config.participacion || {}, n = nParticipantes(s);
   if (p.contador === false) return "";
-  if (n < PRIMEROS) return respondioAhora ? "Sos de los primeros en responder." : "Todavía respondieron pocos vecinos.";
+  if (n < PRIMEROS) return "Tu opinión ya cuenta.";
   const qb = allQ(s).find(q => q.perfil === "barrio"), bName = qb && typeof (A || {})[qb.id] === "number" ? qb.opciones[A[qb.id]] : null;
   const b = bName ? (BARRIOS.find(x => x.name === bName) || { name: bName }) : null, nb = p.meta && p.meta.on ? null : nDelBarrio(s, b);
   return `${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.`;
@@ -1920,7 +1921,7 @@ async function conectarTarjeta(root, s, r) {
   if (!box.isConnected) return;
   const d = TJ.normalizar(datosTarjeta(s, r));
   // Si quien organiza ocultó el contador, la tarjeta de meta no muestra cuántos faltan.
-  const lista = TJ.elegibles(d).filter(x => !(x === "P07" && (s.config.participacion || {}).contador === false));
+  const lista = TJ.elegibles(d).filter(x => !(x === "P07" && ((s.config.participacion || {}).contador === false || d.respuestas < PRIMEROS)));
   let pl = TJ.elegir(d); if (!lista.includes(pl)) pl = lista[0];
   // Una sola tarjeta, la que el sistema elige según los datos, en formato cuadrado (el que mejor anda en WhatsApp).
   const fo = "cuadrado", img = box.querySelector("img");
@@ -1969,7 +1970,7 @@ const ICON_WA = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentCo
 function introHTML(s) {
   const p = s.config.participacion || {}, nq = countQ(s), min = Math.max(1, Math.round(nq * .3));
   let h = `<p class="sv-datos">${[min === 1 ? "Un minuto" : `Unos ${min} minutos`, "anónima", p.unaPorPantalla ? "una pregunta por pantalla" : ""].filter(Boolean).join(", ")}.</p>`;
-  const m = metaInfo(s);
+  const m0 = metaInfo(s), m = m0 && m0.n >= m0.total * META_DESDE ? m0 : null;
   if (!m && p.contador !== false) h += participoHTML(s);
   if (m) h += `<div class="sv-meta-col"><div class="row"><b>Meta: ${fmt(m.meta)} respuestas por barrio</b><span>${fmt(Math.min(m.n, m.total))} de ${fmt(m.total)}</span></div><div class="bar"><i style="width:${Math.min(100, m.n / (m.total || 1) * 100)}%"></i></div></div>`;
   if (p.incentivo && p.incentivo.tipo !== "ninguno" && p.incentivo.texto) h += `<div class="sv-incent"><b>${p.incentivo.tipo === "sorteo" ? "Sorteo" : "Para tu barrio"}</b> ${esc(p.incentivo.texto)}</div>`;
@@ -2028,7 +2029,7 @@ function extrasFinHTML(s, A) {
     }
   }
   const b = barrioRespondido(s, A), m = metaInfo(s, b && b.id);
-  if (m && b && m.nb !== null) h += `<section class="fin-sec"><h3>Meta de ${esc(b.name)}</h3><p>${m.nb >= m.meta ? `Se cumplió: ya respondieron ${fmt(m.nb)} vecinos del barrio.` : `${fmt(m.nb)} de ${fmt(m.meta)} respuestas. Faltan ${fmt(m.meta - m.nb)}.`}</p><div class="fin-barra"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div></section>`;
+  if (m && b && m.nb !== null && m.nb >= m.meta * META_DESDE) h += `<section class="fin-sec"><h3>Meta de ${esc(b.name)}</h3><p>${m.nb >= m.meta ? `Se cumplió: ya respondieron ${fmt(m.nb)} vecinos del barrio.` : `${fmt(m.nb)} de ${fmt(m.meta)} respuestas. Faltan ${fmt(m.meta - m.nb)}.`}</p><div class="fin-barra"><i style="width:${Math.min(100, m.nb / (m.meta || 1) * 100)}%"></i></div></section>`;
   if (p.incentivo && p.incentivo.tipo === "sorteo") h += `<section class="fin-sec"><h3>Sorteo</h3><p>En el producto real, acá se pide un teléfono para el sorteo, que se guarda separado de tus respuestas.</p></section>`;
   return h;
 }
@@ -2391,7 +2392,7 @@ function participacionHTML(s) {
       ${chk("participacion.unaPorPantalla", p.unaPorPantalla, "Una pregunta por pantalla (avanza sola al responder)")}
       ${chk("participacion.resultados", p.resultados, "Al terminar, mostrar «Así respondieron tus vecinos»")}
       ${chk("participacion.contador", p.contador !== false, "Mostrar cuántos vecinos ya respondieron")}
-      <div class="hint">El número es siempre el real. Con menos de ${PRIMEROS} respuestas no se muestra: se invita a ser de los primeros. Al terminar, el vecino ve botones para compartir por WhatsApp o copiar el link.</div>
+      <div class="hint">El número es siempre el real. Con menos de ${PRIMEROS} respuestas no se muestra ningún número ni se dice que son pocas, y el avance hacia una meta aparece desde el ${META_DESDE * 100}%. Al terminar, el vecino ve botones para compartir por WhatsApp o copiar el link.</div>
       ${p.resultados ? `<div class="cfg2"><label class="field">Mínimo para ver resultados del municipio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.total" value="${p.umbral.total}"></label>
         <label class="field">Mínimo para ver resultados del barrio<input type="number" min="${UMBRAL_MIN}" step="5" data-cfg="participacion.umbral.barrio" value="${p.umbral.barrio}"></label></div>
       <div class="hint">Por debajo del mínimo del barrio, el vecino ve los resultados del municipio y cuántas respuestas faltan en su barrio. El mínimo posible es ${UMBRAL_MIN}.${Math.min(p.umbral.total, p.umbral.barrio) < 10 ? ` <span class="warn-text">▲ Con menos de 10 respuestas se puede deducir qué contestó alguien.</span>` : ""}</div>` : ""}

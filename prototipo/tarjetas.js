@@ -28,6 +28,9 @@ export const PLANTILLAS = {
 
 // Diferencia (en puntos) por debajo de la cual una binaria se considera pareja. Configurable.
 export const PAREJA = 5;
+// La meta colectiva se muestra recién desde esta fracción del mínimo: «faltan 198 de 200» desanima, «faltan 50» empuja.
+export const META_DESDE = .3;
+const metaVisible = d => d.abierta && d.faltan > 0 && d.respuestas >= d.minimo * META_DESDE;
 
 // ---------- Datos: normalizar y decidir qué se puede publicar ----------
 // entrada: { pregunta, lugar, estado: "abierta"|"cerrada", publicable, respuestas, minimo, modo: "unica"|"multiple"|"binaria",
@@ -59,7 +62,7 @@ export function elegibles(d) {
     if (d.modo === "binaria") p.push("P12");
     p.push("P01", "P03", "P04");
   } else {
-    if (d.abierta && d.faltan > 0) p.push("P07");
+    if (metaVisible(d)) p.push("P07");
     if (d.abierta) p.push("P13");
   }
   if (!p.length) p.push("P13");
@@ -71,7 +74,7 @@ export function elegir(d, intencion = "") {
   const ok = elegibles(d);
   const quiere = { participacion: "P02", progreso: "P07", editorial: "P03", distribucion: "P04", resultado: "P01", invitacion: "P13" }[intencion];
   if (quiere && ok.includes(quiere)) return quiere;
-  if (d.respondio && !d.resultados) return d.faltan > 0 && d.abierta ? "P07" : "P02";
+  if (d.respondio && !d.resultados) return metaVisible(d) ? "P07" : "P02";
   if (d.resultados) return d.modo === "binaria" ? "P12" : "P01";
   return ok[0];
 }
@@ -143,9 +146,12 @@ function linea(ancho_, alto, color) {   // motivo de pulso de la marca: un latid
     },
   };
 }
-function barra(frac, alto, color, fondo) {
+function barra(frac, alto, color, fondo, latido = 0) {
   const f = Math.max(0, Math.min(1, frac));
-  return { alto, svg: (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="${alto}" rx="${alto / 2}" fill="${fondo}"/>${f > 0 ? `<rect x="${x}" y="${y}" width="${Math.max(alto, w * f)}" height="${alto}" rx="${alto / 2}" fill="${color}"/>` : ""}` };
+  // latido (0–1): un anillo que sale de la punta y se desvanece (solo en las tarjetas animadas).
+  const anillo = (x, y, w) => { if (!latido || f <= 0) return ""; const cx = x + Math.max(alto, w * f) - alto / 2, cy = y + alto / 2;
+    return `<circle cx="${cx}" cy="${cy}" r="${alto / 2 + alto * 1.6 * latido}" fill="none" stroke="${color}" stroke-width="${alto * .22}" opacity="${(1 - latido).toFixed(3)}"/>`; };
+  return { alto, svg: (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="${alto}" rx="${alto / 2}" fill="${fondo}"/>${f > 0 ? `<rect x="${x}" y="${y}" width="${Math.max(alto, w * f)}" height="${alto}" rx="${alto / 2}" fill="${color}"/>` : ""}${anillo(x, y, w)}` };
 }
 // Pie: marca a la izquierda; CTA (o dominio) a la derecha.
 function pie(k, { color, cta, ctaFondo, ctaTexto }) {
@@ -176,6 +182,19 @@ function contexto(d, extra) {
 }
 const nResp = d => `${miles(d.respuestas)} ${d.respuestas === 1 ? "respuesta" : "respuestas"}`;
 const corteTxt = d => (d.corte ? `corte ${fecha(d.corte)}` : "");
+
+// ---------- Animación ----------
+// a = { t: avance 0–1, l: latido 0–1 }. FINAL es la tarjeta quieta, igual al PNG.
+const FINAL = { t: 1, l: 0 };
+export const ANIMADAS = ["P07"];
+// Guion de cuadros: pausa con la barra vacía, llenado con freno, latido en la punta y una pausa larga con el dato final.
+function guion() {
+  const c = [{ t: 0, l: 0, ms: 500 }];
+  for (let i = 1; i <= 24; i++) c.push({ t: i / 24, l: 0, ms: 50 });
+  for (let i = 1; i <= 10; i++) c.push({ t: 1, l: i / 10, ms: 50 });
+  c.push({ t: 1, l: 0, ms: 2800 });
+  return c;
+}
 
 // ---------- Plantillas ----------
 // Cada una devuelve { fondo, arriba: [], centro: [], abajo: [] } en unidades de una composición de 1080 px × k.
@@ -278,15 +297,16 @@ const P = {
     };
   },
   // P07 — Meta colectiva: el mínimo de respuestas como objetivo compartido.
-  P07(d, k, w) {
-    const faltan = d.faltan;
+  // Animada: la barra se llena hasta donde va, el contador sube y la punta late. «Faltan N» queda fijo (el dato real).
+  P07(d, k, w, a = FINAL) {
+    const faltan = d.faltan, e = 1 - (1 - a.t) ** 3, van = Math.round(d.respuestas * e);
     return {
       fondo: T.negro,
       arriba: [texto(contexto(d, "Consulta anónima"), { px: 30 * k, minPx: 22 * k, max: w, lineas: 2, familia: T.mono, color: T.suaveOscuro })],
       centro: [
         texto(`Faltan ${miles(faltan)} ${faltan === 1 ? "respuesta" : "respuestas"} para conocer el resultado.`, { px: 96 * k, minPx: 60 * k, max: w, lineas: 4, peso: 900, color: T.blanco, lh: 1.02, track: -2 * k }),
-        hueco(44 * k), barra(d.respuestas / d.minimo, 28 * k, T.naranja, T.pista), hueco(16 * k),
-        { alto: 40 * k, svg: (x, y, w2) => `<text x="${x}" y="${y + 30 * k}" font-family="${T.mono}" font-size="${28 * k}" fill="${T.suaveOscuro}">${miles(d.respuestas)} de ${miles(d.minimo)}</text><text x="${x + w2}" y="${y + 30 * k}" text-anchor="end" font-family="${T.mono}" font-size="${28 * k}" fill="${T.suaveOscuro}">mínimo para publicar</text>` },
+        hueco(44 * k), barra(d.respuestas / d.minimo * e, 28 * k, T.naranja, T.pista, a.l), hueco(16 * k),
+        { alto: 40 * k, svg: (x, y, w2) => `<text x="${x}" y="${y + 30 * k}" font-family="${T.mono}" font-size="${28 * k}" fill="${T.suaveOscuro}">${miles(van)} de ${miles(d.minimo)}</text><text x="${x + w2}" y="${y + 30 * k}" text-anchor="end" font-family="${T.mono}" font-size="${28 * k}" fill="${T.suaveOscuro}">mínimo para publicar</text>` },
         hueco(44 * k), texto(d.pregunta, { px: 46 * k, minPx: 32 * k, max: w, lineas: 3, peso: 700, color: T.blanco, lh: 1.18 }),
       ],
       abajo: [pie(k, { color: T.blanco, cta: "Sumá tu respuesta", ctaFondo: T.naranja, ctaTexto: T.negro })],
@@ -333,11 +353,11 @@ const P = {
 };
 
 // ---------- Render ----------
-export function tarjetaSVG(d, plantilla, fmt = "cuadrado") {
+export function tarjetaSVG(d, plantilla, fmt = "cuadrado", a = FINAL) {
   const F = FORMATOS[fmt], c = caja(fmt);
   // Si la plantilla pide datos que no hay, se cae a la invitación en lugar de inventar.
   if (!elegibles(d).includes(plantilla)) plantilla = elegibles(d)[0];
-  const p = P[plantilla](d, c.k, c.w);
+  const p = P[plantilla](d, c.k, c.w, a);
   const arriba = apilar(p.arriba, c.x, c.y, c.w);
   const altoAbajo = altoDe(p.abajo), yAbajo = c.y + c.h - altoAbajo;
   // El centro se ubica en el espacio libre; si no entra, se achica todo el bloque (nunca se pierde el pie).
@@ -349,6 +369,24 @@ export function tarjetaSVG(d, plantilla, fmt = "cuadrado") {
   if (fmt === "og") fondo += `<text x="${F.w - 40}" y="${F.h - 36}" text-anchor="end" font-family="${T.mono}" font-size="20" fill="${p.fondo === T.negro ? T.suaveOscuro : T.suaveClaro}">${T.dominio}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${F.w}" height="${F.h}" viewBox="0 0 ${F.w} ${F.h}" data-plantilla="${plantilla}">${fondo}${arriba.svg}` +
     `<g transform="translate(${c.x} ${yC}) scale(${esc_})">${centro.svg}</g>${apilar(p.abajo, c.x, yAbajo, c.w).svg}</svg>`;
+}
+
+// GIF animado (solo plantillas en ANIMADAS). lado: ancho en píxeles; el alto sigue la proporción del formato.
+export async function tarjetaGIF(d, plantilla, fmt = "cuadrado", lado = 720) {
+  if (!elegibles(d).includes(plantilla) || !ANIMADAS.includes(plantilla)) return null;
+  const { codificarGIF } = await import("./gif.js");
+  const F = FORMATOS[fmt], w = lado, h = Math.round(lado * F.h / F.w);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const cx = cv.getContext("2d", { willReadFrequently: true }), cuadros = [];
+  for (const q of guion()) {
+    const img = await cargar(tarjetaSVG(d, plantilla, fmt, q));
+    cx.drawImage(img, 0, 0, w, h);
+    cuadros.push({ data: cx.getImageData(0, 0, w, h).data, ms: q.ms });
+  }
+  return new Blob([codificarGIF(cuadros, w, h)], { type: "image/gif" });
+}
+function cargar(svg) {
+  return new Promise((ok, mal) => { const img = new Image(); img.onload = () => ok(img); img.onerror = mal; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
 }
 
 // PNG desde el SVG (para descargar o compartir como archivo). Solo en el navegador.
