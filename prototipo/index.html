@@ -17,6 +17,13 @@
 <script>
   // Links viejos de la demo (pulso.uno/?r=CÓDIGO o ?e=ID) siguen funcionando.
   if (/[?&](r|e)=/.test(location.search)) location.replace("/encuestas" + location.search + location.hash);
+  // Visita a la landing: una por navegador y por día, sin nada de la persona (la ve el equipo en el panel)
+  (() => {
+    if (window.top !== window || !/pulso\.uno$/.test(location.hostname)) return;
+    const dia = new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10), k = "pulso.visita.l.";
+    try { if (localStorage.getItem(k) === dia) return; localStorage.setItem(k, dia); } catch (e) { /* sin almacenamiento: cuenta igual */ }
+    fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "visita", t: "l" }), keepalive: true }).catch(() => {});
+  })();
   // Aparición al hacer scroll: se activa acá para que el contenido no parpadee antes de esconderse.
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("revela");
 </script>

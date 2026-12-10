@@ -56,10 +56,25 @@ export async function GET(request) {
   } catch (e) { return errorBase(e); }
 }
 
+// Visita a una página pública: la encuesta («e»), sus resultados («r»), la página de una organización («o») o la
+// landing («l»). Solo se suma si la página existe; nunca falla para quien navega.
+async function visita(b) {
+  try {
+    const c = String(b.c || "").toUpperCase(), o = String(b.o || "").toLowerCase();
+    let clave = null;
+    if ((b.t === "e" || b.t === "r") && CODIGO.test(c)) { const f = await db.encuestaPorCodigo(c); if (f && f.estado !== "borrador") clave = b.t + ":" + f.id; }
+    else if (b.t === "o" && SLUG.test(o)) { const org = await db.organizacionPorSlug(o); if (org) clave = "o:" + org.id; }
+    else if (b.t === "l") clave = "landing";
+    if (clave) await db.sumarVisita(clave);
+  } catch (e) { console.error("visita", e); }
+  return json({ ok: true });
+}
+
 export async function POST(request) {
   if (!db.baseConfigurada()) return json({ error: "sin_base", mensaje: "Falta conectar la base de datos." }, 503);
   if (!esJSON(request)) return json({ error: "pedido", mensaje: "Pedido inválido." }, 415);
   let body; try { body = await request.json(); } catch { return json({ error: "pedido", mensaje: "El pedido llegó mal formado." }, 400); }
+  if (body.op === "visita") return visita(body);
   const codigo = String(body.c || "").toUpperCase();
   try {
     const fila = CODIGO.test(codigo) ? await db.encuestaPorCodigo(codigo) : null;

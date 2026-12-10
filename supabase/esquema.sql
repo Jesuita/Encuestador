@@ -158,3 +158,25 @@ alter table public.invitados    enable row level security;
 alter table public.invitaciones enable row level security;
 revoke all on public.invitados, public.invitaciones from anon, authenticated;
 grant select, insert, update, delete on public.invitados, public.invitaciones to service_role;
+
+-- ---------- Visitas ----------
+-- Cuántas personas abrieron cada página pública, por día (una por navegador y por día). No se guarda nada de quien
+-- entra: ni IP, ni navegador, ni hora. clave: «e:<encuesta>» (la encuesta), «r:<encuesta>» (sus resultados),
+-- «o:<organización>» (su página pública) o «landing» (pulso.uno).
+create table if not exists public.visitas (
+  dia   date not null,
+  clave text not null,
+  n     integer not null default 0,
+  primary key (dia, clave)
+);
+-- Suma de a una en la base, así no se pierde ninguna aunque lleguen muchas juntas.
+create or replace function public.sumar_visita(p_clave text, p_dia date)
+returns void language sql as $$
+  insert into public.visitas (dia, clave, n) values (p_dia, p_clave, 1)
+  on conflict (dia, clave) do update set n = public.visitas.n + 1
+$$;
+alter table public.visitas enable row level security;
+revoke all on public.visitas from anon, authenticated;
+revoke all on function public.sumar_visita(text, date) from public, anon, authenticated;
+grant select, insert, update, delete on public.visitas to service_role;
+grant execute on function public.sumar_visita(text, date) to service_role;

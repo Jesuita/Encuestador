@@ -713,6 +713,16 @@ html.cargando body { visibility: hidden; }
 .pub-link { padding: 18px 20px; }
 .pub-link p { margin: 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
 .pub-quienes p + p { margin-top: 12px; }
+/* Visitas, en Campo y cuotas */
+.vis-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 6px 0 16px; }
+.vis-k { display: grid; gap: 2px; padding: 12px 14px; border-radius: 10px; background: var(--bg); }
+.vis-k b { font-family: var(--display); font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.vis-k span { font-size: 13px; color: var(--muted); }
+.vis-k small { font-size: 12px; color: var(--accent); }
+.vis-dias { display: flex; align-items: flex-end; gap: 4px; height: 64px; }
+.vis-dias i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .8; }
+.vis-dias i:last-child { opacity: 1; }
+.vis-ej { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--faint); margin-top: 4px; }
 #quienes { scroll-margin-top: 24px; }
 .pub-trust { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .pub-trust div { padding: 16px; border-radius: 12px; background: var(--soft2, var(--accent-soft)); }
@@ -1081,6 +1091,15 @@ function pulso(BOOT) {
 const MODO = BOOT.modo, REMOTO = !!BOOT.remoto, PUBLICO = ["portada", "encuesta", "resultados"].includes(BOOT.modo);
 // Panel conectado a la base: Resultados y Campo muestran las respuestas reales, nunca datos inventados.
 const REAL = REMOTO && !PUBLICO;
+// Visitas: la página avisa una vez por día y por navegador (no se guarda nada de la persona). La vista previa del
+// panel, dentro de un iframe, no cuenta.
+const diaAR = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10);
+function contarVisita(t, d) {
+  if (!REMOTO || window.top !== window) return;
+  const k = "pulso.visita." + t + "." + (d.c || d.o || "");
+  try { if (localStorage.getItem(k) === diaAR()) return; localStorage.setItem(k, diaAR()); } catch (e) { /* sin almacenamiento: cuenta igual */ }
+  fetch("/api/publico", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "visita", t, ...d }), keepalive: true }).catch(() => {});
+}
 const REVISAR_OK = BOOT.revisar !== false; // la base ya tiene la columna para marcar respuestas
 // Organización (cliente) en uso: en el panel, la elegida arriba; en las páginas públicas, la de la encuesta.
 const ORG = BOOT.org || null, ORGS = BOOT.organizaciones || [];
@@ -1633,6 +1652,20 @@ function prepararReal() {
   if (!R.barrio) state.barrio = "all"; if (!R.edad) state.edad = "all"; if (!R.sexo) state.sexo = "all";
   return tablero && hay;
 }
+// Visitas de la encuesta elegida y de las páginas públicas, con los últimos 14 días
+function pintarVisitas(sec, sid, resp) {
+  let card = $("#visitas-card");
+  if (!card) { sec.querySelector(".grid").insertAdjacentHTML("afterbegin", '<div class="card c12" id="visitas-card"></div>'); card = $("#visitas-card"); }
+  const V = BOOT.visitas || {}, hoy = diaAR(), suma = o => Object.values(o || {}).reduce((a, n) => a + n, 0);
+  // Las visitas se cuentan desde que existe el contador: si hay más respuestas que visitas, el porcentaje no dice nada
+  const e = V["e:" + sid] || {}, ve = suma(e), desde = Object.keys(e).sort()[0], pct = ve && ve >= resp ? Math.round(100 * resp / ve) + "% de los que la abrieron" : desde ? "visitas contadas desde el " + fdate(desde) : "";
+  const dias = [...Array(14)].map((_, i) => new Date(Date.parse(hoy) - (13 - i) * 864e5).toISOString().slice(0, 10)), max = Math.max(1, ...dias.map(d => e[d] || 0));
+  const kpi = (n, l, s) => `<div class="vis-k"><b>${fmt(n)}</b><span>${l}</span>${s ? `<small>${s}</small>` : ""}</div>`;
+  card.innerHTML = `<div class="cardhead"><h2>Visitas</h2><span class="hint">Una por persona y por día. No se guarda nada de quien entra.</span></div>
+    <div class="vis-kpis">${kpi(ve, "abrieron la encuesta", e[hoy] ? fmt(e[hoy]) + " hoy" : "ninguna hoy")}${kpi(resp, "respondieron", pct)}${kpi(suma(V["r:" + sid]), "vieron los resultados")}${ORG ? kpi(suma(V["o:" + ORG.id]), "visitaron la página pública") : ""}${kpi(suma(V.landing), "visitaron pulso.uno")}</div>
+    <div class="vis-dias" role="img" aria-label="Visitas a la encuesta en los últimos 14 días">${dias.map(d => `<i style="height:${Math.max(3, Math.round(100 * (e[d] || 0) / max))}%" data-tip="${fdate(d)}: ${fmt(e[d] || 0)} ${(e[d] || 0) === 1 ? "visita" : "visitas"}"></i>`).join("")}</div>
+    <div class="vis-ej"><span>${fdate(dias[0])}</span><span>Hoy</span></div>`;
+}
 function renderCampoReal() {
   const sec = $("#v-campo"), h1 = sec.querySelector(".pagehead h1"), p = sec.querySelector(".pagehead p"), grid = sec.querySelector(".grid");
   let selW = $("#c-wave");
@@ -1650,6 +1683,7 @@ function renderCampoReal() {
   h1.textContent = "Campo y cuotas"; p.textContent = "Avance de la muestra contra las cuotas por barrio y edad, canales de respuesta y respuestas que quedaron para revisar.";
   const all = DATA.filter(r => r.w === state.wave), ok = all.filter(r => !r.flag);
   grid.hidden = false;
+  pintarVisitas(sec, wv.sid, all.length);
   vacioReal(sec, all.length ? "" : "Esta encuesta todavía no tiene respuestas.");
   let full = 0, behind = 0, cells = 0;
   const qcard = $("#quotas").closest(".card");
@@ -4221,6 +4255,7 @@ function renderPortada(d) {
     </div></section>${quienesHTML(ap)}${pieHTML()}${p && p.fondo === "satelite" && satelite() ? '<p class="pub-sat-cred">Imagen satelital: Sentinel-2 cloudless 2016 de EOX (s2maps.eu), con datos modificados de Copernicus Sentinel, CC BY 4.0. Barrios: © colaboradores de OpenStreetMap.</p>' : ""}`, true);
   if (p && p.efectos) efectosPortada();
   if (p && conMapa(p.fondo)) mapaVivo();
+  if (!global && ORG) contarVisita("o", { o: ORG.slug });
   if (location.hash === "#resultados") $("#resultados")?.scrollIntoView();
 }
 function renderResultadosPublicos(d) {
@@ -4230,6 +4265,7 @@ function renderResultadosPublicos(d) {
     marcoPublico(`${cabeceraPublica()}<section class="pub-hero sm"><a class="pub-back" href="${inicioPub()}">← Todas las encuestas</a><h1>Resultados no disponibles</h1><p>No encontramos esta encuesta. Revisá el link.</p></section>${pieHTML()}`, true); return;
   }
   const e = d.encuesta, R = d.resultados;
+  contarVisita("r", { c: e.codigo });
   document.title = `Resultados · ${e.nombre}`;
   let cuerpo;
   if (!d.disponible) cuerpo = `<div class="card empty">${d.publicados ? `Los resultados se publican cuando haya suficientes respuestas: faltan ${fmt(d.faltan)}.` : "Los resultados de esta encuesta no están publicados."}</div>`;
@@ -4249,6 +4285,7 @@ function renderEncuestaPublica() {
   const root = $("#solo"), yaRespondio = s && (BOOT.yaRespondio || (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })());
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="${inicioPub()}">Ver encuestas abiertas</a></div>`; return; }
   document.title = s.nombre; s._conteo = BOOT.conteo || null;
+  contarVisita("e", { c: s.codigo });
   if (s.estado === "cerrada") root.innerHTML = `<div class="fin">${finCabecera(`Terminó el ${fdate(s.config.fin)}`, "Cerrada.", "Esta encuesta ya no recibe respuestas. Gracias por tu interés.")}${pieFin(s)}</div>`;
   else if (porInv(s)) invitacionPublica(root, s);
   else if (yaRespondio && s.config.unico !== false) renderYaRespondio(root, s);
@@ -4369,7 +4406,7 @@ document.documentElement.classList.remove("cargando");
       if (!r.ok) { error("No se pudo abrir el panel", (r.d && r.d.mensaje) || "Probá de nuevo en unos minutos."); return; }
       try { localStorage.setItem("pulso.org", r.d.org.id); } catch (e) { /* sin almacenamiento */ }
       if (qp.get("org")) history.replaceState(null, "", "/admin" + location.hash);
-      pulso({ modo, remoto: true, usuario: ses.usuario, legado: ses.legado, password: ses.password, correo: ses.correo, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
+      pulso({ modo, remoto: true, usuario: ses.usuario, legado: ses.legado, password: ses.password, correo: ses.correo, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio, visitas: r.d.visitas });
     } else if (modo === "encuesta") {
       const r = await pedir("/api/publico?c=" + encodeURIComponent(codigo));
       pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });

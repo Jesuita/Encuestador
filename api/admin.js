@@ -52,8 +52,10 @@ async function leer(request) {
     resp.forEach(r => (por[r.encuesta_id] ||= []).push({ id: r.id, ts: Date.parse(r.creada), canal: r.canal, a: r.a,
       ...(r.origen === "simulada" ? { sim: true } : r.origen === "prueba" ? { prueba: true } : {}), ...(r.revisar ? { rev: r.revisar } : {}), ...(r.zona ? { z: r.zona } : {}) }));
     const encuestas = filas.map(f => ({ ...f.datos, id: f.id, codigo: f.codigo, estado: f.estado, respuestas: por[f.id] || [] }));
+    // Visitas a sus páginas públicas: si fallan, el panel abre igual
+    const visitas = await db.visitasDe([...filas.flatMap(f => ["e:" + f.id, "r:" + f.id]), "o:" + org.id, "landing"]).catch(e => { console.error("visitas", e); return {}; });
     return json({ organizaciones: orgs.map(orgPublica), org: orgPublica(org), encuestas, config: org.config || null,
-      revisar: db.columnaRevisar(), vacio: !todas });
+      revisar: db.columnaRevisar(), vacio: !todas, visitas });
   } catch (e) { return fallo(e); }
 }
 
