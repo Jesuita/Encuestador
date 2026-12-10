@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catálogo de tarjetas · Pulso</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+  :root { --fondo: #0a0a0b; --tinta: #ecebe7; --suave: #9a9a94; --linea: rgba(255,255,255,.11); --naranja: #FF7918; color-scheme: dark; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+  header { padding: 40px 32px 8px; max-width: 1400px; margin: 0 auto; }
+  h1 { margin: 0; font-size: 34px; letter-spacing: -.02em; font-weight: 900; }
+  header p { color: var(--suave); max-width: 70ch; }
+  .caso { max-width: 1400px; margin: 0 auto; padding: 28px 32px 36px; border-top: 1px solid var(--linea); }
+  .caso h2 { margin: 0 0 4px; font-size: 19px; }
+  .caso .dato { color: var(--suave); font: 12.5px/1.5 Consolas, monospace; margin: 0 0 12px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; align-items: center; }
+  .chips span { color: var(--suave); font-size: 13px; margin-right: 4px; }
+  .chips button { font: inherit; font-size: 13px; color: var(--tinta); background: #1b1b1d; border: 1px solid var(--linea); border-radius: 99px; padding: 5px 12px; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--naranja); color: #101010; border-color: var(--naranja); font-weight: 700; }
+  .chips button small { opacity: .7; }
+  .formatos { display: flex; gap: 18px; align-items: flex-start; overflow-x: auto; padding-bottom: 6px; }
+  figure { margin: 0; flex: none; }
+  figure img { display: block; height: 320px; width: auto; border-radius: 6px; outline: 1px solid var(--linea); }
+  figure.og img { height: 168px; }
+  figcaption { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--suave); margin-top: 6px; }
+  figcaption a { color: var(--tinta); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .mini { display: flex; gap: 10px; align-items: center; margin-top: 10px; color: var(--suave); font-size: 12px; }
+  .mini img { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; }
+</style>
+<header>
+  <h1>Tarjetas para compartir</h1>
+  <p>Catálogo del sistema generativo. <b>Todos los datos de esta página son ficticios.</b> En cada caso se marca la plantilla que el sistema elige sola y se pueden probar las demás que esos datos permiten; las que no corresponden no aparecen. La miniatura de 96 px simula cómo se ve en WhatsApp.</p>
+</header>
+<main id="casos"></main>
+<script type="module">
+import { normalizar, elegibles, elegir, tarjetaSVG, svgAPNG, FORMATOS, PLANTILLAS } from "./tarjetas.js";
+
+const hoy = new Date().toISOString();
+const ops = (...xs) => xs.map(([label, n]) => ({ label, n }));
+const CASOS = [
+  { titulo: "Opción múltiple con resultados", e: { pregunta: "¿Cuál es el principal problema de tu barrio?", lugar: "Barrio Alberdi", publicable: true, respuestas: 412, minimo: 20,
+      opciones: ops(["Inseguridad", 194], ["Calles", 115], ["Limpieza", 66], ["Iluminación", 22], ["Transporte", 10], ["Ruidos", 5]), corte: hoy } },
+  { titulo: "Binaria pareja", e: { pregunta: "¿Hay que hacer peatonal el centro?", lugar: "Ciudad", publicable: true, respuestas: 300, minimo: 20, modo: "binaria", opciones: ops(["Sí", 153], ["No", 147]), corte: hoy } },
+  { titulo: "Binaria no pareja", e: { pregunta: "¿Participarías de un presupuesto participativo?", lugar: "Barrio Güemes", publicable: true, respuestas: 220, minimo: 20, modo: "binaria", opciones: ops(["Sí", 128], ["No", 92]), corte: hoy } },
+  { titulo: "Falta llegar al mínimo", e: { pregunta: "¿Cómo calificás el estado de las calles de tu barrio?", lugar: "Barrio Alberdi", publicable: true, respuestas: 62, minimo: 100, opciones: ops(["Bueno", 20], ["Malo", 42]) } },
+  { titulo: "Recién respondió, sin resultados todavía", e: { pregunta: "¿Te sentís seguro caminando de noche por tu barrio?", lugar: "Barrio San Vicente", publicable: true, respuestas: 8, minimo: 20, respondio: true } },
+  { titulo: "Resultados restringidos (la encuesta no los publica)", e: { pregunta: "¿Cómo evaluás la gestión del intendente?", lugar: "Ciudad", publicable: false, respuestas: 950, minimo: 20, opciones: ops(["Buena", 400], ["Mala", 550]) } },
+  { titulo: "Consulta cerrada con resultados", e: { pregunta: "¿Cuál debería ser la prioridad del municipio?", lugar: "Ciudad", estado: "cerrada", publicable: true, respuestas: 12847, minimo: 20,
+      opciones: ops(["Seguridad", 4625], ["Calles y veredas", 3597], ["Salud", 2441], ["Limpieza", 1413], ["Transporte", 771]), corte: hoy } },
+  { titulo: "Textos largos y selección múltiple", e: { pregunta: "Pensando en los próximos dos años, ¿cuáles de estos servicios municipales deberían recibir más presupuesto para mejorar la vida cotidiana en tu barrio?", lugar: "Barrio Parque Capital Sur", publicable: true, respuestas: 1830, minimo: 20, modo: "multiple",
+      opciones: ops(["Mantenimiento de calles, veredas y desagües pluviales", 1100], ["Centros de salud barriales con guardia", 870], ["Iluminación y cámaras de seguridad", 640], ["Transporte urbano nocturno", 300]), corte: hoy } },
+  { titulo: "Extremos: 100% y 0%", e: { pregunta: "¿Querés más espacios verdes?", lugar: "Barrio Centro", publicable: true, respuestas: 40, minimo: 20, modo: "binaria", opciones: ops(["Sí", 40], ["No", 0]), corte: hoy } },
+];
+
+const $casos = document.getElementById("casos");
+CASOS.forEach((c, i) => {
+  const d = normalizar(c.e), ok = elegibles(d), auto = elegir(d);
+  const sec = document.createElement("section");
+  sec.className = "caso";
+  sec.innerHTML = `<h2>${i + 1}. ${c.titulo}</h2>
+    <p class="dato">${d.respuestas} respuestas · mínimo ${d.minimo} · ${d.resultados ? "resultados publicables" : "sin resultados publicables"} · ${d.abierta ? "abierta" : "cerrada"}${d.respondio ? " · ya respondió" : ""}</p>
+    <div class="chips"><span>Plantilla:</span>${ok.map(p => `<button type="button" data-p="${p}" aria-pressed="${p === auto}">${p} · ${PLANTILLAS[p]}${p === auto ? " <small>(automática)</small>" : ""}</button>`).join("")}</div>
+    <div class="formatos"></div><div class="mini"></div>`;
+  $casos.append(sec);
+  const pintar = p => {
+    sec.querySelectorAll("[data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === p));
+    const urls = {};
+    sec.querySelector(".formatos").innerHTML = Object.entries(FORMATOS).map(([f, F]) => {
+      const svg = tarjetaSVG(d, p, f); urls[f] = svg;
+      return `<figure class="${f}"><img alt="${PLANTILLAS[p]}, formato ${F.nombre}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}"><figcaption><span>${F.nombre} · ${F.w}×${F.h}</span><a data-png="${f}">PNG</a></figcaption></figure>`;
+    }).join("");
+    sec.querySelector(".mini").innerHTML = `<img alt="" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(urls.og)}" style="object-position:center"><span>Miniatura de WhatsApp (recorte cuadrado del formato OG)</span>`;
+    sec.querySelectorAll("[data-png]").forEach(a => a.onclick = async () => {
+      const b = await svgAPNG(urls[a.dataset.png]); const u = URL.createObjectURL(b);
+      Object.assign(document.createElement("a"), { href: u, download: `pulso-${p}-${a.dataset.png}.png` }).click(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+    });
+  };
+  sec.querySelectorAll("[data-p]").forEach(b => b.onclick = () => pintar(b.dataset.p));
+  pintar(auto);
+});
+</script>
+</html>
