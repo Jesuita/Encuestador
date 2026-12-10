@@ -1826,7 +1826,7 @@ const syncPendiente = () => REMOTO && !PUBLICO && (SYNC_T !== null || SYNC_ON ||
 // ---------- Imagen para compartir el link (WhatsApp, redes) ----------
 // La dibuja el panel con el nombre de la encuesta y la guarda en el sitio. s.og es su versión: cambia si
 // cambian el nombre, la duración o el estado, y así WhatsApp y las redes no muestran una vieja.
-const OG_VER = "1";
+const OG_VER = "2";
 function ogFirma(s) {
   const nq = allQ(s).length, txt = [OG_VER, s.nombre || "", nq, s.estado === "cerrada" ? 1 : 0].join("|");
   let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 + txt.charCodeAt(i)) >>> 0;
@@ -1851,27 +1851,34 @@ async function dibujarOG(s) {
   luz.addColorStop(0, "rgba(255,255,255,.14)"); luz.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = luz; g.fillRect(0, 0, W, H);
   g.textAlign = "center"; g.textBaseline = "alphabetic";
+  // Todo lo que se lee va en el cuadrado del medio (de 330 a 870): WhatsApp muestra la miniatura recortada a
+  // ese cuadrado, y en la vista grande queda como un afiche centrado.
+  const ANCHO = 540, X0 = (W - ANCHO) / 2, X1 = X0 + ANCHO;
   // Marca arriba
   g.fillStyle = TINTA; g.font = "800 30px Archivo"; if ("letterSpacing" in g) g.letterSpacing = "6px";
-  g.fillText("PULSO", W / 2 + 3, 96);
+  g.fillText("PULSO", W / 2 + 3, 90);
   if ("letterSpacing" in g) g.letterSpacing = "0px";
-  // Nombre de la encuesta: centrado (WhatsApp recorta la miniatura al cuadrado del medio), hasta 3 líneas
+  // Nombre de la encuesta: hasta 4 líneas, lo más grande que entre
   const nombre = (s.nombre || "Encuesta").trim();
-  let tam = 96, lineas = [];
-  for (; tam >= 50; tam -= 4) { g.font = `800 ${tam}px Archivo`; lineas = partirLineas(g, nombre, W - 180); if (lineas.length <= 3) break; }
-  if (lineas.length > 3) { lineas = lineas.slice(0, 3); while (g.measureText(lineas[2] + "…").width > W - 180 && lineas[2].includes(" ")) lineas[2] = lineas[2].replace(/ [^ ]*$/, ""); lineas[2] += "…"; }
-  const alto = tam * 1.04, medio = 300, y0 = medio - (lineas.length - 1) * alto / 2 + tam * .34;
+  let tam = 84, lineas = [];
+  for (; tam >= 44; tam -= 4) { g.font = `800 ${tam}px Archivo`; lineas = partirLineas(g, nombre, ANCHO); if (lineas.length <= 4 && lineas.length * tam * 1.02 <= 300 && lineas.every(l => g.measureText(l).width <= ANCHO)) break; }
+  if (lineas.length > 4) { lineas = lineas.slice(0, 4); while (g.measureText(lineas[3] + "…").width > ANCHO && lineas[3].includes(" ")) lineas[3] = lineas[3].replace(/ [^ ]*$/, ""); lineas[3] += "…"; }
+  const alto = tam * 1.02, medio = 268, y0 = medio - (lineas.length - 1) * alto / 2 + tam * .34;
   g.fillStyle = TINTA; lineas.forEach((l, i) => g.fillText(l, W / 2, y0 + i * alto));
-  // Línea de pulso naranja con un latido en el medio
-  const yl = 492; g.strokeStyle = NARANJA; g.lineWidth = 6; g.lineCap = "round"; g.lineJoin = "round";
-  g.beginPath(); g.moveTo(220, yl);
-  [[560, 0], [578, -10], [592, 0], [606, 0], [620, -62], [636, 46], [652, -24], [664, 0], [682, 0], [694, -8], [706, 0]].forEach(([x, dy]) => g.lineTo(x, yl + dy));
-  g.lineTo(970, yl); g.stroke();
-  g.fillStyle = NARANJA; g.beginPath(); g.arc(980, yl, 11, 0, Math.PI * 2); g.fill();
+  // Línea de pulso naranja: el latido en el medio y, tenue, sigue hasta los bordes para la vista grande
+  const yl = 500; g.lineCap = "round"; g.lineJoin = "round";
+  g.strokeStyle = "rgba(255,122,26,.28)"; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(40, yl); g.lineTo(X0, yl); g.moveTo(X1, yl); g.lineTo(W - 40, yl); g.stroke();
+  g.strokeStyle = NARANJA; g.lineWidth = 6;
+  g.beginPath(); g.moveTo(X0, yl);
+  [[540, 0], [556, -10], [570, 0], [584, 0], [598, -64], [614, 32], [630, -20], [642, 0], [660, 0], [672, -8], [684, 0]].forEach(([x, dy]) => g.lineTo(x, yl + dy));
+  g.lineTo(X1, yl); g.stroke();
   // Pie: anónima, cuánto lleva y dónde se responde
   const min = Math.max(1, Math.round(allQ(s).length * .3));
   g.fillStyle = SUAVE; g.font = "500 26px 'IBM Plex Mono', monospace";
-  g.fillText(s.estado === "cerrada" ? "Encuesta cerrada · pulso.uno" : `Encuesta anónima · ${min === 1 ? "1 minuto" : `${min} minutos`} · pulso.uno`, W / 2, 572);
+  g.fillText(s.estado === "cerrada" ? "Encuesta cerrada" : `Anónima · ${min === 1 ? "1 minuto" : `${min} minutos`}`, W / 2, 576);
+  g.font = "500 22px 'IBM Plex Mono', monospace"; g.fillStyle = "#6f6f6a";
+  g.fillText("pulso.uno", W / 2, 608);
   return c.toDataURL("image/jpeg", .86);
 }
 let OG_ON = false;
