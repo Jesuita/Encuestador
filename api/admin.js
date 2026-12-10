@@ -73,8 +73,14 @@ async function escribirOps(request) {
         if (!ID.test(e.id || "") || !ESTADOS.has(e.estado) || (e.codigo && !CODIGO.test(e.codigo))) return json({ error: "datos", mensaje: "Una encuesta tiene datos inválidos." }, 400);
         if (await deOtra(e.id)) return json({ error: "permiso", mensaje: "Esa encuesta es de otra organización." }, 403);
         const { respuestas, ...datos } = e; limpiarFotos(datos);
+        // Quién puede responder se elige en borrador: publicada, se conserva lo que tenía
+        const antes = propias.get(e.id);
+        if (antes && antes.estado && antes.estado !== "borrador" && datos.config) {
+          const previo = antes.datos && antes.datos.config && antes.datos.config.acceso;
+          if (previo) datos.config.acceso = previo; else delete datos.config.acceso;
+        }
         await db.guardarEncuesta({ id: e.id, org_id: org.id, codigo: e.codigo || null, estado: e.estado, datos });
-        propias.set(e.id, { id: e.id, datos });
+        propias.set(e.id, { id: e.id, estado: e.estado, datos });
       } else if (op.op === "borrar") {
         if (ID.test(op.id || "") && propias.has(op.id)) { await db.borrarEncuesta(op.id); propias.delete(op.id); }
       } else if (op.op === "respuestas") {

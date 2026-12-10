@@ -3127,10 +3127,11 @@ function configHTML(s) {
       ${chk("ponderar", c.ponderar, "Ponderar resultados según el censo")}
     </fieldset>
     <fieldset><legend>Quién puede responder</legend>
-      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="abierta" ${porInv(s) ? "" : "checked"}>Abierta: cualquiera con el link</label>
+      ${s.estado !== "borrador" ? `<div class="hint"><b>Se elige antes de publicar.</b> Cambiarlo en plena encuesta dejaría sin efecto el link que ya circula o mezclaría respuestas abiertas con invitadas. Si necesitás la otra forma, duplicá la encuesta.</div>` : ""}
+      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="abierta" ${porInv(s) ? "" : "checked"} ${s.estado !== "borrador" ? "disabled" : ""}>Abierta: cualquiera con el link</label>
       <div class="hint">Para sondeos masivos por redes o WhatsApp. Cada dispositivo responde una vez, pero con otro dispositivo se puede esquivar.</div>
-      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="invitacion" ${porInv(s) ? "checked" : ""}>Por invitación: solo con un link personal</label>
-      <div class="hint">Cada persona recibe su propio link, que sirve una sola vez. La respuesta se guarda sin el link: nadie puede saber qué contestó cada uno. ${s.estado === "borrador" ? "Al publicarla, generás los links o los mandás por correo." : `Los links se generan en <button class="linkbtn" type="button" data-act="link" data-id="${s.id}">Invitaciones</button>.`}</div>
+      <label class="toggle"><input type="radio" name="acc-${s.id}" data-cfg="acceso" value="invitacion" ${porInv(s) ? "checked" : ""} ${s.estado !== "borrador" ? "disabled" : ""}>Por invitación: solo con un link personal</label>
+      <div class="hint">Cada persona recibe su propio link, que sirve una sola vez. La respuesta se guarda sin el link: nadie puede saber qué contestó cada uno. ${s.estado === "borrador" ? "Al publicarla, generás los links o los mandás por correo." : porInv(s) ? `Los links se generan en <button class="linkbtn" type="button" data-act="link" data-id="${s.id}">Invitaciones</button>.` : ""}</div>
     </fieldset>
     <fieldset><legend>Respuestas repetidas y sospechosas</legend>
       ${chk("residencia", !!c.residencia, `Preguntar al empezar si vive en ${esc(nombreMuni())}`)}
