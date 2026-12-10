@@ -1858,7 +1858,8 @@ function qHTML(qq, A, pfx) {
   }
   if (qq.tipo === "mapa") {
     const val = v && v.b ? v : null;
-    const g = BARRIOS.filter(b => b.path).map(b => `<path d="${b.path}" data-b="${b.id}" class="qm-b${val && val.b === b.id ? " on" : ""}" fill-rule="evenodd"><title>${esc(b.name)}</title></path>`).join("") + (val ? `<circle cx="${val.x}" cy="${val.y}" r="7" class="qm-pin"/>` : "");
+    // <${"title"}> armado así a propósito: una etiqueta de título suelta en el HTML de la página la toma WhatsApp como título del link.
+    const g = BARRIOS.filter(b => b.path).map(b => `<path d="${b.path}" data-b="${b.id}" class="qm-b${val && val.b === b.id ? " on" : ""}" fill-rule="evenodd"><${"title"}>${esc(b.name)}</${"title"}></path>`).join("") + (val ? `<circle cx="${val.x}" cy="${val.y}" r="7" class="qm-pin"/>` : "");
     return `<div class="q" data-qid="${qq.id}">${titulo}<div class="q-h">Tocá el mapa para marcar el lugar.</div><div class="qmap" data-map="${id}">${svgEl(MAPA.w, MAPA.h, g, "Mapa de barrios para marcar un lugar")}</div><div class="qm-sel hint" id="${id}-sel">${val ? `Marcaste un lugar en ${esc((BMAP[val.b] || {}).name || "el mapa")}.` : "Todavía no marcaste ningún lugar."}</div><input type="hidden" id="${id}" value="${val ? esc(JSON.stringify(val)) : ""}">${miss}</div>`;
   }
   if (qq.tipo === "reparto") {
@@ -2531,7 +2532,7 @@ function invitacionesModal(s, fresh) {
     if (!nuevos || !window.pulsoQR) { toast("Esperá un segundo: se está cargando el generador de QR."); cargarQR().catch(() => {}); return; }
     const w = open("", "_blank"); if (!w) { toast("El navegador bloqueó la ventana. Permití ventanas emergentes para este sitio."); return; }
     const tarjetas = nuevos.map((l, i) => `<div class="t"><div class="q">${pulsoQR.svg(l)}</div><b>${esc(s.nombre)}</b><p>Escaneá el código para responder. Es anónima y este código sirve una sola vez.</p><small>N.º ${i + 1}</small></div>`).join("");
-    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Invitaciones · ${esc(s.nombre)}</title><style>
+    w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><${"title"}>Invitaciones · ${esc(s.nombre)}</${"title"}><style>
       body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#1c1c1a}.g{display:grid;grid-template-columns:repeat(3,1fr)}
       .t{border:1px dashed #bbb;padding:14px;text-align:center;break-inside:avoid;page-break-inside:avoid}.q svg{width:120px;height:120px}
       b{display:block;font-size:13px;margin:6px 0 4px}p{font-size:11px;margin:0 0 4px;color:#444}small{font-size:10px;color:#888}
