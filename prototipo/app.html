@@ -326,6 +326,9 @@ span.ch-foto { background: none; }
 .hint { font-size: 12px; color: var(--muted); }
 .warn-text { color: var(--warn); font-weight: 600; }
 .calc { font-family: var(--mono); font-size: 12px; background: var(--bg); border-radius: 6px; padding: 8px 10px; color: var(--fg); }
+.ayuda { border: 1px solid var(--warn); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+.ayuda p { margin: 0; font-size: 12.5px; }
+.ayuda-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 #modal { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px; }
 .modal-card { background: var(--surface); border-radius: 12px; padding: 20px; width: min(580px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 50px rgb(0 0 0 / .3); }
 .modal-card h2 { font-size: 18px; }
@@ -3101,6 +3104,24 @@ function qcHTML(qq, n, qi, len) {
         <button class="iconbtn" type="button" data-act="q-up" ${qi === 0 ? "disabled" : ""} aria-label="Subir pregunta">↑</button><button class="iconbtn" type="button" data-act="q-down" ${qi === len - 1 ? "disabled" : ""} aria-label="Bajar pregunta">↓</button><button class="iconbtn" type="button" data-act="q-dup">Duplicar</button><button class="iconbtn danger" type="button" data-act="q-del">Eliminar</button></div>
     </div>`;
 }
+// Días de campo contando el primero y el último (0 si faltan fechas o están al revés).
+function diasCampo(c) {
+  const a = Date.parse(c.inicio), b = Date.parse(c.fin);
+  return isFinite(a) && isFinite(b) && b >= a ? Math.round((b - a) / 864e5) + 1 : 0;
+}
+// Cuando las cuotas quedan con menos de 10 casos por celda: qué pasa y cómo arreglarlo con un toque.
+function cuotasAyuda(active, cells, objetivo, dias, ponderar) {
+  const meta = Math.ceil(cells * 10 / 50) * 50;
+  const quitar = active.length > 1 ? active.filter(d => objetivo / (cells / d[2]) >= 10) : [];
+  const btnQuitar = quitar.map(([k, label, cnt]) => `<button class="btn sm" type="button" data-act="cuota-off" data-k="${k}">Quitar la cuota de ${label} · ≈ ${fmt(Math.round(objetivo / (cells / cnt)))} por celda</button>`).join("");
+  const btnSubir = `<button class="btn sm" type="button" data-act="objetivo-subir" data-n="${meta}">Subir a ${fmt(meta)} casos${dias > 0 ? ` · ≈ ${fmt(Math.ceil(meta / dias))} por día` : ""}</button>`;
+  return `<div class="ayuda" role="note">
+      <p class="warn-text">▲ Menos de 10 casos por celda</p>
+      <p>No es un error y se puede publicar igual. Pero hay combinaciones (por ejemplo, varones de 65 o más de un barrio chico) que van a quedar con 2 o 3 casos: cuesta completarlas y, al ponderar, una sola respuesta mueve mucho su resultado.</p>
+      <p>${quitar.length ? `Con menos cuotas cada grupo queda más grande${ponderar ? "; la ponderación por censo sigue corrigiendo barrio, sexo y edad" : ""}. O subí la muestra:` : "Para que cada grupo tenga 10 casos, subí la muestra:"}</p>
+      <div class="ayuda-acc">${btnQuitar}${btnSubir}</div>
+    </div>`;
+}
 function configHTML(s) {
   const c = s.config;
   const has = k => allQ(s).some(x => x.perfil === k);
@@ -3108,12 +3129,13 @@ function configHTML(s) {
   const active = DIMS.filter(([k]) => c.cuotas[k] && has(k));
   const cells = active.reduce((a, d) => a * d[2], 1);
   const moe = c.objetivo > 0 ? 1.96 * Math.sqrt(.25 * 1.25 / c.objetivo) : 0;
+  const dias = diasCampo(c);
   const chk = (key, on, label, dis) => `<label class="toggle"><input type="checkbox" data-cfg="${key}" ${on ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`;
   return `<div class="cfg">
     <fieldset><legend>Muestra y fechas</legend>
       <label class="field">Casos objetivo<input type="number" min="50" step="50" data-cfg="objetivo" value="${c.objetivo}"></label>
       <div class="cfg2"><label class="field">Inicio<input type="date" data-cfg="inicio" value="${c.inicio}"></label><label class="field">Fin<input type="date" data-cfg="fin" value="${c.fin}"></label></div>
-      <div class="calc">Margen de error estimado: ±${pts(moe)} pts (95%, efecto de diseño 1,25)</div>
+      <div class="calc">Margen de error estimado: ±${pts(moe)} pts (95%, efecto de diseño 1,25)${dias > 0 && c.objetivo > 0 ? `<br>${dias} ${dias === 1 ? "día" : "días"} de campo · ≈ ${fmt(Math.ceil(c.objetivo / dias))} respuestas por día` : ""}</div>
     </fieldset>
     <fieldset><legend>Canales</legend>
       ${chk("canales.online", c.canales.online, "Online: link por WhatsApp, SMS o redes")}
@@ -3123,7 +3145,7 @@ function configHTML(s) {
     <fieldset><legend>Cuotas y ponderación</legend>
       ${DIMS.map(([k, label, cnt]) => chk("cuotas." + k, c.cuotas[k] && has(k), `${label} <span class="hint">(${cnt} grupos)</span>`, !has(k)) + (has(k) ? "" : `<div class="hint">Agregá la pregunta de perfil «${label}» desde la biblioteca para usar esta cuota.</div>`)).join("")}
       <div class="calc">${active.length ? `${active.map(d => d[1]).join(" × ")} = ${cells} celdas · ≈ ${fmt(Math.round(c.objetivo / cells))} casos por celda` : "Sin cuotas: la muestra no se controla por grupos."}</div>
-      ${active.length && c.objetivo / cells < 10 ? `<div class="hint warn-text">▲ Menos de 10 casos por celda: conviene subir la muestra o usar menos cuotas.</div>` : ""}
+      ${active.length && c.objetivo / cells < 10 ? cuotasAyuda(active, cells, c.objetivo, dias, c.ponderar) : ""}
       ${chk("ponderar", c.ponderar, "Ponderar resultados según el censo")}
     </fieldset>
     <fieldset><legend>Quién puede responder</legend>
@@ -3299,6 +3321,8 @@ AD.addEventListener("click", e => {
   const swap = (arr, i, j) => { if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; };
   const done = () => { save(); renderAdmin(); };
   switch (act) {
+    case "cuota-off": { const k = b.dataset.k, nom = { barrio: "Barrio", sexo: "Sexo", edad: "Edad" }[k]; if (!s || !nom) break; s.config.cuotas[k] = false; done(); toast(`Se quitó la cuota de ${nom}.`); break; }
+    case "objetivo-subir": { const n = +b.dataset.n; if (!s || !(n > 0)) break; s.config.objetivo = n; done(); toast(`Casos objetivo: ${fmt(n)}.`); break; }
     case "new": { const n = newSurvey(); SURVEYS.unshift(n); save(); openEditor(n.id); toast("Encuesta creada con las preguntas de perfil."); break; }
     case "reset":
       if (REMOTO) {
