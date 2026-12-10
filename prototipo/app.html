@@ -308,6 +308,11 @@ span.ch-foto { background: none; }
 @media (max-width: 560px) { .cta-alta { grid-template-columns: 1fr; } .cta-tabla td { display: block; padding: 4px 0; border: 0; } .cta-tabla tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); } .cta-acc { text-align: left; } .cta-acc .linkbtn { margin-left: 0; text-align: left; } }
 .cta-ok { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; color: var(--fg) !important; display: grid; gap: 8px; }
 .cta-ok p { color: var(--fg); }
+.cta-pasos ul { list-style: none; padding: 0; margin: 10px 0 8px; display: grid; gap: 6px; font-size: 13.5px; }
+.cta-pasos li { display: flex; gap: 8px; color: var(--muted); }
+.cta-pasos li span[aria-hidden] { width: 16px; flex: none; font-weight: 700; }
+.cta-pasos li.ok { color: var(--fg); }
+.cta-pasos li.ok span[aria-hidden] { color: var(--accent); }
 .btn.cta-crear { border-color: var(--warn); color: var(--warn); }
 .field { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
 .field input { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--bg); color: var(--fg); font-weight: 500; min-width: 0; }
@@ -2282,6 +2287,7 @@ function cuentaModal() {
     <h3 class="cta-h">Equipo de Pulso</h3>
     <p class="hint">Ven y administran todas las organizaciones. Las cuentas de los clientes llegan más adelante, con invitaciones y roles.${BOOT.correo ? "" : " <b>El envío de correos todavía no está configurado:</b> los links aparecen acá para copiarlos y mandarlos a mano."}</p>
     <div id="cta-equipo" class="cta-equipo"><p class="hint">Cargando…</p></div>
+    <div id="cta-pasos"></div>
     <div class="cta-alta"><label class="field">Email<input id="cta-email" type="email" autocomplete="off" spellcheck="false" placeholder="nombre@ejemplo.com"></label>
       <label class="field">Nombre<input id="cta-alta-nombre" maxlength="80" autocomplete="off" placeholder="Opcional"></label>
       <button class="btn sm primary" type="button" data-m="alta">${u ? "Agregar persona" : "Crear cuenta"}</button></div>
@@ -2351,6 +2357,22 @@ function cuentaModal() {
         <td class="cta-acc">${x.activo && !yo ? `<button class="linkbtn" type="button" data-m="reenviar" data-id="${x.id}" data-email="${esc(x.email)}">${x.conClave ? "Mandar link para cambiar contraseña" : "Reenviar link"}</button>` : ""}
           ${yo ? "" : `<button class="linkbtn${x.activo ? " danger" : ""}" type="button" data-m="activo" data-id="${x.id}" data-v="${x.activo ? 0 : 1}">${x.activo ? "Desactivar" : "Reactivar"}</button>`}</td></tr>`;
     }).join("")}</tbody></table>` : `<p class="hint">Todavía no hay cuentas. Creá la tuya con tu email.</p>`;
+    pasosSinClaveEquipo(us);
+  }
+  // Mientras exista la contraseña compartida del equipo: qué falta para poder sacarla sin quedarse afuera.
+  function pasosSinClaveEquipo(us) {
+    const box = $("#cta-pasos"); if (!box) return;
+    if (!BOOT.password) { box.innerHTML = ""; return; }
+    const listas = us.filter(x => x.activo && x.conClave).length;
+    const pasos = [
+      [!!BOOT.usuario, "Entrá con tu propia cuenta (email y contraseña), no con la del equipo."],
+      [listas >= 2, `Al menos dos personas con cuenta activa y contraseña elegida, así una puede recuperar a la otra${listas ? ` (hoy: ${listas})` : ""}.`],
+      [!!BOOT.correo, "El envío de correos configurado (RESEND_API_KEY en Vercel), para que «¿Olvidaste tu contraseña?» funcione."],
+    ];
+    const todo = pasos.every(p => p[0]);
+    box.innerHTML = `<div class="cta-pasos"><h3 class="cta-h">Dejar de usar la contraseña del equipo</h3>
+      <ul>${pasos.map(([ok, t]) => `<li class="${ok ? "ok" : ""}"><span aria-hidden="true">${ok ? "✓" : "○"}</span>${t}<span class="vh">${ok ? " (listo)" : " (falta)"}</span></li>`).join("")}</ul>
+      <p class="hint">${todo ? "<b>Ya podés sacarla:</b> en Vercel, borrá <code>ADMIN_PASSWORD</code> y hacé Redeploy. Desde ahí cada persona entra solo con su cuenta." : "Cuando estén los tres, borrá <code>ADMIN_PASSWORD</code> en Vercel y hacé Redeploy."}</p></div>`;
   }
 }
 function confirmModal(title, text, okLabel, onOk) {
@@ -3897,7 +3919,7 @@ document.documentElement.classList.remove("cargando");
       if (!r.ok) { error("No se pudo abrir el panel", (r.d && r.d.mensaje) || "Probá de nuevo en unos minutos."); return; }
       try { localStorage.setItem("pulso.org", r.d.org.id); } catch (e) { /* sin almacenamiento */ }
       if (qp.get("org")) history.replaceState(null, "", "/admin" + location.hash);
-      pulso({ modo, remoto: true, usuario: ses.usuario, legado: ses.legado, correo: ses.correo, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
+      pulso({ modo, remoto: true, usuario: ses.usuario, legado: ses.legado, password: ses.password, correo: ses.correo, encuestas: r.d.encuestas, config: r.d.config, revisar: r.d.revisar, org: r.d.org, organizaciones: r.d.organizaciones, vacio: r.d.vacio });
     } else if (modo === "encuesta") {
       const r = await pedir("/api/publico?c=" + encodeURIComponent(codigo));
       pulso({ modo, remoto: true, config: r.d && r.d.config, org: r.d && r.d.org, encuesta: r.ok ? r.d.encuesta : null, conteo: r.ok ? r.d.conteo : null, yaRespondio: !!(r.ok && r.d.yaRespondio) });

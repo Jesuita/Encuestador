@@ -118,6 +118,10 @@ export async function POST(request) {
         if (!u) return json({ error: "no_existe", mensaje: "Esa cuenta no existe." }, 404);
         if (yo && u.id === yo.id) return json({ error: "propia", mensaje: "No podés desactivar tu propia cuenta." }, 400);
         const activo = !!b.activo;
+        if (!activo && u.activo && u.hash) { // no dejar el panel sin nadie que pueda entrar con su cuenta
+          const otras = (await db.listarUsuarios()).filter(x => x.id !== u.id && x.activo && x.conClave).length;
+          if (!otras) return json({ error: "ultima", mensaje: "Es la única cuenta activa con contraseña: si la desactivás, nadie más puede entrar. Sumá otra persona primero." }, 400);
+        }
         await db.actualizarUsuario(u.id, activo ? { activo } : { activo, version: (u.version || 1) + 1 }); // desactivar cierra sus sesiones
         if (!activo) await db.anularTokens(u.id);
         return json({ ok: true });
