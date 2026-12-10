@@ -708,6 +708,8 @@ html.cargando body { visibility: hidden; }
 .pub-go { color: var(--accent); font-weight: 700; }
 .pub-link { padding: 18px 20px; }
 .pub-link p { margin: 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
+.pub-quienes p + p { margin-top: 12px; }
+#quienes { scroll-margin-top: 24px; }
 .pub-trust { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .pub-trust div { padding: 16px; border-radius: 12px; background: var(--soft2, var(--accent-soft)); }
 .pub-trust p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
@@ -3984,6 +3986,8 @@ function portadaCardHTML() {
     '<label class="field" for="pp-fuente">Tipografía de los títulos<select id="pp-fuente">' + Object.entries(F).map(([k, f]) => '<option value="' + k + '"' + (p.fuente === k ? " selected" : "") + ">" + f.nombre + "</option>").join("") + "</select></label>" +
     '<label class="field" for="pp-titulo">Título<input id="pp-titulo" maxlength="90" value="' + esc(p.titulo || "") + '" placeholder="' + esc(def.titulo) + '"></label>' +
     '<label class="field" for="pp-bajada">Bajada<textarea id="pp-bajada" maxlength="280" rows="3" placeholder="' + esc(def.bajada) + '">' + esc(p.bajada || "") + "</textarea></label>" +
+    '<label class="field" for="pp-quienes">Quiénes somos<textarea id="pp-quienes" maxlength="700" rows="4" placeholder="' + esc(ORG.nombre + " mide la opinión de los vecinos sobre " + (CFG ? MUNI.municipio : "la ciudad") + " y sus barrios. Las encuestas son anónimas y los resultados se publican sumados, nunca respuesta por respuesta.") + '">' + esc(p.quienes || "") + "</textarea></label>" +
+    '<p class="hint">Va al final de su página, con el link «Quiénes somos» del pie. Habla de ' + esc(ORG.nombre) + ', no de Pulso. Si lo dejás vacío, la página no muestra esa sección ni el link. Una línea en blanco separa párrafos.</p>' +
     '<p class="hint">Si los dejás vacíos, se usan los de arriba en gris.</p>' +
     '<label class="pp-check"><input type="checkbox" id="pp-destacar"' + (p.destacar ? " checked" : "") + "><span><b>Destacar la encuesta abierta</b> en la portada, con el botón para responder y el contador de respuestas</span></label>" +
     '<label class="pp-check"><input type="checkbox" id="pp-efectos"' + (p.efectos ? " checked" : "") + "><span><b>Efectos al bajar</b>: las secciones aparecen suave y el fondo se mueve más lento que el texto. Se apagan solos si el visitante pidió menos movimiento.</span></label>" +
@@ -4027,9 +4031,9 @@ function conectarPortada() {
     else if (t.id === "pp-efectos") guardarPortada({ efectos: t.checked, estilo: null });
     else if (t.name === "pp-listado") guardarPortada({ listado: t.value });
   });
-  ["pp-titulo", "pp-bajada"].forEach(id => $("#" + id).addEventListener("input", () => {
+  ["pp-titulo", "pp-bajada", "pp-quienes"].forEach(id => $("#" + id).addEventListener("input", () => {
     clearTimeout(PP_T); $("#pp-ok").textContent = "";
-    PP_T = setTimeout(() => guardarPortada({ titulo: $("#pp-titulo").value.trim(), bajada: $("#pp-bajada").value.trim() }), 800);
+    PP_T = setTimeout(() => guardarPortada({ titulo: $("#pp-titulo").value.trim(), bajada: $("#pp-bajada").value.trim(), quienes: $("#pp-quienes").value.trim() }), 800);
   }));
 }
 function orgCardHTML() {
@@ -4115,7 +4119,12 @@ function marcaPublicaHTML() {
 // La organización que no lista nada no tiene sección de resultados: sin el botón.
 const sinListado = () => BOOT.portada && BOOT.portada.listado ? BOOT.portada.listado === "nada" : !BOOT.global && (portadaDe() || {}).listado === "nada";
 const cabeceraPublica = () => `<header class="pub-top">${marcaPublicaHTML()}${sinListado() ? "" : `<a class="btn sm" href="${inicioPub()}#resultados">Resultados</a>`}</header>`;
-const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span><a href="/">Quiénes somos</a><a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
+// «Quiénes somos»: en la página de una organización habla de esa organización (su texto, al final de la página;
+// sin texto, no hay link). En las páginas generales, de Pulso: la landing.
+const quienesOrg = () => !BOOT.global && ORG ? (portadaDe() || {}).quienes || "" : null;
+const quienesLink = () => { const q = quienesOrg(); return q === null ? '<a href="/">Quiénes somos</a>' : q ? '<a href="#quienes">Quiénes somos</a>' : ""; };
+const quienesHTML = ap => { const q = quienesOrg(); return q ? `<section class="pub-sec${ap}" id="quienes"><h2>Quiénes somos</h2><div class="card pub-link pub-quienes">${q.split(/\n\n+/).map(x => "<p>" + esc(x) + "</p>").join("")}</div></section>` : ""; };
+const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span>${quienesLink()}<a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
 function renderPortada(d) {
   if (d.noExiste) {
@@ -4152,7 +4161,7 @@ function renderPortada(d) {
       <div><b>Anónimas</b><p>No pedimos nombre, teléfono ni documento.</p></div>
       <div><b>Solo resultados agregados</b><p>Los porcentajes se muestran recién cuando hay suficientes respuestas, para que nadie pueda deducir qué contestó otra persona.</p></div>
       <div><b>Tus datos no se comparten</b><p>Tus respuestas individuales no se venden ni se entregan a nadie: solo se usan sumadas a las de los demás.</p></div>
-    </div></section>${pieHTML()}`, true);
+    </div></section>${quienesHTML(ap)}${pieHTML()}`, true);
   if (p && p.efectos) efectosPortada();
   if (p && conMapa(p.fondo)) mapaVivo();
   if (location.hash === "#resultados") $("#resultados")?.scrollIntoView();
