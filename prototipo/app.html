@@ -524,6 +524,9 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .rs .q.q-miss .q-t { color: var(--crit); }
 .rs .choices { gap: 8px; }
 .rs .choice { min-height: 56px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font-size: 16px; color: var(--fg); }
+/* Más de 6 opciones: más bajas y más juntas, para que entren en la pantalla del celular sin bajar */
+.rs .choices.largas { gap: 6px; }
+.rs .choices.largas .choice { min-height: 46px; padding: 8px 14px; border-radius: 10px; font-size: 15.5px; }
 .rs button.choice { width: 100%; text-align: left; font: inherit; font-size: 16px; }
 .rs .choice:hover { border-color: var(--faint); }
 .rs .choice:has(input:checked) { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -1923,7 +1926,7 @@ function qHTML(qq, A, pfx) {
     const on = i => type === "radio" ? v === i : Array.isArray(v) && v.includes(i);
     const fotos = tieneFotos(qq) && qq.opciones.some((_, i) => fotoDe(qq, i)), cortas = !fotos && (qq.opciones.length === 2 || qq.opciones.length === 4) && qq.opciones.every(o => o.length <= 14);
     return `<div class="q" data-qid="${qq.id}">${titulo}${type === "checkbox" ? `<div class="q-h">Podés elegir más de una opción.</div>` : ""}
-      <div class="choices${cortas ? " cols2" : ""}${fotos ? " con-fotos" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span>${fotos ? (fotoDe(qq, i) ? `<img class="ch-foto" src="${fotoDe(qq, i)}" alt="" width="52" height="52">` : `<span class="ch-foto" aria-hidden="true"></span>`) : ""}<span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
+      <div class="choices${cortas ? " cols2" : ""}${fotos ? " con-fotos" : ""}${!fotos && qq.opciones.length > 6 ? " largas" : ""}" role="${type === "radio" ? "radiogroup" : "group"}" aria-labelledby="${id}-t">${qq.opciones.map((o, i) => `<label class="choice"><input type="${type}" class="vh-in" name="${id}" id="${id}-${i}" value="${i}" ${on(i) ? "checked" : ""}><span class="rmark ${type}" aria-hidden="true"></span>${fotos ? (fotoDe(qq, i) ? `<img class="ch-foto" src="${fotoDe(qq, i)}" alt="" width="52" height="52">` : `<span class="ch-foto" aria-hidden="true"></span>`) : ""}<span>${esc(o)}</span></label>`).join("")}</div>${miss}</div>`;
   }
   if (qq.tipo === "escala") {
     const items = qq.opciones.length ? qq.opciones : [null], nd = SIN_DATO.includes(qq.sinDato) ? qq.sinDato : "";
