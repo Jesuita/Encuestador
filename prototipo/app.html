@@ -778,6 +778,14 @@ body.solo { overflow-x: clip; }
 .login-salir { min-height: 44px; }
 .cargando-btn { cursor: progress; opacity: .85; }
 .login-nota { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.login-fuerza { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 4px; align-items: center; margin-top: -4px; }
+.login-fuerza i { height: 4px; border-radius: 2px; background: var(--line); transition: background .2s; }
+.login-fuerza b { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-left: 8px; min-width: 64px; text-align: right; }
+.login-fuerza[data-n="1"] i:nth-child(-n+1) { background: var(--crit); } .login-fuerza[data-n="1"] b { color: var(--crit); }
+.login-fuerza[data-n="2"] i:nth-child(-n+2) { background: var(--warn); } .login-fuerza[data-n="2"] b { color: var(--warn); }
+.login-fuerza[data-n="3"] i:nth-child(-n+3) { background: var(--good); }
+.login-fuerza[data-n="4"] i { background: var(--good); } .login-fuerza[data-n="3"] b, .login-fuerza[data-n="4"] b { color: var(--good); }
+.login-sugerir { justify-self: start; border: 0; background: none; padding: 2px 0; color: var(--accent); font-weight: 700; font-size: 13.5px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .login-in { width: 100%; font-size: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font-weight: 400; }
 .login-in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .login-in[aria-invalid="true"] { border-color: var(--crit); }
@@ -4019,6 +4027,25 @@ document.documentElement.classList.remove("cargando");
     pintar();
   }
 
+  // Contraseña sugerida: cuatro palabras al azar y un número (unos 38 bits; el servidor la guarda con scrypt y limita intentos).
+  function palabras() { return "abeja agua alma ancla arena arroz astro aire balsa barco bosque brisa brujula buzo cable cactus calle campo canoa carpa casco cebra cielo cinta circo clavo cobre cofre cohete colmena cometa copa coral cuerda cumbre dado delta diente disco duna eco escoba espejo estrella faro feria fideo flecha flor foca fresa fuego galleta ganso globo gota grano grillo guitarra hada helado hielo hilo hoja horno huerto humo isla jarra jirafa juego koala lago lana lapiz lazo leon libro lima linterna lobo luna madera mango mapa mar marea mate menta mesa miel mimbre mono monte mora mosca muelle nave nido niebla nieve nube nuez ola olivo onda oro oso pajaro palma pan panda papel pasto pato pera perla piano pino pirata plaza pluma polar puente puerto pulpo queso radio rama rana rayo red reloj rio roble roca rosa rueda sal salto selva sendero silla sol sombra tango tapa taza techo tigre tinta tomate torre trebol trigo trueno tucan uva vaca valle vela verde viento vino violin volcan yate yerba zorro".split(" "); } // función (no const): elegirClave puede correr antes de llegar a esta línea
+  function azar(n) { const a = new Uint32Array(1), lim = 2 ** 32 - (2 ** 32 % n); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
+  function claveSugerida() { const p = palabras(); return [0, 1, 2, 3].map(() => p[azar(p.length)]).join("-") + "-" + (10 + azar(90)); }
+  // Fuerza aproximada (sin diccionarios grandes): largo, variedad, repeticiones, secuencias y palabras obvias. El servidor
+  // además rechaza las contraseñas que aparecen en filtraciones conocidas.
+  function fuerzaClave(c, email) {
+    const t = c.toLowerCase();
+    let pool = (/[a-z]/.test(c) ? 26 : 0) + (/[A-Z]/.test(c) ? 26 : 0) + (/\d/.test(c) ? 10 : 0) + (/[^A-Za-z0-9]/.test(c) ? 33 : 0);
+    let bits = Math.log2(Math.max(pool, 10)) * new Set(c).size + Math.log2(Math.max(pool, 10)) * (c.length - new Set(c).size) * .35;
+    const usuario = (email || "").split("@")[0].toLowerCase();
+    const obvias = ["password", "contrasena", "contraseña", "pulso", "admin", "qwerty", "123456", "abcdef", "iloveyou", "argentina", "boca", "river"];
+    if ((usuario.length > 3 && t.includes(usuario)) || obvias.some(o => t.includes(o))) bits -= 20;
+    if (/(.)\1{2,}/.test(c)) bits -= 10;
+    if (/(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf)/i.test(c)) bits -= 10;
+    if (/^[a-z]+(-[a-z]+){3,}-\d+$/.test(c) && c.split("-").slice(0, -1).every(w => palabras().includes(w))) bits = Math.max(bits, 60);
+    if (c.length < 10) return [1, "Muy corta"];
+    return bits < 40 ? [1, "Débil"] : bits < 55 ? [2, "Aceptable"] : bits < 75 ? [3, "Fuerte"] : [4, "Muy fuerte"];
+  }
   // Link del correo (/admin#clave=…): alta de cuenta o recuperación. Se elige la contraseña y queda la sesión abierta.
   async function elegirClave(token) {
     history.replaceState(null, "", "/admin"); // el token no queda en la barra ni en el historial
@@ -4043,12 +4070,21 @@ document.documentElement.classList.remove("cargando");
       <label class="login-campo" for="lg-n1">Contraseña nueva
         <span class="login-pass"><input id="lg-n1" type="password" autocomplete="new-password" minlength="10" required aria-describedby="lg-reg lg-err">
         <button type="button" class="login-ver" aria-pressed="false">Mostrar</button></span></label>
+      <div class="login-fuerza" id="lg-fuerza" data-n="0" aria-live="polite"><i></i><i></i><i></i><i></i><b></b></div>
       <p class="login-nota" id="lg-reg">Al menos 10 caracteres. Mejor una frase fácil de recordar para vos y difícil de adivinar. No uses una que ya uses en otro sitio.</p>
+      <button type="button" class="login-sugerir">Sugerime una contraseña</button>
       <label class="login-campo" for="lg-n2">Repetila<span class="login-pass"><input id="lg-n2" type="password" autocomplete="new-password" required aria-describedby="lg-err"></span></label>
       <p class="err" id="lg-err" role="alert"></p>
       <button class="btn primary login-entrar" type="submit">Guardar y entrar</button></form>`;
     const f = caja.querySelector("form"), n1 = f.querySelector("#lg-n1"), n2 = f.querySelector("#lg-n2"), err = f.querySelector("#lg-err"), b = f.querySelector(".login-entrar"), ver = f.querySelector(".login-ver");
     n1.focus();
+    const fz = f.querySelector("#lg-fuerza"), reg = f.querySelector("#lg-reg"), REG = reg.textContent;
+    const medir = () => { const [n, t] = n1.value ? fuerzaClave(n1.value, r0.d.email) : [0, ""]; fz.dataset.n = n; fz.querySelector("b").textContent = t; };
+    n1.addEventListener("input", () => { medir(); reg.textContent = REG; });
+    f.querySelector(".login-sugerir").addEventListener("click", () => {
+      n1.value = n2.value = claveSugerida(); n1.type = n2.type = "text"; ver.textContent = "Ocultar"; ver.setAttribute("aria-pressed", "true");
+      err.textContent = ""; medir(); reg.textContent = "Anotala o guardala en tu gestor de contraseñas antes de seguir. Si no te gusta, tocá de nuevo para otra.";
+    });
     ver.addEventListener("click", () => { const v = n1.type === "password"; n1.type = n2.type = v ? "text" : "password"; ver.textContent = v ? "Ocultar" : "Mostrar"; ver.setAttribute("aria-pressed", String(v)); });
     [n1, n2].forEach(i => i.addEventListener("input", () => { i.removeAttribute("aria-invalid"); err.textContent = ""; }));
     const mal = (i, t) => { err.textContent = t; if (i) { i.setAttribute("aria-invalid", "true"); i.focus(); } };
