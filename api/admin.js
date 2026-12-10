@@ -14,6 +14,7 @@ const limpiarFotos = d => (d.secciones || []).forEach(sec => (sec.preguntas || [
   if (!Array.isArray(q.fotos) || !Array.isArray(q.opciones)) { delete q.fotos; return; }
   q.fotos = q.opciones.map((_, i) => typeof q.fotos[i] === "string" && q.fotos[i].length <= FOTO_MAX && FOTO.test(q.fotos[i]) ? q.fotos[i] : null);
 }));
+const OG_MAX = 400000, OG_IMG = /^data:image[/]jpeg;base64,[A-Za-z0-9+/=]+$/, OG_V = /^[a-z0-9]{1,40}$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/, CODIGO = /^[A-Z0-9]{4,12}$/, UUID = /^[0-9a-f-]{36}$/i;
 
 function fallo(e) {
@@ -81,6 +82,11 @@ async function escribirOps(request) {
         }
         await db.guardarEncuesta({ id: e.id, org_id: org.id, codigo: e.codigo || null, estado: e.estado, datos });
         propias.set(e.id, { id: e.id, estado: e.estado, datos });
+      } else if (op.op === "og") {
+        // Imagen para compartir el link de una encuesta propia (la dibuja el panel): JPEG de 1200 × 630.
+        if (!ID.test(op.id || "") || !propias.has(op.id) || typeof op.img !== "string" || op.img.length > OG_MAX || !OG_IMG.test(op.img) || !OG_V.test(op.v || ""))
+          return json({ error: "datos", mensaje: "La imagen para compartir no es válida." }, 400);
+        await db.guardarAjuste("og:" + op.id, { img: op.img, v: op.v });
       } else if (op.op === "borrar") {
         if (ID.test(op.id || "") && propias.has(op.id)) { await db.borrarEncuesta(op.id); propias.delete(op.id); }
       } else if (op.op === "respuestas") {

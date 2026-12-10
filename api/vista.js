@@ -25,20 +25,34 @@ export async function GET(request) {
       const muni = { municipio: (o && o.config && o.config.municipio) || (o && o.nombre) || "" };
       const nq = (s.secciones || []).reduce((n, x) => n + (x.preguntas || []).length, 0), min = Math.max(1, Math.round(nq * .3));
       const titulo = s.nombre || "Encuesta";
+      // WhatsApp muestra unas dos líneas de descripción: primero lo que decide si se abre (anónima y cuánto lleva).
+      const corto = (t, max) => t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t;
       const desc = fila.estado === "cerrada" ? "Esta encuesta ya cerró."
-        : (s.descripcion || `Encuesta anónima${muni.municipio ? " de " + muni.municipio : ""}. Lleva ${min === 1 ? "un minuto" : `unos ${min} minutos`}. Sumá tu opinión.`);
+        : corto(`Anónima, ${min === 1 ? "un minuto" : `unos ${min} minutos`}. ${s.descripcion || `Sumá tu opinión${muni.municipio ? " sobre " + muni.municipio : ""}.`}`, 190);
       const enlace = `${url.origin}/e/${encodeURIComponent(fila.codigo)}`;
+      // Imagen propia de la encuesta (la dibuja el panel al publicarla); si todavía no hay, la general del sitio.
+      const v = typeof s.og === "string" && /^[a-z0-9]{1,40}$/.test(s.og) ? s.og : null;
+      const imagen = v ? `${url.origin}/api/og?c=${encodeURIComponent(fila.codigo)}&v=${v}` : `${url.origin}/og.png?v=2`;
+      const alt = v ? `${titulo}. Encuesta anónima en Pulso.` : "Pulso, encuestas de opinión";
       const og = `<!--og--><title>${escAttr(titulo)}</title>
 <meta name="description" content="${escAttr(desc)}">
+<link rel="canonical" href="${escAttr(enlace)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pulso">
+<meta property="og:locale" content="es_AR">
 <meta property="og:title" content="${escAttr(titulo)}">
 <meta property="og:description" content="${escAttr(desc)}">
 <meta property="og:url" content="${escAttr(enlace)}">
-<meta property="og:image" content="${url.origin}/og.png?v=2">
+<meta property="og:image" content="${escAttr(imagen)}">
+<meta property="og:image:secure_url" content="${escAttr(imagen)}">
+<meta property="og:image:type" content="${v ? "image/jpeg" : "image/png"}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><!--/og-->`;
+<meta property="og:image:alt" content="${escAttr(alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${escAttr(titulo)}">
+<meta name="twitter:description" content="${escAttr(desc)}">
+<meta name="twitter:image" content="${escAttr(imagen)}"><!--/og-->`;
       html = html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
     }
   } catch (e) { console.error(e); /* sin base: se sirve la página igual, con la vista previa genérica */ }

@@ -1812,12 +1812,80 @@ async function sincronizar() {
     Object.assign(SYNC_H, hashes);
     envio.forEach(([s, rs]) => { const ids = (data.ids || {})[s.id] || []; rs.forEach((x, i) => { x.id = ids[i] || "x"; delete x._env; }); });
     estadoSync("ok");
+    setTimeout(actualizarOG, 0); // imagen para compartir de las encuestas publicadas que no la tienen al día
   } catch (e) {
     envio.forEach(([, rs]) => rs.forEach(x => { delete x._env; }));
     estadoSync("error", e.status === 401 ? "Sesión vencida: cambios sin guardar" : e instanceof TypeError ? "Sin conexión: cambios sin guardar" : `No se pudo guardar: ${e.message}`, e.status);
   } finally { SYNC_ON = false; if (SYNC_MAS) { SYNC_MAS = false; sincronizar(); } }
 }
 const syncPendiente = () => REMOTO && !PUBLICO && (SYNC_T !== null || SYNC_ON || ($("#sync") && $("#sync").dataset.k === "error"));
+
+// ---------- Imagen para compartir el link (WhatsApp, redes) ----------
+// La dibuja el panel con el nombre de la encuesta y la guarda en el sitio. s.og es su versión: cambia si
+// cambian el nombre, la duración o el estado, y así WhatsApp y las redes no muestran una vieja.
+const OG_VER = "1";
+function ogFirma(s) {
+  const nq = allQ(s).length, txt = [OG_VER, s.nombre || "", nq, s.estado === "cerrada" ? 1 : 0].join("|");
+  let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 + txt.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+function partirLineas(g, txt, ancho) {
+  const out = []; let linea = "";
+  txt.split(" ").filter(Boolean).forEach(p => {
+    const prueba = linea ? linea + " " + p : p;
+    if (linea && g.measureText(prueba).width > ancho) { out.push(linea); linea = p; } else linea = prueba;
+  });
+  if (linea) out.push(linea);
+  return out;
+}
+async function dibujarOG(s) {
+  try { await Promise.all(["800 90px Archivo", "500 26px 'IBM Plex Mono'"].map(f => document.fonts.load(f))); } catch (e) { /* sin las fuentes: usa las del sistema */ }
+  const W = 1200, H = 630, c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d"), NARANJA = "#ff7a1a", TINTA = "#e4e3de", SUAVE = "#9a9a94";
+  // Fondo como la imagen general del sitio: casi negro con una luz suave arriba
+  g.fillStyle = "#0a0a0b"; g.fillRect(0, 0, W, H);
+  const luz = g.createRadialGradient(W / 2, -80, 0, W / 2, -80, 760);
+  luz.addColorStop(0, "rgba(255,255,255,.14)"); luz.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = luz; g.fillRect(0, 0, W, H);
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  // Marca arriba
+  g.fillStyle = TINTA; g.font = "800 30px Archivo"; if ("letterSpacing" in g) g.letterSpacing = "6px";
+  g.fillText("PULSO", W / 2 + 3, 96);
+  if ("letterSpacing" in g) g.letterSpacing = "0px";
+  // Nombre de la encuesta: centrado (WhatsApp recorta la miniatura al cuadrado del medio), hasta 3 líneas
+  const nombre = (s.nombre || "Encuesta").trim();
+  let tam = 96, lineas = [];
+  for (; tam >= 50; tam -= 4) { g.font = `800 ${tam}px Archivo`; lineas = partirLineas(g, nombre, W - 180); if (lineas.length <= 3) break; }
+  if (lineas.length > 3) { lineas = lineas.slice(0, 3); while (g.measureText(lineas[2] + "…").width > W - 180 && lineas[2].includes(" ")) lineas[2] = lineas[2].replace(/ [^ ]*$/, ""); lineas[2] += "…"; }
+  const alto = tam * 1.04, medio = 300, y0 = medio - (lineas.length - 1) * alto / 2 + tam * .34;
+  g.fillStyle = TINTA; lineas.forEach((l, i) => g.fillText(l, W / 2, y0 + i * alto));
+  // Línea de pulso naranja con un latido en el medio
+  const yl = 492; g.strokeStyle = NARANJA; g.lineWidth = 6; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(220, yl);
+  [[560, 0], [578, -10], [592, 0], [606, 0], [620, -62], [636, 46], [652, -24], [664, 0], [682, 0], [694, -8], [706, 0]].forEach(([x, dy]) => g.lineTo(x, yl + dy));
+  g.lineTo(970, yl); g.stroke();
+  g.fillStyle = NARANJA; g.beginPath(); g.arc(980, yl, 11, 0, Math.PI * 2); g.fill();
+  // Pie: anónima, cuánto lleva y dónde se responde
+  const min = Math.max(1, Math.round(allQ(s).length * .3));
+  g.fillStyle = SUAVE; g.font = "500 26px 'IBM Plex Mono', monospace";
+  g.fillText(s.estado === "cerrada" ? "Encuesta cerrada · pulso.uno" : `Encuesta anónima · ${min === 1 ? "1 minuto" : `${min} minutos`} · pulso.uno`, W / 2, 572);
+  return c.toDataURL("image/jpeg", .86);
+}
+let OG_ON = false;
+async function actualizarOG() {
+  if (OG_ON || !REMOTO || PUBLICO) return;
+  OG_ON = true;
+  try {
+    for (const s of SURVEYS) {
+      if (!s.codigo || s.estado === "borrador" || s.dataset) continue;
+      const v = ogFirma(s); if (s.og === v) continue;
+      const img = await dibujarOG(s);
+      const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin([{ op: "og", id: s.id, img, v }]) });
+      if (!r.ok) break;
+      s.og = v; save();
+    }
+  } catch (e) { console.error(e); } finally { OG_ON = false; }
+}
 async function guardarConfigRemota(valor, aviso, out) {
   try {
     const r = await fetch("/api/admin", { method: "POST", headers: { "content-type": "application/json" }, body: cuerpoAdmin([{ op: "config", valor }]) });
@@ -4069,6 +4137,7 @@ else {
   if (REMOTO) {
     (BOOT.encuestas || []).forEach(s => { SYNC_H[s.id] = JSON.stringify(docDe(s)); });
     if (!(BOOT.encuestas || []).length) save(); // primera vez: guarda las encuestas de ejemplo en el sitio
+    setTimeout(actualizarOG, 1500); // las publicadas antes de que existiera la imagen para compartir
     document.querySelector(".demo").hidden = true;
     pintarSelectorOrg();
     document.querySelector('nav.tabs a[data-view="consultas"]').hidden = false;
