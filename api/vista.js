@@ -5,6 +5,10 @@ import * as db from "../lib/db.js";
 import { orgDeEncuesta } from "../lib/organizaciones.js";
 
 const CODIGO = /^[A-Z0-9]{4,12}$/;
+const LECTOR = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|pinterest|redditbot|applebot|bingpreview|vkshare|embedly|iframely|viber|signal|line\/|kakaotalk/i;
+// La respuesta depende del navegador (página completa o mínima para vistas previas): sin guardarla en la CDN,
+// para que nunca le llegue a WhatsApp la página completa ni a un vecino la mínima.
+const CABECERAS = { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, must-revalidate", vary: "User-Agent" };
 const escAttr = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 async function plantilla(request) {
@@ -53,8 +57,12 @@ export async function GET(request) {
 <meta name="twitter:title" content="${escAttr(titulo)}">
 <meta name="twitter:description" content="${escAttr(desc)}">
 <meta name="twitter:image" content="${escAttr(imagen)}"><!--/og-->`;
+      // Los lectores de vista previa (WhatsApp, Facebook, X, Telegram…) reciben una página mínima: la completa
+      // pesa casi 400 KB (trae toda la app) y algunos la cortan o la abandonan antes de leer las etiquetas.
+      if (LECTOR.test(request.headers.get("user-agent") || ""))
+        return new Response(`<!doctype html><html lang="es"><head><meta charset="utf-8">${og}</head><body><a href="${escAttr(enlace)}">${escAttr(titulo)}</a></body></html>`, { headers: CABECERAS });
       html = html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, og);
     }
   } catch (e) { console.error(e); /* sin base: se sirve la página igual, con la vista previa genérica */ }
-  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, s-maxage=60, stale-while-revalidate=300" } });
+  return new Response(html, { headers: CABECERAS });
 }
