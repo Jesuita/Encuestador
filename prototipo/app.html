@@ -698,6 +698,8 @@ html.cargando body { visibility: hidden; }
 .pub-res b { flex: 1; min-width: 0; }
 .pub-res:hover { border-color: var(--accent); }
 .pub-go { color: var(--accent); font-weight: 700; }
+.pub-link { padding: 18px 20px; }
+.pub-link p { margin: 0; color: var(--muted); font-size: 15px; max-width: 60ch; }
 .pub-trust { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .pub-trust div { padding: 16px; border-radius: 12px; background: var(--soft2, var(--accent-soft)); }
 .pub-trust p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
@@ -3748,7 +3750,7 @@ function textosPortada() {
   const esMuni = !ORG || ORG.tipo === "municipio", lugarOrg = CFG ? MUNI.municipio : null, nombre = ORG ? ORG.nombre : MUNI.municipio;
   const titulo = esMuni ? "Tu opinión sobre " + (lugarOrg || nombre) : lugarOrg ? "Tu opinión sobre " + lugarOrg : "Encuestas de " + nombre;
   const bajada = (esMuni ? "Encuestas cortas y anónimas sobre tu barrio y la gestión municipal."
-    : lugarOrg ? "Encuestas cortas y anónimas de " + nombre + " sobre tu barrio y tu ciudad." : "Encuestas cortas y anónimas sobre tu barrio y tu ciudad.") + " Cuando hay suficientes respuestas, los resultados se publican acá.";
+    : lugarOrg ? "Encuestas cortas y anónimas de " + nombre + " sobre tu barrio y tu ciudad." : "Encuestas cortas y anónimas sobre tu barrio y tu ciudad.") + (sinListado() ? "" : " Cuando hay suficientes respuestas, los resultados se publican acá.");
   return { titulo, bajada };
 }
 // Dibujo de fondo: el mapa de barrios en líneas finas (solo si la organización cargó su localidad) o una trama de puntos.
@@ -3803,6 +3805,10 @@ function portadaCardHTML() {
     '<p class="hint">Si los dejás vacíos, se usan los de arriba en gris.</p>' +
     '<label class="pp-check"><input type="checkbox" id="pp-destacar"' + (p.destacar ? " checked" : "") + "><span><b>Destacar la encuesta abierta</b> en la portada, con el botón para responder y el contador de respuestas</span></label>" +
     '<label class="pp-check"><input type="checkbox" id="pp-efectos"' + (p.efectos ? " checked" : "") + "><span><b>Efectos al bajar</b>: las secciones aparecen suave y el fondo se mueve más lento que el texto. Se apagan solos si el visitante pidió menos movimiento.</span></label>" +
+    '<span class="field-l">Qué se lista en la página</span><div class="pp-listado" role="radiogroup" aria-label="Qué se lista en la página">' +
+    [["todo", "Encuestas abiertas y resultados", "Cualquiera ve en qué se está preguntando."], ["resultados", "Solo los resultados publicados", "Las encuestas abiertas no se listan."], ["nada", "Nada", "En lugar del listado, un texto que explica que las encuestas se responden con el link que te llega."]]
+      .map(([v, t, d]) => '<label class="pp-check"><input type="radio" name="pp-listado" value="' + v + '"' + ((p.listado || "todo") === v ? " checked" : "") + "><span><b>" + t + "</b>. " + d + "</span></label>").join("") + "</div>" +
+    '<p class="hint">Cada encuesta sigue funcionando con su link. Lo que no se lista tampoco lo manda el servidor.</p>' +
     '</div><div class="pp-vista"><div class="marca-usar" role="group" aria-label="Tamaño de la vista previa"><button type="button" data-disp="compu" aria-pressed="true">Compu</button><button type="button" data-disp="celu" aria-pressed="false">Celular</button><span class="hint" id="pp-ok" aria-live="polite"></span></div>' +
     '<div class="pp-marco" id="pp-marco"><iframe id="pp-frame" title="Vista previa de su página pública" src="/encuestas/' + encodeURIComponent(ORG.slug) + '"></iframe></div></div></div></div>';
 }
@@ -3837,6 +3843,7 @@ function conectarPortada() {
     else if (t.id === "pp-fuente") guardarPortada({ fuente: t.value, estilo: null });
     else if (t.id === "pp-destacar") guardarPortada({ destacar: t.checked, estilo: null });
     else if (t.id === "pp-efectos") guardarPortada({ efectos: t.checked, estilo: null });
+    else if (t.name === "pp-listado") guardarPortada({ listado: t.value });
   });
   ["pp-titulo", "pp-bajada"].forEach(id => $("#" + id).addEventListener("input", () => {
     clearTimeout(PP_T); $("#pp-ok").textContent = "";
@@ -3923,7 +3930,9 @@ function marcaPublicaHTML() {
   const img = `<img class="pub-logo" src="${m.logo}" alt="${esc(ORG.nombre)}">`, txt = `<span><b>${esc(ORG.nombre)}</b>${lug}</span>`;
   return `<a class="pub-brand${modo === "nombre" ? " solo-nombre" : ""}" href="${inicioPub()}">${modo === "logo" ? img : modo === "logo-nombre" ? img + txt : txt}</a>`;
 }
-const cabeceraPublica = () => `<header class="pub-top">${marcaPublicaHTML()}<a class="btn sm" href="${inicioPub()}#resultados">Resultados</a></header>`;
+// La organización que no lista nada no tiene sección de resultados: sin el botón.
+const sinListado = () => !BOOT.global && (portadaDe() || {}).listado === "nada";
+const cabeceraPublica = () => `<header class="pub-top">${marcaPublicaHTML()}${sinListado() ? "" : `<a class="btn sm" href="${inicioPub()}#resultados">Resultados</a>`}</header>`;
 const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span><a href="/">Quiénes somos</a><a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
 function renderPortada(d) {
@@ -3935,6 +3944,8 @@ function renderPortada(d) {
   const global = !!BOOT.global, esMuni = !ORG || ORG.tipo === "municipio", lugarOrg = CFG ? MUNI.municipio : null;
   const nombre = global ? null : ORG ? ORG.nombre : MUNI.municipio;
   const def = global ? null : textosPortada(), p = global ? null : portadaDe(), titulo = global ? "" : esc(p && p.titulo || def.titulo), bajada = global ? "" : esc(p && p.bajada || def.bajada);
+  // Sin listado (lo elige la organización), la página no muestra encuestas: se responden solo con su link.
+  const listaTodo = !d.listado || d.listado === "todo";
   const dest = p && p.destacar && d.activas.length ? d.activas[0] : null, abiertas = dest ? d.activas.slice(1) : d.activas;
   const ap = p && p.efectos ? " aparece" : "";
   document.title = global ? "Encuestas abiertas · Pulso" : `Encuestas · ${nombre}`;
@@ -3947,15 +3958,16 @@ function renderPortada(d) {
     <section class="pub-hero">${global ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
       : `<h1 class="${ap.trim()}">${titulo}</h1><p class="${ap.trim()}">${bajada}</p>${dest ? destacadaHTML(dest) : ""}`}</section></div>
     ${d.error ? `<div class="card empty">No pudimos cargar las encuestas. Probá de nuevo en unos minutos.</div>` : ""}
-    ${dest && !abiertas.length ? "" : `<section class="pub-sec${ap}"><h2>${dest ? "Otras encuestas abiertas" : "Encuestas abiertas"}</h2>${abiertas.length ? `<div class="pub-grid">${abiertas.map(tarjeta).join("")}</div>` : `<div class="card empty">No hay encuestas abiertas en este momento.</div>`}</section>`}
-    <section class="pub-sec${ap}" id="resultados"><h2>Resultados publicados</h2>${d.publicados.length ? `<div class="pub-list">${d.publicados.map(fila).join("")}</div>` : `<div class="card empty">Todavía no hay resultados publicados.</div>`}</section>
+    ${!listaTodo ? `<section class="pub-sec${ap}"><h2>¿Te llegó una encuesta?</h2><div class="card pub-link"><p>Las encuestas se responden con el link que te llega por WhatsApp, redes o correo. Si recibiste uno, abrilo desde ahí: lleva pocos minutos y es anónima.</p></div></section>`
+      : dest && !abiertas.length ? "" : `<section class="pub-sec${ap}"><h2>${dest ? "Otras encuestas abiertas" : "Encuestas abiertas"}</h2>${abiertas.length ? `<div class="pub-grid">${abiertas.map(tarjeta).join("")}</div>` : `<div class="card empty">No hay encuestas abiertas en este momento.</div>`}</section>`}
+    ${d.listado === "nada" ? "" : `<section class="pub-sec${ap}" id="resultados"><h2>Resultados publicados</h2>${d.publicados.length ? `<div class="pub-list">${d.publicados.map(fila).join("")}</div>` : `<div class="card empty">Todavía no hay resultados publicados.</div>`}</section>`}
     <section class="pub-sec${ap}"><h2>Cómo cuidamos tus respuestas</h2><div class="pub-trust">
       <div><b>Anónimas</b><p>No pedimos nombre, teléfono ni documento.</p></div>
       <div><b>Solo resultados agregados</b><p>Los porcentajes se muestran recién cuando hay suficientes respuestas, para que nadie pueda deducir qué contestó otra persona.</p></div>
       <div><b>Tus datos no se comparten</b><p>Tus respuestas individuales no se venden ni se entregan a nadie: solo se usan sumadas a las de los demás.</p></div>
     </div></section>${pieHTML()}`, true);
   if (p && p.efectos) efectosPortada();
-  if (location.hash === "#resultados") $("#resultados").scrollIntoView();
+  if (location.hash === "#resultados") $("#resultados")?.scrollIntoView();
 }
 function renderResultadosPublicos(d) {
   const barra = (l, w, v) => `<div class="vres-o"><span class="vres-l">${esc(l)}</span><span class="vres-b"><i style="width:${Math.max(0, Math.min(100, w)).toFixed(1)}%"></i></span><span class="vres-p">${v}</span></div>`;

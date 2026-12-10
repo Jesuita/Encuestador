@@ -3,7 +3,7 @@
 import * as db from "../lib/db.js";
 import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
 import { hashToken } from "../lib/cuentas.js";
-import { orgDeEncuesta, orgPublica, configPublica } from "../lib/organizaciones.js";
+import { orgDeEncuesta, orgPublica, configPublica, listadoDe } from "../lib/organizaciones.js";
 import { encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
   limiteConexion, senalesSospecha, zonaDe, RAFAGA } from "../lib/encuestas.js";
 
@@ -42,10 +42,14 @@ export async function GET(request) {
     const [filas, n] = await Promise.all([db.listarEncuestas(slug ? o.id : null), db.conteosReales()]);
     const porId = new Map(orgs.map(x => [x.id, x]));
     const tarjeta = f => ({ ...resumen(f, n[f.id] || 0), ...(o ? {} : { org: orgPublica(porId.get(f.org_id) || orgs[0], false) }) });
+    // Cada organización elige qué se lista: lo que no se lista ni siquiera sale del servidor.
+    const listado = new Map(orgs.map(x => [x.id, listadoDe(x)])), deFila = f => listado.get(f.org_id) || listadoDe(orgs[0]);
     const visibles = filas.filter(f => f.estado !== "borrador" && f.codigo && !(f.datos && f.datos.dataset));
-    const activas = visibles.filter(f => f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f)).map(tarjeta);
-    const publicados = visibles.filter(f => resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);
-    return json({ config: configPublica(o), org: orgPublica(o), global: !o, activas, publicados });
+    const activas = visibles.filter(f => deFila(f) === "todo" && f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f)).map(tarjeta);
+    const publicados = visibles.filter(f => deFila(f) !== "nada" && resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);
+    const ls = o ? [listadoDe(o)] : orgs.map(listadoDe);
+    const lista = ls.some(x => x === "todo") ? "todo" : ls.some(x => x === "resultados") ? "resultados" : "nada";
+    return json({ config: configPublica(o), org: orgPublica(o), global: !o, listado: lista, activas, publicados });
   } catch (e) { return errorBase(e); }
 }
 
