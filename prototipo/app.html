@@ -443,6 +443,7 @@ details.more[open] > summary { border-color: var(--accent); }
 
 /* Formulario del vecino */
 .sv-top { display: grid; gap: 10px; }
+.sv-top > * { min-width: 0; }
 .sv-meta { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
 .sv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .sv-step { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
@@ -513,7 +514,7 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .rs .sv-part b { color: var(--fg); font-weight: 500; }
 .rs .sv-meta-col, .rs .sv-incent { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 0; margin-top: 22px; }
 .rs .sv-title { font-size: clamp(26px, 8cqi, 34px); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-top: 32px; }
-.rs .sv-sec { font-family: var(--mono); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--faint); margin-top: 28px; }
+.rs .sv-sec { font-family: var(--mono); font-size: 12px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); margin-top: 28px; }
 .rs .sv-form { gap: 0; margin-top: 4px; }
 .rs .q { background: none; border: 0; border-radius: 0; padding: 30px 0; gap: 16px; }
 .rs .q + .q { border-top: 1px solid var(--line); }
@@ -526,6 +527,7 @@ body.solo > header.top, body.solo > main.wrap, body.solo > #tip { display: none;
 .rs button.choice { width: 100%; text-align: left; font: inherit; font-size: 16px; }
 .rs .choice:hover { border-color: var(--faint); }
 .rs .choice:has(input:checked) { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 1px var(--accent); }
+.rs .scale-h { position: sticky; top: 0; z-index: 2; margin: 0 -2px -6px; padding: 10px 2px 8px; background: var(--bg); font-family: var(--mono); color: var(--muted); }
 .rs .seg label { height: 52px; border-width: 1px; border-radius: 10px; background: var(--surface); }
 .rs .q-select, .rs .q textarea { min-height: 56px; border-width: 1px; border-radius: 12px; background: var(--surface); font-size: 16px; }
 .rs .sv-nav { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 3; align-items: center; gap: 6px; margin-top: 8px; padding: 8px;
@@ -2045,7 +2047,7 @@ function barrioRespondido(s, A) {
   return BARRIOS.find(b => b.name === qb.opciones[A[qb.id]]) || null;
 }
 // Las preguntas electorales se muestran al vecino solo si la encuesta lo habilita (portada.electorales).
-const esPreguntaElectoral = q => q.modelo === "continuidad" || /vot(o|ar|ar[ií]as?|ar[ií]a)|elecci[oó]n|candidat/i.test(q.texto || "");
+const esPreguntaElectoral = q => q.modelo === "continuidad" || /vot(o|ar|ar[ií]as?|ar[ií]a)|elecci[oó]n|candidat/i.test(q.texto || ""); // igual que en lib/encuestas.js
 // Umbrales configurables: debajo de "total" no se muestran resultados; debajo de "barrio" se muestran los del municipio.
 const UMBRAL_MIN = 5;
 const umbrales = s => { const u = (s.config.participacion && s.config.participacion.umbral) || {}; return { total: Math.max(UMBRAL_MIN, +u.total || 20), barrio: Math.max(UMBRAL_MIN, +u.barrio || 20) }; };
@@ -2144,7 +2146,7 @@ function renderRespondent(root, s, mode, st) {
     readAnswers(root, pag, st.a, pfx);
     if (answered(q, st.a[q.id])) { clearTimeout(st.t); st.t = setTimeout(() => { if (form.isConnected) form.requestSubmit(); }, 260); }
   };
-  form.addEventListener("change", e => { e.target.closest(".q")?.classList.remove("q-miss"); auto(); });
+  form.addEventListener("change", e => { e.target.closest(".q")?.classList.remove("q-miss"); excluir(e.target); auto(); });
   form.addEventListener("input", e => {
     if (e.target.tagName === "TEXTAREA") e.target.closest(".q")?.classList.remove("q-miss");
     if (e.target.type === "range") repartir(e.target);
@@ -2161,6 +2163,14 @@ function renderRespondent(root, s, mode, st) {
     if (mode !== "preview") st.doneN = submitResponse(s, st.a, mode === "solo");
     st.done = true; renderRespondent(root, s, mode, st); arriba(root, mode);
   });
+}
+// Elección múltiple: «Ninguno», «Llegan todos», «No sé» y parecidas no se combinan con las demás.
+const EXCLUYENTE = /^(ningun[oa]?|ningún|nada|llegan todos|tengo todos|todos( los anteriores)?|no s[eé]|ns\/nc|no corresponde)(?=$|[^a-záéíóúñ])/i;
+function excluir(t) {
+  if (t.type !== "checkbox" || !t.checked) return;
+  const grupo = [...(t.closest(".choices")?.querySelectorAll('input[type="checkbox"]') || [])], txt = el => el.closest(".choice").textContent.trim();
+  const esExcl = EXCLUYENTE.test(txt(t));
+  grupo.forEach(o => { if (o !== t && o.checked && (esExcl || EXCLUYENTE.test(txt(o)))) o.checked = false; });
 }
 function marcarMapa(root, svg, ev) {
   const bEl = ev.target.closest("[data-b]"); if (!bEl) return;
@@ -3992,7 +4002,7 @@ function renderResultadosPublicos(d) {
 }
 function renderEncuestaPublica() {
   const s = SURVEYS[0];
-  marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>${!ORG && !CFG ? "Encuesta anónima" : `Encuesta anónima de ${esc(lugar())}`}</span><a href="${inicioPub()}">Otras encuestas</a></p>`);
+  marcoPublico(`<div id="solo"></div><p class="solo-foot"><span>${!ORG && !CFG ? "Encuesta anónima" : `Encuesta anónima de ${esc(lugar())}`}</span>${sinListado() ? "" : `<a href="${inicioPub()}">Otras encuestas</a>`}</p>`);
   // Ya respondió: marca de este navegador o la cookie firmada que dejó el servidor (sobrevive si se borra la otra)
   const root = $("#solo"), yaRespondio = s && (BOOT.yaRespondio || (() => { try { return !!localStorage.getItem("pulso.resp." + s.codigo); } catch (e) { return false; } })());
   if (!s) { document.title = "Encuesta no disponible"; root.innerHTML = `<div class="done"><h2>Encuesta no disponible</h2><p>No encontramos esta encuesta. Revisá el link o mirá las encuestas abiertas.</p><a class="btn primary" href="${inicioPub()}">Ver encuestas abiertas</a></div>`; return; }
