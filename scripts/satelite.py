@@ -13,17 +13,20 @@ import io
 import json
 import math
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageEnhance
+from PIL import Image, ImageChops, ImageEnhance
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import generar_datos as gd  # noqa: E402
 
 MARGEN = .35          # cuánto se extiende la foto alrededor del mapa, en proporción a su tamaño
-ANCHO = 1100          # ancho de la imagen final, en px
-Z = 14                # nivel de teselas (unos 8 m por píxel a esta latitud)
+ANCHO = 1600          # ancho de la imagen final, en px
+Z = 15                # nivel de teselas (Sentinel-2 tiene 10 m por píxel: más que esto no suma detalle)
+BORDE = .2            # franja de cada borde que se funde con el fondo, en proporción al lado
+FONDO = (10, 10, 11)  # el negro de la portada (#0a0a0b)
 TESELA = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"
 SALIDA = gd.DATA / "satelite"
 
@@ -64,9 +67,25 @@ def merc(lon, lat, z):
 def tesela(x, y, cache={}):
     if (x, y) not in cache:
         req = urllib.request.Request(TESELA.format(z=Z, x=x, y=y), headers=gd.UA)
-        with urllib.request.urlopen(req, timeout=30) as r:
-            cache[(x, y)] = Image.open(io.BytesIO(r.read())).convert("RGB")
+        for intento in range(5):
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    cache[(x, y)] = Image.open(io.BytesIO(r.read())).convert("RGB")
+                break
+            except OSError:
+                if intento == 4:
+                    raise
+                time.sleep(2 + 3 * intento)
     return cache[(x, y)]
+
+
+def desvanecido(tam):
+    """Máscara: blanca en el centro y a negro en los bordes, con una curva suave (smoothstep)."""
+    w, h = tam
+    suave = lambda t: 0 if t <= 0 else 1 if t >= 1 else t * t * (3 - 2 * t)
+    fx = Image.new("L", (w, 1)); fx.putdata([round(255 * suave(min(i, w - 1 - i) / (BORDE * w))) for i in range(w)])
+    fy = Image.new("L", (1, h)); fy.putdata([round(255 * suave(min(j, h - 1 - j) / (BORDE * h))) for j in range(h)])
+    return ImageChops.multiply(fx.resize((w, h)), fy.resize((w, h)))
 
 
 def main():
@@ -103,8 +122,10 @@ def main():
         # Más neutra y un poco más oscura: es un fondo, el color lo pone la portada
         out = ImageEnhance.Color(out).enhance(.55)
         out = ImageEnhance.Contrast(out).enhance(1.12)
+        # Bordes fundidos con el negro de la portada, para que nunca se vea dónde termina la foto
+        out = Image.composite(out, Image.new("RGB", out.size, FONDO), desvanecido(out.size))
         destino = SALIDA / f"{p['localidad_id']}.jpg"
-        out.save(destino, quality=78, optimize=True, progressive=True)
+        out.save(destino, quality=84, optimize=True, progressive=True, subsampling=0)
         print(f"  {destino.relative_to(gd.RAIZ)} {ancho}x{alto}, {destino.stat().st_size // 1024} KB")
 
 

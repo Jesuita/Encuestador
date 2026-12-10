@@ -784,7 +784,7 @@ html:has(body.pub-noche) { background: #0a0a0b; }
 .pub-noche .pub-trust p { margin: 0; font-size: 16.5px; color: var(--muted); }
 .pub-noche .pub-foot { font-family: var(--mono); font-size: 12px; margin-top: 72px; }
 /* Satélite: la foto oscurecida bajo los barrios, que se funde con el negro hacia el texto y hacia abajo */
-.f-sat .pub-deco svg { overflow: visible; opacity: 1; max-width: 70vw; }
+.f-sat .pub-deco svg { overflow: visible; opacity: 1; max-width: 70vw; -webkit-mask-image: none; mask-image: none; }
 .f-sat .pub-deco image { opacity: .8; filter: brightness(.9) saturate(.85); }
 .f-sat .pub-deco path { fill: rgba(10, 10, 11, .18); stroke: rgba(255, 255, 255, .62); }
 .f-sat .pub-deco::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0a0a0b 32%, rgba(10, 10, 11, .55) 58%, rgba(10, 10, 11, .1)); }
