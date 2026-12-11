@@ -4,7 +4,7 @@ import * as db from "../lib/db.js";
 import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
 import { hashToken } from "../lib/cuentas.js";
 import { orgDeEncuesta, orgPublica, configPublica, listadoDe } from "../lib/organizaciones.js";
-import { allQ, encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
+import { allQ, esPreguntaElectoral, encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
   limiteConexion, senalesSospecha, zonaDe, RAFAGA } from "../lib/encuestas.js";
 
 const CODIGO = /^[A-Z0-9]{4,12}$/, SLUG = /^[a-z0-9-]{1,40}$/, TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
@@ -23,9 +23,18 @@ function errorBase(e) {
 async function ganchos(fila) {
   try {
     const qb = allQ(fila.datos || {}).find(q => q.perfil === "barrio");
-    const [c, ult] = await Promise.all([qb ? conteoDeBase(db, fila) : null, db.ultimaRespuesta(fila.id)]);
-    const out = {};
-    if (qb && qb.opciones.length > 1) out.barrios = { total: qb.opciones.length, con: Object.entries(c.porBarrio).filter(([, n]) => n >= 3).map(([b]) => b) };
+    const hoy0 = new Date(Date.parse(new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10) + "T03:00:00Z")).toISOString(); // medianoche en Argentina
+    const [c, ult, hoy] = await Promise.all([qb ? conteoDeBase(db, fila) : null, db.ultimaRespuesta(fila.id), db.respuestasDesde(fila.id, hoy0)]);
+    const out = { publica: !!portada(fila.datos).resultados };
+    if (qb && qb.opciones.length > 1) {
+      out.barrios = { total: qb.opciones.length, con: Object.entries(c.porBarrio).filter(([, n]) => n >= 3).map(([b]) => b) };
+      // Barrio que va primero: con al menos 5 respuestas y solo, sin empate
+      const orden = Object.entries(c.porBarrio).sort((a, b) => b[1] - a[1]);
+      if (orden[0] && orden[0][1] >= 5 && (!orden[1] || orden[0][1] > orden[1][1])) out.lider = orden[0][0];
+    }
+    if (hoy >= 10) out.hoy = hoy;
+    // Algunas preguntas, para mostrar de qué se trata (nunca las de intención de voto ni las de perfil)
+    out.muestra = allQ(fila.datos || {}).filter(q => !q.perfil && !esPreguntaElectoral(q) && q.texto && q.texto.length <= 120).map(q => q.texto).slice(0, 12);
     const t = ult ? Date.parse(ult) : NaN;
     if (t && Date.now() - t < 48 * 36e5) out.ultima = new Date(Math.floor(t / 6e5) * 6e5).toISOString();
     return out;

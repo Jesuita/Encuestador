@@ -48,7 +48,7 @@ export function normalizar(e) {
     pregunta: String(e.pregunta || "").trim(), lugar: String(e.lugar || "").trim(),
     abierta: e.estado !== "cerrada", respuestas, minimo, faltan: Math.max(0, minimo - respuestas), denominador,
     modo: e.modo === "binaria" && opciones.length === 2 ? "binaria" : e.modo === "multiple" ? "multiple" : "unica",
-    opciones, respondio: !!e.respondio, corte: e.corte || null, url: e.url || "https://" + T.dominio,
+    opciones, respondio: !!e.respondio, gancho: String(e.gancho || "").trim(), corte: e.corte || null, url: e.url || "https://" + T.dominio,
     urlCorta: e.url ? String(e.url).replace(/^https?:\/\/(www\.)?/, "") : "",
     // Política: hay resultados publicables solo si la encuesta los publica, hay denominador y se llegó al mínimo.
     resultados: !!e.publicable && conDatos && respuestas >= minimo,
@@ -230,7 +230,8 @@ const P = {
         texto("Ya", { px: 230 * k, minPx: 150 * k, max: w, lineas: 1, peso: 900, color: T.blanco, lh: .92, track: -7 * k }),
         texto("opiné.", { px: 230 * k, minPx: 150 * k, max: w, lineas: 1, peso: 900, color: T.naranja, lh: .92, track: -7 * k }), hueco(30 * k),
         linea(w * .7, 70 * k, T.naranja, suave(a.t), a.l), hueco(30 * k),
-        texto(d.pregunta, { px: 50 * k, minPx: 34 * k, max: w, lineas: 4, peso: 700, color: T.blanco, lh: 1.18 }),
+        texto(d.pregunta, { px: 50 * k, minPx: 34 * k, max: w, lineas: d.gancho ? 3 : 4, peso: 700, color: T.blanco, lh: 1.18 }),
+        ...(d.gancho ? [hueco(26 * k), texto(d.gancho, { px: 32 * k, minPx: 24 * k, max: w, lineas: 3, familia: T.mono, color: T.naranja, lh: 1.3 })] : []),
       ],
       abajo: [pie(k, { color: T.blanco, cta: d.abierta ? "¿Y vos? Respondé" : null, ctaFondo: T.naranja, ctaTexto: T.negro })],
     };

@@ -2193,9 +2193,37 @@ function lineaParticipacion(s, A, respondioAhora) {
   return `${respondioAhora ? "Con vos ya somos" : "Ya respondieron"} <b>${vecinosN(n)}</b>${nb >= 5 ? `, ${fmt(nb)} de ${esc(b.name)}` : ""}.`;
 }
 function porInv(s) { return !!(s && s.config && s.config.acceso === "invitacion"); }
-function compartirHTML(s) {
+// Gancho para invitar, al azar entre los que aplican, con el barrio de quien respondió (A: sus respuestas; vacío si
+// ya había respondido antes). El conteo es de antes de su respuesta: si respondió recién, se suma la suya.
+function ganchoCompartir(s, A, ahora) {
+  const p = s.config.participacion || {}, op = [], b = barrioRespondido(s, A), uno = ahora ? 1 : 0;
+  const n = nParticipantes(s) + (s._conteo ? uno : 0), faltan = umbrales(s).total - n;
+  if (b) {
+    const nb = (nDelBarrio(s, b) || 0) + (s._conteo ? uno : 0), qb = allQ(s).find(q => q.perfil === "barrio"), prom = qb ? n / qb.opciones.length : 0;
+    const mapa = conMapa((portadaDe() || {}).fondo);
+    if (nb < 3) op.push(`A <b>${esc(b.name)}</b> le ${3 - nb === 1 ? "falta 1 respuesta" : `faltan ${3 - nb} respuestas`} para ${mapa ? "prenderse en el mapa de la ciudad" : "empezar a contar"}. Pasala al grupo del barrio.`);
+    if (nb <= 5) op.push(`Sos de los <b>primeros de ${esc(b.name)}</b>: invitá a tus vecinos para que tu barrio pese.`);
+    if (n >= 30 && nb < prom * .8) op.push(`En <b>${esc(b.name)}</b> respondieron menos que el promedio de la ciudad. ¿Lo emparejás?`);
+  }
+  if (p.resultados && faltan > 0) op.push(`Faltan <b>${faltan === 1 ? "1 respuesta" : fmt(faltan) + " respuestas"}</b> para que se publiquen los resultados. Compartila y volvé a verlos.`);
+  if (!op.length) op.push("Cuantos más respondan, más pesa la opinión de tu barrio.");
+  return op[Math.floor(Math.random() * op.length)];
+}
+// Gancho para la imagen que se comparte: nunca nombra el barrio de quien la comparte
+function ganchoImagen(s) {
+  const p = s.config.participacion || {}, op = [], n = nParticipantes(s) + 1, faltan = umbrales(s).total - n, min = Math.max(1, Math.round(countQ(s) * .3));
+  const pregs = allQ(s).filter(q => !q.perfil && !esPreguntaElectoral(q) && q.texto && q.texto.length <= 90);
+  if (pregs.length) { const q = pregs[Math.floor(Math.random() * pregs.length)]; op.push(`«${q.texto}»`, `«${q.texto}»`); }
+  if (p.resultados && faltan > 0) op.push(`Faltan ${faltan === 1 ? "1 respuesta" : fmt(faltan) + " respuestas"} para ver los resultados`);
+  if (n < PRIMEROS) op.push("Recién empieza: tu opinión pesa más ahora");
+  op.push(`${min === 1 ? "Un minuto" : min + " minutos"}, anónima. Lo que tarda un mate`);
+  const d = s.config.fin ? Math.round((Date.parse(s.config.fin) - Date.parse(diaAR())) / 864e5) : -1;
+  if (s.estado === "campo" && d >= 1) op.push(d === 1 ? "Último día para opinar" : `Quedan ${d} días para opinar`);
+  return op[Math.floor(Math.random() * op.length)];
+}
+function compartirHTML(s, A = {}, ahora = false) {
   if (porInv(s)) return ""; // por invitación: el link público no le sirve a nadie sin su link personal
-  return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>Cuantos más respondan, más pesa la opinión de tu barrio.</p>
+  return `<section class="fin-sec"><h3>Invitá a tus vecinos</h3><p>${ganchoCompartir(s, A, ahora)}</p>
     <div class="tarj" data-tarj hidden><div class="tarj-vista"><img alt=""></div>
       <button class="btn comp-btn tarj-hist" type="button" data-tj="historia" hidden>${ICON_HIST}<span>Subir a historias</span></button><p class="tarj-aviso" hidden></p>
       <p class="tarj-nota"><button type="button" data-tj="bajar">Descargar imagen</button></p></div>
@@ -2208,7 +2236,7 @@ const finCabecera = (dato, titulo, bajada) => `<p class="fin-dato">${dato}</p><h
 function datosTarjeta(s, r) {
   const p = s.config.participacion || {}, u = umbrales(s), it = p.resultados && r && r.ambito && r.items[0];
   const lp = lugarPub(), enBarrio = it && r.barrio && r.ambito === r.barrio.name;
-  const base = { lugar: enBarrio ? r.ambito : lp === "Encuestas de opinión" ? "" : lp, estado: s.estado, respondio: true, url: linkPublico(s), corte: new Date().toISOString() };
+  const base = { lugar: enBarrio ? r.ambito : lp === "Encuestas de opinión" ? "" : lp, estado: s.estado, respondio: true, url: linkPublico(s), corte: new Date().toISOString(), gancho: ganchoImagen(s) };
   if (it) return { ...base, pregunta: it.texto, publicable: true, minimo: enBarrio ? u.barrio : u.total, respuestas: it.n, denominador: it.n,
     modo: it.ops.length === 2 ? "binaria" : "unica", opciones: it.ops.map((o, i) => ({ label: o, n: Math.round(it.pct[i] * it.n) })) };
   return { ...base, pregunta: s.nombre, publicable: false, minimo: u.total, respuestas: nParticipantes(s) };
@@ -2380,7 +2408,7 @@ function renderRespondent(root, s, mode, st) {
     const dato = mode === "preview" ? "Vista previa: así termina la encuesta para el vecino" : mode === "live" ? `Demo: tu respuesta se sumó a los resultados (${fmt(st.doneN)})` : "Tu respuesta es anónima y ya quedó registrada";
     const pie = mode === "live" ? `<button class="fin-link" type="button" data-rs="results">Ver resultados</button><button class="fin-link" type="button" data-rs="again">Responder de nuevo</button>`
       : mode === "solo" && REMOTO ? `<a class="fin-link" href="${inicioPub()}">Ver otras encuestas</a>` : `<button class="fin-link" type="button" data-rs="again">${mode === "preview" ? "Volver a empezar" : "Responder de nuevo"}</button>`;
-    root.innerHTML = `<div class="fin">${finCabecera(dato, "Gracias.", lineaParticipacion(s, st.a, true))}${compartirHTML(s)}${extras}<div class="fin-pie">${pie}</div></div>`;
+    root.innerHTML = `<div class="fin">${finCabecera(dato, "Gracias.", lineaParticipacion(s, st.a, true))}${compartirHTML(s, st.a, true)}${extras}<div class="fin-pie">${pie}</div></div>`;
     root.querySelector('[data-rs="again"]')?.addEventListener("click", () => { Object.assign(st, newRS(s.id)); renderRespondent(root, s, mode, st); });
     root.querySelector('[data-rs="results"]')?.addEventListener("click", () => openResults(s.id));
     conectarCompartir(root, s, res);
@@ -4130,6 +4158,13 @@ function ganchoHTML(e, cls) {
   if (e.ultima) op.push({ k: "ultima", h: `<i class="vivo" aria-hidden="true"></i>Última respuesta <b>${hace(e.ultima)}</b>` });
   if (e.n < CONTADOR_DESDE) op.push({ k: "empieza", h: "Recién empieza: <b>tu opinión pesa más ahora</b>." });
   if (d >= 1) op.push({ k: "dias", h: `Quedan <b>${d === 1 ? "24 horas" : d + " días"}</b> para que se escuche tu barrio.` });
+  if (e.lider) op.push({ k: "lider", h: `<b>${esc(e.lider)}</b> va primero en participación. ¿Lo alcanza tu barrio?` });
+  if (e.hoy) op.push({ k: "hoy", h: `<i class="vivo" aria-hidden="true"></i><b>${fmt(e.hoy)} respuestas</b> hoy` });
+  const min = Math.max(1, Math.round(e.preguntas * .3));
+  if (min <= 5) op.push({ k: "mate", h: `Lo que tarda un mate: <b>${min === 1 ? "un minuto" : min + " minutos"}</b>.` });
+  if (e.publica && e.barrios) op.push({ k: "gana", h: "Cuando esté completa, vas a ver qué piensan tus vecinos <b>barrio por barrio</b>." });
+  // Las preguntas pesan doble en el sorteo: son lo que más curiosidad despierta
+  if (e.muestra && e.muestra.length) { const t = () => ({ k: "pregunta", h: `Una de las preguntas: <b>«${esc(e.muestra[Math.floor(Math.random() * e.muestra.length)])}»</b>` }); op.push(t(), t()); }
   const cuenta = e.n >= CONTADOR_DESDE ? `<div class="${cls}"><b data-cuenta="${e.n}">${fmt(e.n)}</b> personas ya respondieron</div>` : "";
   if (!op.length) return cuenta;
   const g = op[Math.floor(Math.random() * op.length)];
