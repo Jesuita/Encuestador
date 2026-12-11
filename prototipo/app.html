@@ -243,6 +243,7 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .side-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); }
 .ed-side .phone-in { min-height: 460px; max-height: calc(100vh - 170px); overflow: auto; }
 .title-input { width: 100%; font-family: var(--display); font-size: 22px; font-weight: 700; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; background: transparent; }
+.desc-lbl { display: block; font-size: 12px; color: var(--faint); margin: 12px 0 -2px; }
 .desc-input { font: inherit; width: 100%; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; background: transparent; color: var(--muted); resize: vertical; }
 .title-input:hover, .title-input:focus, .desc-input:hover, .desc-input:focus, .sec-title:hover, .sec-title:focus { border-color: var(--line); background: var(--bg); }
 .subtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 14px 0; }
@@ -3275,7 +3276,7 @@ function editorHTML(s) {
       <button class="btn" type="button" data-act="results" data-id="${s.id}">Resultados</button><button class="btn only-mobile" type="button" data-act="to-preview">Vista previa</button><button class="btn" type="button" data-act="vecino" data-id="${s.id}">Abrir como vecino</button>${estadoBtns}</div>
     <div class="ed-grid"><div class="ed-main">
       <div class="card"><label class="vh" for="ed-nombre">Nombre de la encuesta</label><input id="ed-nombre" class="title-input" value="${esc(s.nombre)}" placeholder="Nombre de la encuesta">
-        <label class="vh" for="ed-desc">Descripción</label><textarea id="ed-desc" class="desc-input" rows="2" placeholder="${REMOTO ? "Descripción breve: se ve en la página principal" : "Descripción interna (el vecino no la ve)"}">${esc(s.descripcion)}</textarea></div>
+        <label class="desc-lbl" for="ed-desc">Descripción${REMOTO ? " · se ve al compartir el link por WhatsApp o redes y al abrir la encuesta" : ""}</label><textarea id="ed-desc" class="desc-input" rows="2" placeholder="${REMOTO ? "Una o dos frases neutras: de qué trata y que es anónima" : "Descripción interna (el vecino no la ve)"}">${esc(s.descripcion)}</textarea></div>
       ${s.notasIA && s.notasIA.length ? `<div class="card ia-notes"><div class="cardhead"><h2>Notas del asistente IA</h2><button class="iconbtn" type="button" data-act="ia-hide">Ocultar</button></div><p class="sub">Borrador generado con IA: revisá la redacción y las opciones antes de publicar.</p><ul>${s.notasIA.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       ${s.estado !== "borrador" && n ? `<div class="banner" style="margin-top:12px">▲ Esta encuesta ya tiene ${fmt(n)} respuestas. Cambiar preguntas u opciones puede afectar la comparación de resultados.</div>` : ""}
       <div class="subtabs" role="tablist"><button role="tab" type="button" data-act="tab" data-tab="preguntas" aria-selected="${adm.tab === "preguntas"}">Preguntas (${nq})</button><button role="tab" type="button" data-act="tab" data-tab="config" aria-selected="${adm.tab === "config"}">Muestra y configuración</button><button role="tab" type="button" data-act="tab" data-tab="participacion" aria-selected="${adm.tab === "participacion"}">Participación</button></div>
