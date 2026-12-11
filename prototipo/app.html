@@ -862,7 +862,9 @@ html:has(body.pub-noche) { background: #0a0a0b; }
 .f-sat .pub-deco svg { overflow: visible; opacity: 1; max-width: 70vw; -webkit-mask-image: none; mask-image: none; }
 .f-sat .pub-deco image { opacity: .8; filter: brightness(.9) saturate(.85); }
 .f-sat .pub-deco path { fill: rgba(10, 10, 11, .18); stroke: rgba(255, 255, 255, .62); }
-.f-sat .pub-deco::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0a0a0b 32%, rgba(10, 10, 11, .55) 58%, rgba(10, 10, 11, .1)); }
+.f-sat .pub-deco::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, #0a0a0b 30%, rgba(10, 10, 11, .5) 46%, rgba(10, 10, 11, 0) 64%); }
+/* En pantallas anchas el mapa se corre a la derecha, fuera de la tarjeta y del texto, para que se vea entero */
+@media (min-width: 1200px) { .f-sat .pub-deco svg { right: max(24px, calc(50vw - 860px)); transform: translateX(min(22%, calc(50vw - 640px))); } }
 .pub-sat-cred { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 10px; }
 @media (max-width: 720px) { .f-sat.f-noche .pub-deco svg { opacity: .55; max-width: 120vw; } .f-sat .pub-deco::after { background: linear-gradient(180deg, rgba(10, 10, 11, .35), #0a0a0b 92%); } }
 @media (max-width: 720px) { .f-noche .pub-deco svg { opacity: .28; } .pub-portada.f-noche .pub-hero { padding: 52px 0 64px; } .pub-noche .pub-trust div { grid-template-columns: 1fr; } .pub-noche .pub-sec { margin-top: 56px; } }
