@@ -17,7 +17,9 @@ http.createServer(async (req, res) => {
   try {
     const enc = /^\/e\/([^/]+)\/?$/.exec(url.pathname); // igual que en vercel.json: /e/CODIGO pasa por api/vista
     if (enc) url.searchParams.set("c", decodeURIComponent(enc[1]));
-    const api = enc ? [, "vista"] : /^\/api\/([a-z-]+)$/.exec(url.pathname);
+    const lis = /^\/encuestas(?:\/([^/]+))?\/?$/.exec(url.pathname); // /encuestas y /encuestas/ORG, también por api/vista
+    if (lis) url.searchParams.set("o", lis[1] ? decodeURIComponent(lis[1]) : "");
+    const api = enc || lis ? [, "vista"] : /^\/api\/([a-z-]+)$/.exec(url.pathname);
     if (api) {
       const mod = await import(pathToFileURL(join(RAIZ, "api", api[1] + ".js")).href);
       const fn = mod[req.method];

@@ -18,11 +18,11 @@
     },
     {
       "source": "/encuestas",
-      "destination": "/app"
+      "destination": "/api/vista?o="
     },
     {
       "source": "/encuestas/:org",
-      "destination": "/app"
+      "destination": "/api/vista?o=:org"
     },
     {
       "source": "/e/:codigo",
