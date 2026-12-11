@@ -4258,7 +4258,8 @@ const cabeceraPublica = () => `<header class="pub-top">${marcaPublicaHTML()}${si
 const quienesOrg = () => !BOOT.global && ORG ? (portadaDe() || {}).quienes || "" : null;
 const quienesLink = () => { const q = quienesOrg(); return q === null ? '<a href="/">Quiénes somos</a>' : q ? '<a href="#quienes">Quiénes somos</a>' : ""; };
 const quienesHTML = ap => { const q = quienesOrg(); return q ? `<section class="pub-sec${ap}" id="quienes"><h2>Quiénes somos</h2><div class="card pub-link pub-quienes">${q.split(/\n\n+/).map(x => "<p>" + esc(x) + "</p>").join("")}</div></section>` : ""; };
-const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span>${quienesLink()}<a href="${inicioPub()}">Encuestas abiertas</a><a href="/admin">Acceso del equipo</a></footer>`;
+// En la página de una organización, además, un link a la landing general de Pulso
+const pieHTML = () => `<footer class="pub-foot"><span>Pulso · ${esc(lugarPub())}</span>${quienesLink()}<a href="${inicioPub()}">Encuestas abiertas</a>${quienesOrg() !== null ? '<a href="/" class="pub-hecho">Hecho con Pulso</a>' : ""}<a href="/admin">Acceso del equipo</a></footer>`;
 const estadoTxt = e => e === "campo" ? "En curso" : "Cerrada";
 function renderPortada(d) {
   if (d.noExiste) {
