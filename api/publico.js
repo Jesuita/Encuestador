@@ -4,7 +4,7 @@ import * as db from "../lib/db.js";
 import { json, esJSON, huella, yaRespondio, cookieRespondio } from "../lib/auth.js";
 import { hashToken } from "../lib/cuentas.js";
 import { orgDeEncuesta, orgPublica, configPublica, listadoDe } from "../lib/organizaciones.js";
-import { encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
+import { allQ, encuestaPublica, conteo, conteoDeBase, limpiarRespuesta, resultadosVecino, resultadosPublicos, resultadosDisponibles, resumen, portada, umbrales,
   limiteConexion, senalesSospecha, zonaDe, RAFAGA } from "../lib/encuestas.js";
 
 const CODIGO = /^[A-Z0-9]{4,12}$/, SLUG = /^[a-z0-9-]{1,40}$/, TOKEN = /^[A-Za-z0-9_-]{20,64}$/;
@@ -15,6 +15,21 @@ const horaRedonda = () => { const d = new Date(); d.setUTCMinutes(0, 0, 0); retu
 function errorBase(e) {
   if (e instanceof db.ErrorBase) return json({ error: e.codigo, mensaje: e.codigo === "sin_tablas" ? "El sitio todavía no está listo." : "No se pudo consultar la base." }, 503);
   console.error(e); return json({ error: "interno", mensaje: "Error inesperado." }, 500);
+}
+
+// Datos para los ganchos de las tarjetas de encuestas abiertas, sin revelar a nadie: qué barrios ya tienen al menos
+// 3 respuestas (con menos se sabría que «alguien de ahí respondió») y la hora de la última, redondeada a 10 minutos
+// y solo si fue en las últimas 48 horas. Si algo falla, la tarjeta sale igual sin ganchos.
+async function ganchos(fila) {
+  try {
+    const qb = allQ(fila.datos || {}).find(q => q.perfil === "barrio");
+    const [c, ult] = await Promise.all([qb ? conteoDeBase(db, fila) : null, db.ultimaRespuesta(fila.id)]);
+    const out = {};
+    if (qb && qb.opciones.length > 1) out.barrios = { total: qb.opciones.length, con: Object.entries(c.porBarrio).filter(([, n]) => n >= 3).map(([b]) => b) };
+    const t = ult ? Date.parse(ult) : NaN;
+    if (t && Date.now() - t < 48 * 36e5) out.ultima = new Date(Math.floor(t / 6e5) * 6e5).toISOString();
+    return out;
+  } catch (e) { console.error("ganchos", e); return {}; }
 }
 
 export async function GET(request) {
@@ -45,7 +60,8 @@ export async function GET(request) {
     // Cada organización elige qué se lista: lo que no se lista ni siquiera sale del servidor.
     const listado = new Map(orgs.map(x => [x.id, listadoDe(x)])), deFila = f => listado.get(f.org_id) || listadoDe(orgs[0]);
     const visibles = filas.filter(f => f.estado !== "borrador" && f.codigo && !(f.datos && f.datos.dataset));
-    const activas = visibles.filter(f => deFila(f) === "todo" && f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f)).map(tarjeta);
+    const activas = await Promise.all(visibles.filter(f => deFila(f) === "todo" && f.estado === "campo" && portada(f.datos).visible && !porInvitacion(f))
+      .map(async f => ({ ...tarjeta(f), ...await ganchos(f) })));
     const publicados = visibles.filter(f => deFila(f) !== "nada" && resultadosDisponibles(f.datos, n[f.id] || 0)).map(tarjeta);
     // Lo que muestra la página: lo que pidió la organización (en la general, todas), y nunca secciones vacías:
     // sin encuestas abiertas va el texto del link; sin resultados, ni la sección ni el botón.
