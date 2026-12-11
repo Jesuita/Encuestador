@@ -715,6 +715,24 @@ html.cargando body { visibility: hidden; }
 .pub-card p { margin: 0; color: var(--muted); }
 .pub-card-k { font-family: var(--mono); font-size: 12px; color: var(--accent); }
 .pub-card-n { font-size: 14px; color: var(--muted); }
+/* Toda la tarjeta es clickeable (el link principal la cubre); «Ver resultados» queda por encima */
+.pub-card { position: relative; transition: border-color .2s, transform .2s, box-shadow .2s; }
+.pub-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.pub-card-go::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.pub-card .pub-acts .btn:not(.pub-card-go) { position: relative; z-index: 1; }
+.pub-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pub-card-k { display: inline-flex; align-items: center; gap: 7px; }
+.pub-card-k .vivo { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 0 currentColor; animation: vivo 1.8s ease-out infinite; }
+@keyframes vivo { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.pub-card-q { font-family: var(--mono); font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.pub-card-q.urge { color: #fff; background: #d4502a; border-color: transparent; }
+.pub-card.hecha .pub-card-k { color: #1f9d55; }
+.pub-card-av { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+.pub-card-av .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.pub-card-av .bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.pub-card .pub-card-go span { transition: transform .2s; display: inline-block; }
+.pub-card:hover .pub-card-go span { transform: translateX(3px); }
+@media (prefers-reduced-motion: reduce) { .pub-card-k .vivo { animation: none; } }
 .pub-card-n b { font-family: var(--display); font-size: 24px; color: var(--fg); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .pub-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); align-items: center; }
 .pub-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
@@ -807,9 +825,15 @@ html:has(body.pub-noche) { background: #0a0a0b; }
 .pub-noche .pub-card { position: relative; overflow: hidden; gap: 12px; padding: 28px 28px 24px; border-radius: 16px; border-color: rgba(255, 255, 255, .12);
   background: radial-gradient(ellipse 80% 60% at 100% 0%, color-mix(in srgb, var(--pn) 10%, transparent), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012));
   transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+/* La destacada va sobre el mapa: mismo brillo, pero sobre un fondo opaco para que no se transparenten los barrios */
+.pub-noche .pub-card.pub-dest { background: radial-gradient(ellipse 80% 60% at 100% 0%, color-mix(in srgb, var(--pn) 12%, transparent), transparent 70%), #141416; max-width: 620px; }
 .pub-noche .pub-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, var(--pn), transparent 75%); }
 .pub-noche .pub-card:hover { border-color: color-mix(in srgb, var(--pn) 55%, transparent); transform: translateY(-3px); box-shadow: 0 26px 50px -26px rgba(0, 0, 0, .95); }
 .pub-noche .pub-card-k { color: var(--pn); }
+.pub-noche .pub-card.hecha .pub-card-k { color: #4ade80; }
+.pub-noche .pub-card-q { border-color: rgba(255, 255, 255, .16); }
+.pub-noche .pub-card-av .bar { background: rgba(255, 255, 255, .1); }
+.pub-noche .pub-card-av .bar i { background: var(--pn); }
 .pub-noche .pub-card h3 { font-size: clamp(22px, 2.3vw, 30px); font-weight: 800; letter-spacing: -.02em; line-height: 1.08; }
 .pub-noche .pub-card p { font-size: 16px; }
 .pub-noche .pub-card .pub-meta { font-family: var(--mono); font-size: 12px; gap: 6px 16px; }
@@ -4076,12 +4100,16 @@ function decoPortada(p) {
       (p.fondo === "satelite" && satelite() ? '<image href="' + satelite() + '" x="' + (-SAT_M * MAPA.w) + '" y="' + (-SAT_M * MAPA.h) + '" width="' + MAPA.w * (1 + 2 * SAT_M) + '" height="' + MAPA.h * (1 + 2 * SAT_M) + '" preserveAspectRatio="none"/>' : "") + BARRIOS.filter(b => b.path).map(b => '<path d="' + b.path + '" fill-rule="evenodd" data-n="' + esc(b.name) + '"/>').join("") + "</svg></div>";
   return p.fondo === "liso" ? "" : '<div class="pub-deco" aria-hidden="true"></div>';
 }
+// Para las tarjetas de encuestas abiertas: si este navegador ya respondió, cuántos días quedan y cuánto falta para resultados
+const yaResp = c => { try { return !!localStorage.getItem("pulso.resp." + c); } catch (e) { return false; } };
+const quedan = fin => { if (!fin) return ""; const d = Math.round((Date.parse(fin) - Date.parse(diaAR())) / 864e5); return d < 0 ? "" : d === 0 ? "Último día" : d === 1 ? "Queda 1 día" : `Quedan ${d} días`; };
+const avanceHTML = e => { const u = e.n + (e.faltan || 0); return !e.resultados && u && e.faltan ? `<div class="pub-card-av"><div class="bar"><i style="width:${Math.min(100, 100 * e.n / u).toFixed(1)}%"></i></div><span>${e.faltan === 1 ? "Falta 1 respuesta" : `Faltan ${fmt(e.faltan)} respuestas`} para ver los resultados</span></div>` : ""; };
 function destacadaHTML(e) {
-  const min = Math.round(e.preguntas * .3);
-  return '<div class="card pub-dest aparece"><span class="pub-dest-k">Encuesta abierta</span><h2>' + esc(e.nombre) + "</h2>" + (e.descripcion ? "<p>" + esc(e.descripcion) + "</p>" : "") +
-    '<div class="pub-meta"><span>' + e.preguntas + " preguntas</span><span>" + (min <= 1 ? "Un minuto" : "Unos " + min + " min") + "</span>" + (e.fin ? "<span>Cierra el " + fdate(e.fin) + "</span>" : "") + "</div>" +
-    (e.n ? '<div class="pub-dest-n"><b data-cuenta="' + e.n + '">' + fmt(e.n) + "</b> " + (e.n === 1 ? "persona ya respondió" : "personas ya respondieron") + "</div>" : "") +
-    '<div class="pub-acts"><a class="btn primary lg" href="/e/' + encodeURIComponent(e.codigo) + '">Responder ahora →</a>' + (e.resultados ? '<a class="btn" href="/r/' + encodeURIComponent(e.codigo) + '">Ver resultados</a>' : "") + "</div></div>";
+  const min = Math.max(1, Math.round(e.preguntas * .3)), hecha = yaResp(e.codigo), q = quedan(e.fin);
+  return `<div class="card pub-dest pub-card${hecha ? " hecha" : ""} aparece"><div class="pub-card-top"><span class="pub-dest-k pub-card-k">${hecha ? "✓ Ya respondiste" : `<i class="vivo" aria-hidden="true"></i>Encuesta abierta`}</span>${q ? `<span class="pub-card-q${q === "Último día" ? " urge" : ""}">${q}</span>` : ""}</div><h2>${esc(e.nombre)}</h2>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
+    <div class="pub-meta"><span>${min === 1 ? "Un minuto" : `Unos ${min} min`}</span><span>${e.preguntas} preguntas</span><span>🔒 Anónima</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}</div>
+    ${e.n ? `<div class="pub-dest-n"><b data-cuenta="${e.n}">${fmt(e.n)}</b> ${e.n === 1 ? "persona ya respondió" : "personas ya respondieron"}</div>` : `<div class="pub-dest-n">Sé de los primeros en responder</div>`}${avanceHTML(e)}
+    <div class="pub-acts"><a class="btn${hecha ? "" : " primary"} lg pub-card-go" href="/e/${encodeURIComponent(e.codigo)}">${hecha ? "Ver la encuesta" : "Responder ahora"} <span aria-hidden="true">→</span></a>${e.resultados ? `<a class="btn${hecha ? " primary" : ""}" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></div>`;
 }
 // Aparición suave al bajar, contador que sube y el fondo que se mueve más lento que el texto. Nada si el
 // visitante pidió menos movimiento en su sistema.
@@ -4281,10 +4309,17 @@ function renderPortada(d) {
   document.body.style.setProperty("--pn", c2 ? ajustarColor(c2, "#0a0a0b", "#ffffff", 3.2) : "#ff7a1a");
   document.title = global ? (listaTodo ? "Encuestas abiertas · Pulso" : "Encuestas de opinión · Pulso") : `Encuestas · ${nombre}`;
   const deOrg = e => global && e.org ? `<a class="pub-org" href="/encuestas/${encodeURIComponent(e.org.slug)}">${esc(e.org.nombre)}</a>` : "";
-  const tarjeta = e => `<article class="card pub-card${ap}">${deOrg(e)}<span class="pub-card-k">Encuesta abierta${e.fin ? ` · cierra el ${fdate(e.fin)}` : ""}</span><h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
-    <div class="pub-meta"><span>${e.preguntas} preguntas</span><span>${Math.round(e.preguntas * .3) <= 1 ? "Un minuto" : `Unos ${Math.round(e.preguntas * .3)} min`}</span><span>Anónima</span></div>
-    ${e.n ? `<div class="pub-card-n"><b>${fmt(e.n)}</b> ${e.n === 1 ? "persona ya respondió" : "personas ya respondieron"}</div>` : ""}
-    <div class="pub-acts"><a class="btn primary" href="/e/${encodeURIComponent(e.codigo)}">Responder</a>${e.resultados ? `<a class="btn" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></article>`;
+  // Tarjeta de encuesta abierta: toda la tarjeta lleva a la encuesta (si ya respondió, ahí ve el aviso). Datos que
+  // ayudan a decidir: cuánto lleva, cuántos días quedan, cuántos respondieron y cuánto falta para ver resultados.
+  const tarjeta = e => {
+    const hecha = yaResp(e.codigo), min = Math.max(1, Math.round(e.preguntas * .3)), q = quedan(e.fin);
+    const avance = avanceHTML(e);
+    return `<article class="card pub-card${hecha ? " hecha" : ""}${ap}">${deOrg(e)}<div class="pub-card-top"><span class="pub-card-k">${hecha ? "✓ Ya respondiste" : `<i class="vivo" aria-hidden="true"></i>Encuesta abierta`}</span>${q ? `<span class="pub-card-q${q === "Último día" ? " urge" : ""}">${q}</span>` : ""}</div>
+    <h3>${esc(e.nombre)}</h3>${e.descripcion ? `<p>${esc(e.descripcion)}</p>` : ""}
+    <div class="pub-meta"><span>${min === 1 ? "Un minuto" : `Unos ${min} min`}</span><span>${e.preguntas} preguntas</span><span>🔒 Anónima</span>${e.fin ? `<span>Cierra el ${fdate(e.fin)}</span>` : ""}</div>
+    ${e.n ? `<div class="pub-card-n"><b>${fmt(e.n)}</b> ${e.n === 1 ? "persona ya respondió" : "personas ya respondieron"}</div>` : `<div class="pub-card-n">Sé de los primeros en responder</div>`}${avance}
+    <div class="pub-acts"><a class="btn${hecha ? "" : " primary"} pub-card-go" href="/e/${encodeURIComponent(e.codigo)}">${hecha ? "Ver la encuesta" : "Responder"} <span aria-hidden="true">→</span></a>${e.resultados ? `<a class="btn${hecha ? " primary" : ""}" href="/r/${encodeURIComponent(e.codigo)}">Ver resultados</a>` : ""}</div></article>`;
+  };
   const fila = e => `<a class="card pub-res" href="/r/${encodeURIComponent(e.codigo)}"><span class="pill ${e.estado}">${estadoTxt(e.estado)}</span><b>${esc(e.nombre)}${global && e.org ? ` <span class="hint">· ${esc(e.org.nombre)}</span>` : ""}</b><span class="hint">${fmt(e.n)} respuestas</span><span class="pub-go" aria-hidden="true">→</span></a>`;
   marcoPublico(`<div class="pub-portada${p ? " " + clasesFondo(p.fondo) + (p.estilo ? " e-" + p.estilo : "") : " f-liso"}">${p ? decoPortada(p) : ""}${cabeceraPublica()}
     <section class="pub-hero">${global ? (listaTodo ? `<h1>Encuestas abiertas</h1><p>Encuestas cortas y anónimas de municipios y organizaciones. Cuando hay suficientes respuestas, los resultados se publican acá.</p>`
