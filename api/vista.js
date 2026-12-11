@@ -20,7 +20,21 @@ async function plantilla(request) {
 
 export async function GET(request) {
   const url = new URL(request.url);
-  const codigo = (url.searchParams.get("c") || (/^\/e\/([^/]+)/.exec(url.pathname) || [])[1] || "").toUpperCase();
+  const crudo = url.searchParams.get("c") || (/^\/e\/([^/]+)/.exec(url.pathname) || [])[1] || "";
+  const codigo = crudo.toUpperCase();
+  // Link corto (pulso.uno/e/altagracia): si no es un código, se busca como alias y se redirige al código, que es
+  // el link que usa todo lo demás (respuestas, imagen, resultados). Las vistas previas siguen la redirección.
+  const alias = crudo.toLowerCase();
+  if (/^[a-z0-9-]{3,40}$/.test(alias) && /[a-z-]/.test(alias) && db.baseConfigurada()) {
+    try {
+      const porCodigo = CODIGO.test(codigo) ? await db.encuestaPorCodigo(codigo) : null;
+      const f = porCodigo ? null : await db.encuestaPorAlias(alias);
+      if (f && f.codigo && f.estado !== "borrador") {
+        const p = new URLSearchParams(url.search); p.delete("c");
+        return new Response(null, { status: 302, headers: { location: `/e/${encodeURIComponent(f.codigo)}${p.toString() ? "?" + p : ""}`, "cache-control": "no-store" } });
+      }
+    } catch (e) { console.error("alias", e); }
+  }
   let html = await plantilla(request);
   try {
     const fila = CODIGO.test(codigo) && db.baseConfigurada() ? await db.encuestaPorCodigo(codigo) : null;

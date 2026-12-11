@@ -15,6 +15,7 @@ const limpiarFotos = d => (d.secciones || []).forEach(sec => (sec.preguntas || [
   q.fotos = q.opciones.map((_, i) => typeof q.fotos[i] === "string" && q.fotos[i].length <= FOTO_MAX && FOTO.test(q.fotos[i]) ? q.fotos[i] : null);
 }));
 const OG_MAX = 400000, OG_IMG = /^data:image[/]jpeg;base64,[A-Za-z0-9+/=]+$/, OG_V = /^[a-z0-9]{1,40}$/;
+const ALIAS = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/, CODIGO = /^[A-Z0-9]{4,12}$/, UUID = /^[0-9a-f-]{36}$/i;
 
 function fallo(e) {
@@ -76,6 +77,17 @@ async function escribirOps(request) {
         if (!ID.test(e.id || "") || !ESTADOS.has(e.estado) || (e.codigo && !CODIGO.test(e.codigo))) return json({ error: "datos", mensaje: "Una encuesta tiene datos inválidos." }, 400);
         if (await deOtra(e.id)) return json({ error: "permiso", mensaje: "Esa encuesta es de otra organización." }, 403);
         const { respuestas, ...datos } = e; limpiarFotos(datos);
+        // Link corto: minúsculas, números y guiones; único entre todas las encuestas
+        if (datos.config && "alias" in datos.config) {
+          const a = typeof datos.config.alias === "string" ? datos.config.alias.trim().toLowerCase() : "";
+          if (!a) delete datos.config.alias;
+          else {
+            if (!ALIAS.test(a) || CODIGO.test(a.toUpperCase()) && !/[a-z]/.test(a)) return json({ error: "alias", mensaje: "El link corto puede tener de 3 a 40 letras, números o guiones, sin espacios ni acentos." }, 400);
+            const otra = await db.encuestaPorAlias(a);
+            if (otra && otra.id !== e.id) return json({ error: "alias", mensaje: `El link pulso.uno/e/${a} ya lo usa otra encuesta. Elegí otro.` }, 409);
+            datos.config.alias = a;
+          }
+        }
         // Quién puede responder se elige en borrador: publicada, se conserva lo que tenía
         const antes = propias.get(e.id);
         if (antes && antes.estado && antes.estado !== "borrador" && datos.config) {

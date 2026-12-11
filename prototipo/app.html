@@ -243,6 +243,9 @@ table.surveys td:nth-child(2), table.surveys td:nth-child(5) { white-space: nowr
 .side-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; color: var(--muted); }
 .ed-side .phone-in { min-height: 460px; max-height: calc(100vh - 170px); overflow: auto; }
 .title-input { width: 100%; font-family: var(--display); font-size: 22px; font-weight: 700; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; background: transparent; }
+.alias-in { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+.alias-in > span { display: flex; align-items: center; padding: 0 8px 0 10px; font-family: var(--mono); font-size: 13px; color: var(--faint); background: var(--bg); border-right: 1px solid var(--line); white-space: nowrap; }
+.alias-in input { border: 0 !important; border-radius: 0 !important; min-width: 0; flex: 1; font-family: var(--mono); }
 .desc-lbl { display: block; font-size: 12px; color: var(--faint); margin: 12px 0 -2px; }
 .desc-input { font: inherit; width: 100%; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; background: transparent; color: var(--muted); resize: vertical; }
 .title-input:hover, .title-input:focus, .desc-input:hover, .desc-input:focus, .sec-title:hover, .sec-title:focus { border-color: var(--line); background: var(--bg); }
@@ -2142,6 +2145,8 @@ function nDelBarrio(s, b) {
 }
 function textoCompartir(s) {
   const min = Math.max(1, Math.round(countQ(s) * .3));
+  const propio = ((s.config.participacion || {}).mensaje || "").trim();
+  if (propio) return `${propio} ${linkPublico(s)}`;
   return `Ya respondí «${s.nombre}». Es anónima y lleva ${min === 1 ? "un minuto" : `unos ${min} minutos`}. Sumá tu opinión: ${linkPublico(s)}`;
 }
 // Bloque para invitar a otros vecinos. A = respuestas propias (vacío si ya había respondido antes).
@@ -2499,7 +2504,7 @@ function renderVecino() {
   renderRespondent(root, s, "live", VS);
 }
 $("#v-sel").addEventListener("change", e => { vecino.sid = e.target.value; VS = null; renderVecino(); });
-function linkPublico(s) { if (REMOTO) return s.codigo ? `${location.origin}/e/${encodeURIComponent(s.codigo)}` : `${location.origin}/encuestas`; return `${location.origin}${location.pathname}?${s.codigo ? "r=" + encodeURIComponent(s.codigo) : "e=" + encodeURIComponent(s.id)}`; }
+function linkPublico(s) { if (REMOTO) return s.codigo ? `${location.origin}/e/${encodeURIComponent(s.config && s.config.alias || s.codigo)}` : `${location.origin}/encuestas`; return `${location.origin}${location.pathname}?${s.codigo ? "r=" + encodeURIComponent(s.codigo) : "e=" + encodeURIComponent(s.id)}`; }
 function openVecino(id) { vecino.sid = id; VS = null; if (location.hash === "#encuesta") renderVecino(); else location.hash = "encuesta"; }
 
 // ---------- Admin: estado, modal y navegación ----------
@@ -2659,7 +2664,7 @@ function linkModal(s, fresh) {
   const url = linkPublico(s);
   modal(`<h2>${fresh ? "Encuesta publicada" : "Link de la encuesta"}</h2><p>${esc(s.nombre)}</p>
     <div class="linkbox"><code id="lk-url">${url}</code><button class="btn sm" type="button" data-m="copy">Copiar</button></div>
-    <div class="share-btns" style="justify-content:flex-start;margin-top:10px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(`${s.nombre}. Encuesta anónima, sumá tu opinión: ${url}`)}" target="_blank" rel="noopener">${ICON_WA}Mandar por WhatsApp</a>${navigator.share ? `<button class="btn" type="button" data-m="share">Compartir</button>` : ""}</div>
+    <div class="share-btns" style="justify-content:flex-start;margin-top:10px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(((s.config.participacion || {}).mensaje || "").trim() ? `${s.config.participacion.mensaje.trim()} ${url}` : `${s.nombre}. Encuesta anónima, sumá tu opinión: ${url}`)}" target="_blank" rel="noopener">${ICON_WA}Mandar por WhatsApp</a>${navigator.share ? `<button class="btn" type="button" data-m="share">Compartir</button>` : ""}</div>
     <div class="qrbox"><div id="lk-qr" class="qr-img" aria-label="Código QR del link"></div><div><b>Código QR</b><p class="hint">Para carteles, volantes, la vidriera o la pantalla de un canal. Lleva al mismo link.</p>
       <div class="share-btns" style="justify-content:flex-start"><button class="btn sm" type="button" data-m="qr-png">Descargar PNG</button><button class="btn sm" type="button" data-m="qr-svg">Descargar SVG (imprenta)</button></div></div></div>
     <p class="hint">${REMOTO ? "Mandalo por WhatsApp, publicalo en redes o pegalo en un anuncio. Al pegarlo, WhatsApp y Facebook muestran el nombre de la encuesta. Cada dispositivo responde una vez y las respuestas son anónimas." : "En esta demo el link abre la encuesta en este navegador."}</p>
@@ -2817,7 +2822,14 @@ function participacionHTML(s) {
   const chk = (key, on, label, dis) => `<label class="toggle"><input type="checkbox" data-cfg="${key}" ${on ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`;
   const rad = (v, label, dis) => `<label class="toggle"><input type="radio" name="inc-${s.id}" data-cfg="participacion.incentivo.tipo" value="${v}" ${p.incentivo.tipo === v ? "checked" : ""} ${dis ? "disabled" : ""}>${label}</label>`;
   const mods = s.modelos ? [...(s.modelos.contenido || []), ...(s.modelos.participacion || [])] : [];
+  const host = location.host.replace(/^www\./, "");
   return `<div class="cfg">
+    ${REMOTO ? `<fieldset><legend>Compartir</legend>
+      <label class="field">Link corto (opcional)<span class="alias-in"><span>${esc(host)}/e/</span><input data-cfg="alias" value="${esc(s.config.alias || "")}" placeholder="${esc((s.codigo || "codigo").toLowerCase())}" maxlength="40" autocomplete="off" spellcheck="false"></span></label>
+      <div class="hint">Letras, números y guiones; por ejemplo <code>altagracia</code>. ${s.codigo ? `El link con el código (${esc(host)}/e/${esc(s.codigo)}) sigue andando siempre.` : ""}</div>
+      <label class="field">Mensaje para compartir<textarea data-cfg="participacion.mensaje" rows="3" maxlength="300" placeholder="Ya respondí «${esc(s.nombre)}». Es anónima y lleva unos minutos. Sumá tu opinión:">${esc(p.mensaje || "")}</textarea></label>
+      <div class="hint">Es el texto que sale con el botón de WhatsApp del panel y con «Compartir» al terminar la encuesta. El link se agrega solo al final.</div>
+    </fieldset>` : ""}
     <fieldset><legend>Formato</legend>
       ${chk("participacion.unaPorPantalla", p.unaPorPantalla, "Una pregunta por pantalla (avanza sola al responder)")}
       ${chk("participacion.resultados", p.resultados, "Al terminar, mostrar «Así respondieron tus vecinos»")}
@@ -3523,6 +3535,11 @@ function resultsHTML(s) {
 let pvT;
 const schedulePreview = () => { clearTimeout(pvT); pvT = setTimeout(() => { const s = cur(), el = $("#ed-preview"); if (s && el && PV) renderRespondent(el, s, "preview", PV); }, 150); };
 function setCfg(s, t) {
+  if (t.dataset.cfg === "alias") { // minúsculas, sin espacios ni acentos
+    const v = t.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s_]+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 40);
+    if (v !== t.value) t.value = v;
+    if (v) s.config.alias = v; else delete s.config.alias; return;
+  }
   const path = t.dataset.cfg.split("."), val = t.type === "checkbox" ? t.checked : t.type === "number" ? Math.max(0, +t.value || 0) : t.value;
   let o = s.config; path.slice(0, -1).forEach(k => { o = o[k] = o[k] || {}; }); o[path[path.length - 1]] = val;
 }
